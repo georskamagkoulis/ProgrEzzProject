@@ -71,6 +71,9 @@ docs/      project-brief.md, CODE_STYLE.md
 ## Build και έλεγχος ποιότητας
 - `mvn -B -ntp verify` (μέσα στο `backend/`) τρέχει: Checkstyle, PMD, CPD, SpotBugs με FindSecBugs, JUnit και JaCoCo (ελάχιστη κάλυψη 60%). Ρυθμίσεις στο `backend/config/`, ίδιες με του booking-system.
 - Το CI (`.github/workflows/ci.yml`) τρέχει τα ίδια σε κάθε push/PR, μαζί με CodeQL και dependency review (μόνο σε public repo).
+- **Τοπική εκτέλεση:** `mvn spring-boot:run -Dspring-boot.run.profiles=dev` (H2 στη μνήμη). Χωρίς προφίλ η εφαρμογή **δεν ξεκινά** αν λείπει το `SPRING_DATASOURCE_URL`: έτσι η παραγωγή δεν μπορεί να τρέξει κατά λάθος σε βάση μνήμης.
+- **Βάση:** το schema είναι SQL στο `db/migration` (Flyway). Ποτέ αλλαγή σε migration που έχει τρέξει: νέο αρχείο `V<n>__...sql`. Το ίδιο SQL τρέχει σε H2 (τοπικά) και PostgreSQL (CI, παραγωγή): προσοχή στις διαφορές τους (π.χ. η PostgreSQL ακυρώνει όλη τη συναλλαγή μετά από σφάλμα).
+- Το VS Code Java extension μεταγλωττίζει παράλληλα στο `backend/target`: αν το JaCoCo γράψει «does not match», ξανατρέξε το verify.
 - **Μην χαμηλώνεις thresholds, μην προσθέτεις `@SuppressWarnings` ή excludes** για να περάσει ο έλεγχος, χωρίς να μου εξηγήσεις γιατί και να συμφωνήσω.
 - Νέες βιβλιοθήκες μόνο με εξήγηση γιατί χρειάζονται.
 - **Ποτέ secrets στον κώδικα ή στο Git.** Environment variables και `.gitignore`.

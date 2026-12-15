@@ -1,0 +1,29 @@
+package gr.skam.tutor.repository;
+
+import java.util.List;
+import java.util.Optional;
+
+import gr.skam.tutor.entity.Subject;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+/** Stores the subjects of teachers. */
+public interface SubjectRepository extends JpaRepository<Subject, Long> {
+
+    /**
+     * Finds one of a teacher's subjects. Empty for another teacher's subject, so an id taken
+     * from someone else's data cannot be used.
+     *
+     * @param id the subject's id
+     * @param teacherId the id of the teacher who must own it
+     * @return the subject, or empty if it does not exist or belongs to another teacher
+     */
+    Optional<Subject> findByIdAndTeacherId(Long id, Long teacherId);
+
+    /**
+     * Returns one teacher's subjects.
+     *
+     * @param teacherId the teacher's id
+     * @return the subjects, sorted by name
+     */
+    List<Subject> findByTeacherIdOrderByNameAsc(Long teacherId);
+}

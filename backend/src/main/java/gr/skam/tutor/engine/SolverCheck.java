@@ -26,9 +26,10 @@ public final class SolverCheck implements SolverProbe {
     private static final long EXPECTED_X = 2;
     private static final long EXPECTED_Y = 1;
 
-    // The model is trivial; the limits only stop a broken solver from using every core or
-    // hanging a health request.
-    private static final double MAX_SOLVE_SECONDS = 1.0;
+    // The limits stop a broken solver from using every core or hanging a health request; they
+    // do not measure speed. The model solves in milliseconds on an idle machine, but on a
+    // 2-core laptop or a shared CI runner busy starting Spring, 1 second was not always enough.
+    private static final double MAX_SOLVE_SECONDS = 10.0;
     private static final int SOLVER_THREADS = 1;
 
     /**
@@ -36,7 +37,7 @@ public final class SolverCheck implements SolverProbe {
      *
      * <p>The model is {@code x + y = 3} and {@code x = y + 1} with {@code x, y} in
      * {@code [0, 3]}; its only solution is {@code x = 2, y = 1}. The solver runs on one
-     * thread for at most one second. Loading the native libraries happens once per JVM;
+     * thread for at most ten seconds. Loading the native libraries happens once per JVM;
      * later calls only build and solve the model.
      *
      * @return {@code true} if the solver proved the model optimal and returned the expected
