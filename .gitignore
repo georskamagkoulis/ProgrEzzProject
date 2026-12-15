@@ -1,0 +1,41 @@
+# Maven
+target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# VS Code / Eclipse
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets and local configuration: never commit these
+.env
+.env.*
+*.pem
+*.key
+application-local.yml
+application-local.properties
+
+# Local H2 database files
+*.mv.db
+*.trace.db
+
+# Logs
+*.log
+
+# Claude Code local settings (personal, not shared)
+.claude/settings.local.json
+
+# Mobile app (Expo / React Native)
+node_modules/
+.expo/
+dist/
+web-build/

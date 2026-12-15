@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+        "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+        "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<!--
+    Scoped exceptions to config/checkstyle/checkstyle.xml. Loaded by its SuppressionFilter.
+    Keep this file short: every entry is a rule that does not apply somewhere, with the reason.
+-->
+<suppressions>
+    <!-- Tests are documented by their method names and are not an API for other code, so the
+         Javadoc checks do not apply to them. Every other check (formatting, imports, naming,
+         size, exceptions) runs on tests exactly as on production code. -->
+    <suppress files="[\\/]src[\\/]test[\\/]"
+              checks="MissingJavadocType|MissingJavadocMethod|JavadocMethod|SummaryJavadoc|NonEmptyAtclauseDescription|InvalidJavadocPosition"/>
+</suppressions>

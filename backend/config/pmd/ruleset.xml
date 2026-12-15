@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="tutor-scheduler"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>
+        PMD rules for tutor-scheduler: SOLID-oriented design checks, best practices,
+        error-prone patterns, performance and security. The Law of Demeter is reported
+        at priority 4 (warning only), because builders, streams and records are legitimate
+        exceptions that need human judgement. See docs/CODE_STYLE.md.
+    </description>
+
+    <rule ref="category/java/bestpractices.xml">
+        <exclude name="GuardLogStatement"/>
+        <exclude name="UnitTestContainsTooManyAsserts"/>
+        <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
+        <exclude name="UseVarargs"/>
+        <!-- ImplicitFunctionalInterface asks every one-method interface to be marked either
+             @FunctionalInterface or suppressed. It is meant for lambda-style callbacks, but it
+             also hits service interfaces that just happen to have one method (for example
+             NotificationSender or AuthService). It was pushing us to merge unrelated operations
+             into one interface, or to declare them lambda targets, for no design reason. -->
+        <exclude name="ImplicitFunctionalInterface"/>
+    </rule>
+
+    <rule ref="category/java/errorprone.xml">
+        <exclude name="AvoidLiteralsInIfCondition"/>
+        <exclude name="MissingSerialVersionUID"/>
+        <exclude name="AvoidDuplicateLiterals"/>
+    </rule>
+    <!-- Repeated literals in tests make each test self-explanatory, so only production code is checked. -->
+    <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals">
+        <properties>
+            <property name="violationSuppressXPath"
+                      value="./ancestor-or-self::ClassDeclaration[ends-with(@SimpleName, 'Test')]"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/design.xml">
+        <exclude name="LawOfDemeter"/>
+        <exclude name="TooManyMethods"/>
+        <exclude name="DataClass"/>
+        <exclude name="LoosePackageCoupling"/>
+        <exclude name="UseObjectForClearerAPI"/>
+        <exclude name="AvoidUncheckedExceptionsInSignatures"/>
+    </rule>
+    <rule ref="category/java/design.xml/LawOfDemeter">
+        <priority>4</priority>
+    </rule>
+    <!-- A test class naturally has one method per behaviour, so only production classes are limited. -->
+    <rule ref="category/java/design.xml/TooManyMethods">
+        <properties>
+            <property name="violationSuppressXPath"
+                      value="./ancestor-or-self::ClassDeclaration[ends-with(@SimpleName, 'Test')]"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/performance.xml">
+        <exclude name="AvoidInstantiatingObjectsInLoops"/>
+    </rule>
+
+    <rule ref="category/java/security.xml"/>
+
+    <!-- Selected code-style rules from the course guide ("avoid unnecessary code", typecasting). -->
+    <!-- Successor of the deprecated UnnecessaryLocalBeforeReturn; also covers "throw". -->
+    <rule ref="category/java/codestyle.xml/VariableCanBeInlined"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryImport"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryFullyQualifiedName"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryModifier"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryReturn"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryCast"/>
+    <rule ref="category/java/codestyle.xml/ControlStatementBraces"/>
+    <rule ref="category/java/codestyle.xml/UseDiamondOperator"/>
+    <rule ref="category/java/codestyle.xml/PrematureDeclaration"/>
+    <rule ref="category/java/codestyle.xml/IdenticalCatchBranches"/>
+</ruleset>
