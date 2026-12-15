@@ -31,6 +31,21 @@ class HealthEndpointTest {
     }
 
     @Test
+    void readinessIsUp() {
+        var result = mvc.get().uri("/actuator/health/readiness").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("UP");
+    }
+
+    @Test
+    void livenessIsUp() {
+        var result = mvc.get().uri("/actuator/health/liveness").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+    }
+
+    @Test
     void healthHidesIndicatorDetails() {
         var result = mvc.get().uri("/actuator/health").exchange();
 

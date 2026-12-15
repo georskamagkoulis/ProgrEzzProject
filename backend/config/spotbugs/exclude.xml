@@ -5,12 +5,15 @@
         xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
 
     <!--
-        Spring injects collaborators (repositories, Clock, senders) through constructors.
+        Spring beans receive collaborators (repositories, Clock, probes) through constructors.
         Storing those references in fields is the intended design, not a leak.
-        EI_EXPOSE_REP (returning internal mutable state) stays enabled.
+        Limited to the Spring layers: in the engine, a constructor that keeps a caller's list
+        without List.copyOf is a real bug (the caller could change the input after solving).
+        EI_EXPOSE_REP (returning internal mutable state) stays enabled everywhere.
     -->
     <Match>
         <Bug pattern="EI_EXPOSE_REP2"/>
+        <Package name="~gr\.skam\.tutor\.(config|controller|service)(\..*)?"/>
     </Match>
 
     <!--

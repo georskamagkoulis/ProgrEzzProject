@@ -10,18 +10,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SolverCheckTest {
 
+    private final SolverProbe check = new SolverCheck();
+
     @Test
     void cpSatSolvesModelWithKnownSolution() {
-        boolean works = SolverCheck.solverWorks();
+        boolean works = check.solverWorks();
 
         assertThat(works).isTrue();
     }
 
     @Test
     void canRunRepeatedly() {
-        SolverCheck.solverWorks();
+        check.solverWorks();
 
-        boolean secondRun = SolverCheck.solverWorks();
+        boolean secondRun = check.solverWorks();
 
         assertThat(secondRun).isTrue();
     }
