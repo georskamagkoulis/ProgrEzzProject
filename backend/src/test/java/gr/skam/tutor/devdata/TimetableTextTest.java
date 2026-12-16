@@ -21,7 +21,7 @@ class TimetableTextTest {
                 List.of(new TimetableSeat(1L, "Άννα", 1), new TimetableSeat(2L, "Νίκος", 2)));
         TimetableGap gap = new TimetableGap(3L, "Ελένη", "Λατινικά", 1);
 
-        assertThat(TimetableText.lines(new Timetable(List.of(pair), List.of(gap), true)))
+        assertThat(TimetableText.lines(new Timetable(1L, List.of(pair), List.of(gap), true)))
                 .containsExactly(
                         "Timetable (proven best): lessons 1, subjects not fully placed 1",
                         "TUESDAY 17:00-18:30 Αρχαία, Γαλάτσι at Άννα: Άννα #1, Νίκος #2",
@@ -30,7 +30,7 @@ class TimetableTextTest {
 
     @Test
     void saysWhenTheTimetableIsOnlyTheBestFoundInTime() {
-        assertThat(TimetableText.lines(new Timetable(List.of(), List.of(), false)))
+        assertThat(TimetableText.lines(new Timetable(1L, List.of(), List.of(), false)))
                 .containsExactly("Timetable (best found in time): lessons 0, "
                         + "subjects not fully placed 0");
     }

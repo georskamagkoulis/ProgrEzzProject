@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         DefaultLessonSetupService.class, DefaultTravelService.class,
         DefaultStudentService.class, StudentChecks.class, DefaultReadinessService.class,
         ScheduleProblemLoader.class, ScheduleInputReader.class, DefaultScheduleService.class,
+        TimetableDrafts.class, SavedTimetableReader.class, DefaultTimetableService.class,
         StudentFixtures.class})
 class ServiceTestConfig {
 

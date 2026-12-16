@@ -1,0 +1,32 @@
+package gr.skam.tutor.service;
+
+import java.util.Optional;
+
+import gr.skam.tutor.dto.Timetable;
+import gr.skam.tutor.exception.ResourceNotFoundException;
+
+/** The teacher's choice among the timetables the engine built. */
+public interface TimetableService {
+
+    /**
+     * Makes one of the teacher's saved timetables the one used for the year, in place of the
+     * earlier choice. The earlier active timetable becomes a draft, deleted at the next build.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @param timetableId a draft or the active timetable; choosing the active one again
+     *                    changes nothing
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws ResourceNotFoundException if the teacher is unknown, or there is no such
+     *         timetable or it is another teacher's; the choice stays as it was
+     */
+    void activate(Long teacherId, Long timetableId);
+
+    /**
+     * Returns the timetable the teacher uses, with today's names.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the active timetable; empty if the teacher has not chosen one, or is unknown
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    Optional<Timetable> active(Long teacherId);
+}
