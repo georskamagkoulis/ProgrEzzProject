@@ -4,7 +4,9 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.TeacherInput;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.dto.WindowInput;
@@ -12,6 +14,7 @@ import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.exception.ResourceNotFoundException;
+import gr.skam.tutor.repository.RegionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -27,17 +30,23 @@ class WeekServiceTest {
 
     private final WeekService service;
     private final TeacherService teachers;
+    private final RegionRepository regions;
 
     private Long teacherId;
 
-    WeekServiceTest(WeekService service, TeacherService teachers) {
+    WeekServiceTest(WeekService service, TeacherService teachers, RegionRepository regions) {
         this.service = service;
         this.teachers = teachers;
+        this.regions = regions;
     }
 
     @BeforeEach
     void createTeacher() {
         teacherId = teachers.register(new TeacherInput("Μαρία", "maria@example.gr"));
+    }
+
+    private Long regionId(String name) {
+        return regions.findByName(name).orElseThrow().getId();
     }
 
     private static WindowInput window(DayOfWeek day, String start, String end) {
@@ -53,7 +62,7 @@ class WeekServiceTest {
         service.replaceWeek(teacherId, new WeekInput(
                 List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00")),
                 List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00")),
-                List.of(window(DayOfWeek.SATURDAY, "10:00", "12:00"))));
+                List.of(window(DayOfWeek.SATURDAY, "10:00", "12:00")), regionId("Κυψέλη")));
 
         assertThat(service.offeredHours(teacherId)).containsExactly(
                 interval(DayOfWeek.TUESDAY, "16:00", "18:00"),
@@ -109,7 +118,8 @@ class WeekServiceTest {
 
         assertThat(problemsOf(() -> service.replaceWeek(teacherId, week))).containsExactly(
                 new DataProblem("blocked[0]", ProblemCode.REQUIRED),
-                new DataProblem("work[0].day", ProblemCode.REQUIRED));
+                new DataProblem("work[0].day", ProblemCode.REQUIRED),
+                new DataProblem("schoolRegionId", ProblemCode.REQUIRED));
     }
 
     @Test
@@ -118,7 +128,7 @@ class WeekServiceTest {
                 List.of(window(DayOfWeek.MONDAY, "16:00", "18:00")),
                 List.of(window(DayOfWeek.SATURDAY, "10:00", "14:00")),
                 List.of(window(DayOfWeek.SATURDAY, "13:00", "15:00"),
-                        window(DayOfWeek.SATURDAY, "15:00", "16:00")));
+                        window(DayOfWeek.SATURDAY, "15:00", "16:00")), regionId("Κυψέλη"));
 
         assertThat(problemsOf(() -> service.replaceWeek(teacherId, week))).containsExactly(
                 new DataProblem("makeup[0]", ProblemCode.MAKEUP_OVERLAPS_BLOCKED));
@@ -141,6 +151,10 @@ class WeekServiceTest {
     void nullArgumentsAreProgrammingErrors() {
         assertThatThrownBy(() -> service.replaceWeek(teacherId, null))
                 .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> service.schoolHours(null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> service.schoolRegion(null))
+                .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> service.offeredHours(null))
                 .isInstanceOf(NullPointerException.class);
     }
@@ -151,5 +165,47 @@ class WeekServiceTest {
 
         assertThatThrownBy(() -> service.replaceWeek(-1L, week))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void keepsTheSchoolsHoursAndRegion() {
+        Long kypseli = regionId("Κυψέλη");
+        service.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00")),
+                List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00")), List.of(), kypseli));
+
+        assertThat(service.schoolHours(teacherId))
+                .containsExactly(interval(DayOfWeek.TUESDAY, "18:00", "19:00"));
+        assertThat(service.schoolRegion(teacherId))
+                .contains(new RegionOption(kypseli, "Κυψέλη"));
+    }
+
+    @Test
+    void aWeekWithoutSchoolHoursClearsTheSchoolsRegion() {
+        service.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00")),
+                List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00")), List.of(),
+                regionId("Κυψέλη")));
+        // The region is ignored without school hours: the teacher left the school.
+        service.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00")), List.of(), List.of(),
+                regionId("Γαλάτσι")));
+
+        assertThat(service.schoolHours(teacherId)).isEmpty();
+        assertThat(service.schoolRegion(teacherId)).isEqualTo(Optional.empty());
+    }
+
+    @Test
+    void schoolHoursNeedAKnownRegion() {
+        List<WindowInput> work = List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00"));
+        List<WindowInput> school = List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00"));
+        WeekInput withoutRegion = new WeekInput(work, school, List.of());
+        WeekInput unknownRegion = new WeekInput(work, school, List.of(), -1L);
+
+        assertThat(problemsOf(() -> service.replaceWeek(teacherId, withoutRegion)))
+                .containsExactly(new DataProblem("schoolRegionId", ProblemCode.REQUIRED));
+        assertThat(problemsOf(() -> service.replaceWeek(teacherId, unknownRegion)))
+                .containsExactly(new DataProblem("schoolRegionId", ProblemCode.UNKNOWN_REGION));
+        assertThat(service.offeredHours(teacherId)).isEmpty();
     }
 }

@@ -21,6 +21,24 @@ public interface RegionRepository extends Repository<Region, Long> {
     Optional<Region> findById(Long id);
 
     /**
+     * Tells whether a region exists, without loading it.
+     *
+     * @param id the region's id; must not be {@code null}
+     * @return {@code true} if there is a region with that id
+     */
+    boolean existsById(Long id);
+
+    /**
+     * Returns a reference to a region without reading it, to set a foreign key. The region is
+     * read only if a property other than its id is used.
+     *
+     * @param id the id of a region known to exist
+     * @return a reference; using it for a missing region fails with an
+     *         {@code EntityNotFoundException}
+     */
+    Region getReferenceById(Long id);
+
+    /**
      * Finds a region by its exact name, such as Γαλάτσι.
      *
      * @param name the region's name

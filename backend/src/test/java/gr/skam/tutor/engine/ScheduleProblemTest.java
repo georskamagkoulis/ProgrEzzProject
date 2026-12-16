@@ -3,6 +3,7 @@ package gr.skam.tutor.engine;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -73,5 +74,42 @@ class ScheduleProblemTest {
                 patisiaKypseli)).isInstanceOf(IllegalArgumentException.class);
         assertThat(problem(List.of(60), threeRegions, galatsiPatisia, patisiaKypseli,
                 new RegionTrip(KYPSELI, GALATSI, 20)).learners()).hasSize(3);
+    }
+
+    @Test
+    void theSchoolsRegionNeedsATravelTimeToEveryStudentsRegion() {
+        School inKypseli = new School(KYPSELI, List.of(new WeekWindow(DayOfWeek.TUESDAY,
+                LocalTime.of(18, 0), LocalTime.of(19, 0))));
+        TravelMatrix galatsiPatisiaOnly =
+                new TravelMatrix(List.of(new RegionTrip(GALATSI, PATISIA, 15)));
+
+        assertThatThrownBy(() -> new ScheduleProblem(TUESDAY, List.of(60),
+                List.of(learner(1, GALATSI)), galatsiPatisiaOnly, Optional.of(inKypseli)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("missing travel time");
+        assertThatThrownBy(() -> new School(KYPSELI, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void schoolHoursMayNotOverlapEachOtherOrTheOfferedHours() {
+        WeekWindow fiveToSeven = new WeekWindow(DayOfWeek.TUESDAY, LocalTime.of(17, 0),
+                LocalTime.of(19, 0));
+        WeekWindow sevenToEight = new WeekWindow(DayOfWeek.TUESDAY, LocalTime.of(19, 0),
+                LocalTime.of(20, 0));
+        WeekWindow halfPastSix = new WeekWindow(DayOfWeek.TUESDAY, LocalTime.of(18, 30),
+                LocalTime.of(20, 0));
+
+        assertThat(new School(GALATSI, List.of(fiveToSeven, sevenToEight)).hours()).hasSize(2);
+        assertThatThrownBy(() -> new School(GALATSI, List.of(fiveToSeven, halfPastSix)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("overlapping school hours");
+        // TUESDAY is offered from 16:00 to 21:00.
+        School inTheOfferedHours = new School(GALATSI, List.of(fiveToSeven));
+        assertThatThrownBy(() -> new ScheduleProblem(TUESDAY, List.of(60),
+                List.of(learner(1, GALATSI)), new TravelMatrix(List.of()),
+                Optional.of(inTheOfferedHours)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("overlap offered hours");
     }
 }

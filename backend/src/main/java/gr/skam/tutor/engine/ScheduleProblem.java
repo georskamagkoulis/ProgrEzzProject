@@ -3,6 +3,7 @@ package gr.skam.tutor.engine;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -19,9 +20,13 @@ import java.util.Set;
  *                                 largest group the engine may form
  * @param learners the students, each with a different id
  * @param travel travel minutes between regions; must know every pair of the students' regions
+ *               and the school's
+ * @param school the tutoring school, part of the teacher's route; empty for a teacher without
+ *               one
  */
 public record ScheduleProblem(List<WeekWindow> offeredHours,
-        List<Integer> lessonMinutesByGroupSize, List<Learner> learners, TravelMatrix travel) {
+        List<Integer> lessonMinutesByGroupSize, List<Learner> learners, TravelMatrix travel,
+        Optional<School> school) {
 
     /**
      * Checks the problem as it is created and keeps unmodifiable copies of the lists.
@@ -29,15 +34,33 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
      * @throws NullPointerException if a component or a list element is {@code null}
      * @throws IllegalArgumentException if there are no lesson lengths, a length is not a
      *         positive number of whole slots, two students share an id, or a travel time
-     *         between two students' regions is missing
+     *         between two of the students' and the school's regions is missing, or the school's
+     *         hours overlap the hours offered to students
      */
     public ScheduleProblem {
         offeredHours = List.copyOf(offeredHours);
         lessonMinutesByGroupSize = List.copyOf(lessonMinutesByGroupSize);
         learners = List.copyOf(learners);
         Objects.requireNonNull(travel, "travel");
+        Objects.requireNonNull(school, "school");
         checkLessonLengths(lessonMinutesByGroupSize);
-        checkLearners(learners, travel);
+        checkLearners(learners, travel, school);
+        checkSchoolOutsideOffered(offeredHours, school);
+    }
+
+    /**
+     * Creates a problem for a teacher without a tutoring school.
+     *
+     * @param offeredHours see the record
+     * @param lessonMinutesByGroupSize see the record
+     * @param learners see the record
+     * @param travel see the record
+     * @throws NullPointerException if an argument or a list element is {@code null}
+     * @throws IllegalArgumentException as the canonical constructor
+     */
+    public ScheduleProblem(List<WeekWindow> offeredHours, List<Integer> lessonMinutesByGroupSize,
+            List<Learner> learners, TravelMatrix travel) {
+        this(offeredHours, lessonMinutesByGroupSize, learners, travel, Optional.empty());
     }
 
     /**
@@ -76,7 +99,8 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
         }
     }
 
-    private static void checkLearners(List<Learner> learners, TravelMatrix travel) {
+    private static void checkLearners(List<Learner> learners, TravelMatrix travel,
+            Optional<School> school) {
         Set<Long> ids = new HashSet<>();
         Set<Long> regions = new HashSet<>();
         for (Learner learner : learners) {
@@ -85,6 +109,7 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
             }
             regions.add(learner.regionId());
         }
+        school.ifPresent(found -> regions.add(found.regionId()));
         for (long region : regions) {
             for (long other : regions) {
                 if (!travel.knows(region, other)) {
@@ -93,5 +118,16 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
                 }
             }
         }
+    }
+
+    /** Lessons are placed only in offered hours, so a lesson can never cover the school. */
+    private static void checkSchoolOutsideOffered(List<WeekWindow> offered,
+            Optional<School> school) {
+        school.ifPresent(found -> found.hours().forEach(hour -> offered.forEach(window -> {
+            if (School.overlap(hour, window)) {
+                throw new IllegalArgumentException("school hours " + hour
+                        + " overlap offered hours " + window);
+            }
+        })));
     }
 }

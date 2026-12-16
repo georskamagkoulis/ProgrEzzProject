@@ -4,7 +4,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.entity.OfferedHours;
 import gr.skam.tutor.entity.Teacher;
@@ -12,6 +14,7 @@ import gr.skam.tutor.entity.TeacherTimeWindow;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.entity.WindowKind;
 import gr.skam.tutor.exception.ProblemCode;
+import gr.skam.tutor.repository.RegionRepository;
 import gr.skam.tutor.repository.TeacherRepository;
 import gr.skam.tutor.repository.TeacherTimeWindowRepository;
 import jakarta.validation.Validator;
@@ -24,12 +27,14 @@ class DefaultWeekService implements WeekService {
 
     private final TeacherRepository teachers;
     private final TeacherTimeWindowRepository windows;
+    private final RegionRepository regions;
     private final Validator validator;
 
     DefaultWeekService(TeacherRepository teachers, TeacherTimeWindowRepository windows,
-            Validator validator) {
+            RegionRepository regions, Validator validator) {
         this.teachers = teachers;
         this.windows = windows;
+        this.regions = regions;
         this.validator = validator;
     }
 
@@ -47,11 +52,16 @@ class DefaultWeekService implements WeekService {
         flagMakeupOverlaps(problems, makeup, work.values(), ProblemCode.MAKEUP_OVERLAPS_WORK);
         flagMakeupOverlaps(problems, makeup, blocked.values(),
                 ProblemCode.MAKEUP_OVERLAPS_BLOCKED);
+        Optional<Long> schoolRegionId = checkedSchoolRegion(problems, input);
         problems.throwIfAny();
 
         windows.deleteByTeacherId(teacherId);
-        // The delete cleared the persistence context; a reference needs no extra query.
+        // The delete cleared the persistence context, so both are fresh managed references.
+        // Setting the school loads the teacher (one select); the region is used only for its
+        // id, the foreign key, so it is never loaded.
         Teacher teacher = teachers.getReferenceById(teacherId);
+        schoolRegionId.map(regions::getReferenceById)
+                .ifPresentOrElse(teacher::moveSchoolTo, teacher::leaveSchool);
         save(teacher, WindowKind.WORK, work.values());
         save(teacher, WindowKind.BLOCKED, blocked.values());
         save(teacher, WindowKind.MAKEUP, makeup.values());
@@ -64,6 +74,36 @@ class DefaultWeekService implements WeekService {
         List<TeacherTimeWindow> week = windows.findInWeekOrder(teacherId);
         return OfferedHours.compute(ofKind(week, WindowKind.WORK),
                 ofKind(week, WindowKind.BLOCKED));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WeeklyInterval> schoolHours(Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return ofKind(windows.findInWeekOrder(teacherId), WindowKind.BLOCKED);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<RegionOption> schoolRegion(Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return teachers.findById(teacherId)
+                .flatMap(Teacher::getSchoolRegion)
+                .map(region -> new RegionOption(region.getId(), region.getName()));
+    }
+
+    /** The school's region, required and checked only when there are school hours. */
+    private Optional<Long> checkedSchoolRegion(Problems problems, WeekInput input) {
+        if (input.blocked().isEmpty()) {
+            return Optional.empty();
+        }
+        Long regionId = input.schoolRegionId();
+        if (regionId == null) {
+            problems.add("schoolRegionId", ProblemCode.REQUIRED);
+        } else if (!regions.existsById(regionId)) {
+            problems.add("schoolRegionId", ProblemCode.UNKNOWN_REGION);
+        }
+        return Optional.ofNullable(regionId);
     }
 
     private static void flagMakeupOverlaps(Problems problems, Map<Integer, WeeklyInterval> makeup,

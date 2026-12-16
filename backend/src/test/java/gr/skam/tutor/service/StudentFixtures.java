@@ -44,14 +44,23 @@ class StudentFixtures {
         return new WindowInput(day, LocalTime.parse(start), LocalTime.parse(end));
     }
 
+    /** Tuesday 16-21 and Thursday 17-20, minus the school on Tuesday 18-19 in Γαλάτσι. */
     void standardSetup(Long teacherId) {
         weeks.replaceWeek(teacherId, new WeekInput(
                 List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00"),
                         window(DayOfWeek.THURSDAY, "17:00", "20:00")),
-                List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00")),
-                List.of()));
+                List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00")), List.of(),
+                regionId("Γαλάτσι")));
         lessons.replaceDurations(teacherId, new DurationsInput(List.of(
                 new DurationInput(1, 60), new DurationInput(2, 90))));
+    }
+
+    /** Replaces the week with the standard working hours and no tutoring school. */
+    void leaveTheSchool(Long teacherId) {
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00"),
+                        window(DayOfWeek.THURSDAY, "17:00", "20:00")),
+                List.of(), List.of()));
     }
 
     /** Registers a teacher with a fixed name and the given email. */

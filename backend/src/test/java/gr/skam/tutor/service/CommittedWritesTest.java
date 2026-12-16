@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
 
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
@@ -120,5 +121,23 @@ class CommittedWritesTest {
     private void replaceWeekThenFail() {
         weeks.replaceWeek(teacherId, FRIDAY_WEEK);
         throw new IllegalStateException("fails after the week was replaced");
+    }
+
+    /**
+     * The school's region is set on the teacher through a reference: only a real commit and a
+     * read in a new transaction show that the change was flushed, not just cached.
+     */
+    @Test
+    void theSchoolsRegionIsCommittedAndClearedWithTheSchoolsHours() {
+        Long kypseli = fixtures.regionId("Κυψέλη");
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.MONDAY, "16:00", "20:00")),
+                List.of(window(DayOfWeek.MONDAY, "17:00", "18:00")), List.of(), kypseli));
+
+        assertThat(weeks.schoolRegion(teacherId)).contains(new RegionOption(kypseli, "Κυψέλη"));
+
+        weeks.replaceWeek(teacherId, MONDAY_WEEK);
+
+        assertThat(weeks.schoolRegion(teacherId)).isEmpty();
     }
 }

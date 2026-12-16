@@ -2,12 +2,16 @@ package gr.skam.tutor.entity;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
@@ -29,6 +33,11 @@ public class Teacher {
 
     @Column(name = "email", nullable = false, length = 254, unique = true)
     private String email;
+
+    // Null for a teacher without a tutoring school.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "school_region_id")
+    private Region schoolRegion;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -66,5 +75,34 @@ public class Teacher {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * Returns the region of the tutoring school.
+     *
+     * @return the region; empty for a teacher without a tutoring school
+     */
+    public Optional<Region> getSchoolRegion() {
+        return Optional.ofNullable(schoolRegion);
+    }
+
+    /**
+     * Records that the teacher's tutoring school is in a region.
+     *
+     * @param region the school's region; must not be {@code null}
+     * @throws NullPointerException if {@code region} is {@code null}
+     */
+    public void moveSchoolTo(Region region) {
+        placeSchool(Optional.of(region));
+    }
+
+    /** Records that the teacher no longer works at a tutoring school. */
+    public void leaveSchool() {
+        placeSchool(Optional.empty());
+    }
+
+    /** The only place that maps "no school" to the nullable column's null. */
+    private void placeSchool(Optional<Region> region) {
+        this.schoolRegion = region.orElse(null);
     }
 }

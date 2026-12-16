@@ -1,7 +1,9 @@
 package gr.skam.tutor.service;
 
 import java.util.List;
+import java.util.Optional;
 
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
@@ -17,14 +19,35 @@ public interface WeekService {
      * with {@link ReadinessService#check}.
      *
      * @param teacherId the teacher; must not be {@code null}
-     * @param input working, blocked and spare windows; must not be {@code null}
+     * @param input working, blocked and spare windows, and the school's region; must not be
+     *              {@code null}
      * @throws NullPointerException if an argument is {@code null}, a programming error
      * @throws ResourceNotFoundException if the teacher does not exist
      * @throws InvalidScheduleDataException listing every invalid window: wrong order, off the
      *         quarter hour, overlapping another of its list, or spare hours that overlap
-     *         working or blocked hours
+     *         working or blocked hours; and a school region that is missing although there
+     *         are blocked hours, or unknown
      */
     void replaceWeek(Long teacherId, WeekInput input);
+
+    /**
+     * Returns the tutoring school's hours, the teacher's blocked windows.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the school's hours, Monday first; empty for an unknown teacher or one without
+     *         a school
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    List<WeeklyInterval> schoolHours(Long teacherId);
+
+    /**
+     * Returns the tutoring school's region.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the region; empty for an unknown teacher or one without school hours
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    Optional<RegionOption> schoolRegion(Long teacherId);
 
     /**
      * Returns the hours offered to students: working hours minus blocked hours. This is what

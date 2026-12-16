@@ -116,6 +116,20 @@ class ReadinessServiceTest {
     }
 
     @Test
+    void listsTheTripsToASchoolWhereNoStudentLives() {
+        fixtures.studentTaking(teacherId, maths, "anna@example.gr");
+        fixtures.studentTaking(teacherId, maths, "petros@example.gr", "Πατήσια");
+        timeAllPairs();
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00")),
+                List.of(window(DayOfWeek.TUESDAY, "18:00", "19:00")), List.of(),
+                fixtures.regionId("Κυψέλη")));
+
+        assertThat(service.check(teacherId).missingTravelTimes()).containsExactly(
+                new RegionPair("Γαλάτσι", "Κυψέλη"), new RegionPair("Κυψέλη", "Πατήσια"));
+    }
+
+    @Test
     void studentsInOneRegionNeedNoTravelTimes() {
         fixtures.studentTaking(teacherId, maths, "anna@example.gr");
         fixtures.studentTaking(teacherId, maths, "petros@example.gr");

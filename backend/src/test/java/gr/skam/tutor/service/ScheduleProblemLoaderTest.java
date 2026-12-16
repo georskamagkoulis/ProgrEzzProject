@@ -14,6 +14,7 @@ import gr.skam.tutor.engine.GroupChoice;
 import gr.skam.tutor.engine.Learner;
 import gr.skam.tutor.engine.RegionTrip;
 import gr.skam.tutor.engine.ScheduleProblem;
+import gr.skam.tutor.engine.School;
 import gr.skam.tutor.engine.TravelMatrix;
 import gr.skam.tutor.engine.WeekWindow;
 import gr.skam.tutor.entity.GroupPreference;
@@ -68,6 +69,19 @@ class ScheduleProblemLoaderTest {
                 window(DayOfWeek.THURSDAY, 17, 20));
         assertThat(problem.lessonMinutesByGroupSize()).containsExactly(60, 90);
         assertThat(problem.learners()).isEmpty();
+        assertThat(problem.school()).contains(new School(fixtures.regionId("Γαλάτσι"),
+                List.of(window(DayOfWeek.TUESDAY, 18, 19))));
+    }
+
+    @Test
+    void aTeacherWithoutSchoolHoursHasNoSchoolOnTheRoute() {
+        fixtures.leaveTheSchool(teacherId);
+
+        ScheduleProblem problem = loader.load(teacherId);
+
+        assertThat(problem.school()).isEmpty();
+        assertThat(problem.offeredHours()).containsExactly(window(DayOfWeek.TUESDAY, 16, 21),
+                window(DayOfWeek.THURSDAY, 17, 20));
     }
 
     @Test

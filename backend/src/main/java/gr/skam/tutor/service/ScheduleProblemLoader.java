@@ -3,12 +3,15 @@ package gr.skam.tutor.service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.engine.Course;
 import gr.skam.tutor.engine.GroupChoice;
 import gr.skam.tutor.engine.Learner;
 import gr.skam.tutor.engine.RegionTrip;
 import gr.skam.tutor.engine.ScheduleProblem;
+import gr.skam.tutor.engine.School;
 import gr.skam.tutor.engine.TravelMatrix;
 import gr.skam.tutor.engine.WeekWindow;
 import gr.skam.tutor.entity.Enrollment;
@@ -62,7 +65,8 @@ class ScheduleProblemLoader {
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws IllegalArgumentException if the teacher has no lesson lengths or a travel time
      *         between two students' regions is missing
-     * @throws IllegalStateException if the stored lesson lengths skip a group size
+     * @throws IllegalStateException if the stored lesson lengths skip a group size, or there
+     *         are school hours without a school region (the week service never stores that)
      */
     ScheduleProblem load(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
@@ -81,7 +85,22 @@ class ScheduleProblemLoader {
                 .map(trip -> new RegionTrip(trip.getFromRegionId(), trip.getToRegionId(),
                         trip.getMinutes()))
                 .toList());
-        return new ScheduleProblem(offered, minutesBySize, learners, travel);
+        return new ScheduleProblem(offered, minutesBySize, learners, travel, school(teacherId));
+    }
+
+    /** The school, when the teacher has school hours; the region is required with them. */
+    private Optional<School> school(Long teacherId) {
+        List<WeekWindow> hours = weeks.schoolHours(teacherId).stream()
+                .map(ScheduleProblemLoader::window)
+                .toList();
+        if (hours.isEmpty()) {
+            return Optional.empty();
+        }
+        long regionId = weeks.schoolRegion(teacherId)
+                .map(RegionOption::id)
+                .orElseThrow(() -> new IllegalStateException(
+                        "School hours without a school region for teacher " + teacherId));
+        return Optional.of(new School(regionId, hours));
     }
 
     private static Learner learner(Student student) {

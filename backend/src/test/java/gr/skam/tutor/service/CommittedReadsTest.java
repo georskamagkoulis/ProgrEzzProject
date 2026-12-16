@@ -75,8 +75,8 @@ class CommittedReadsTest {
         deleteTeacher();
         teacherId = fixtures.teacher(EMAIL);
         Long subjectId = lessons.addSubject(teacherId, new SubjectInput("Αρχαία"));
-        studentId = fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr",
-                "Νέο Ηράκλειο");
+        // In Γαλάτσι, the standard school's region: no travel time is needed to be ready.
+        studentId = fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr");
     }
 
     @AfterEach
@@ -87,7 +87,7 @@ class CommittedReadsTest {
     @Test
     void theListLoadsEachStudentsRegionBeforeItsTransactionEnds() {
         assertThat(students.list(teacherId)).containsExactly(new StudentSummary(studentId,
-                "Μαθητής nikos@example.gr", Grade.LYK_C, "Νέο Ηράκλειο"));
+                "Μαθητής nikos@example.gr", Grade.LYK_C, "Γαλάτσι"));
     }
 
     @Test

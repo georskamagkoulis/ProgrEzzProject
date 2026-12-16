@@ -164,15 +164,15 @@ class DevData {
     Long load() {
         Long teacherId = teachers.register(new TeacherInput("Μαρία Παπαδοπούλου",
                 TEACHER_EMAIL));
-        weeks.replaceWeek(teacherId, week());
+        Map<String, Long> regionIds = travel.regions().stream()
+                .collect(Collectors.toMap(RegionOption::name, RegionOption::id));
+        weeks.replaceWeek(teacherId, week(idOf(regionIds, KYPSELI)));
         lessons.replaceDurations(teacherId, new DurationsInput(List.of(
                 new DurationInput(1, 60), new DurationInput(2, 90), new DurationInput(3, 120))));
         Map<String, Long> subjectIds = new HashMap<>();
         for (String subject : List.of(ANCIENT_GREEK, MODERN_GREEK, LATIN, HISTORY)) {
             subjectIds.put(subject, lessons.addSubject(teacherId, new SubjectInput(subject)));
         }
-        Map<String, Long> regionIds = travel.regions().stream()
-                .collect(Collectors.toMap(RegionOption::name, RegionOption::id));
         travel.replaceTravelTimes(teacherId, new TravelTimesInput(TRIPS.stream()
                 .map(trip -> trip.toInput(regionIds))
                 .toList()));
@@ -184,14 +184,15 @@ class DevData {
         return teacherId;
     }
 
-    private static WeekInput week() {
+    /** The school takes Monday 17-19, Wednesday 17-20 and Saturday 10-12, in Κυψέλη. */
+    private static WeekInput week(Long schoolRegionId) {
         return new WeekInput(
                 List.of(window(DayOfWeek.MONDAY, 15, 21), window(DayOfWeek.TUESDAY, 15, 21),
                         window(DayOfWeek.WEDNESDAY, 15, 21), window(DayOfWeek.THURSDAY, 15, 21),
                         window(DayOfWeek.FRIDAY, 15, 20), window(DayOfWeek.SATURDAY, 10, 14)),
                 List.of(window(DayOfWeek.MONDAY, 17, 19), window(DayOfWeek.WEDNESDAY, 17, 20),
                         window(DayOfWeek.SATURDAY, 10, 12)),
-                List.of(window(DayOfWeek.SUNDAY, 11, 13)));
+                List.of(window(DayOfWeek.SUNDAY, 11, 13)), schoolRegionId);
     }
 
     /** A window on whole hours, e.g. {@code window(DayOfWeek.MONDAY, 15, 17)}. */

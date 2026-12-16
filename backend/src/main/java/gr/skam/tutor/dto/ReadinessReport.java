@@ -7,10 +7,15 @@ import java.util.List;
  *
  * @param weekMissing the teacher offers no hours at all
  * @param durationsMissing the teacher has not set lesson lengths
+ * @param schoolRegionMissing the teacher has tutoring school hours but no school region, so the
+ *                            route cannot reach the school (possible only for data stored
+ *                            before the region existed)
  * @param preferences stored preferences that no longer fit, by student name and rank
- * @param missingTravelTimes region pairs among the students that have no travel time
+ * @param missingTravelTimes region pairs among the students and the tutoring school that have
+ *                           no travel time
  */
 public record ReadinessReport(boolean weekMissing, boolean durationsMissing,
+        boolean schoolRegionMissing,
         List<PreferenceIssue> preferences, List<RegionPair> missingTravelTimes) {
 
     /** Copies the lists. */
@@ -25,7 +30,7 @@ public record ReadinessReport(boolean weekMissing, boolean durationsMissing,
      * @return {@code true} if the teacher can build a timetable now
      */
     public boolean isReady() {
-        return !weekMissing && !durationsMissing && preferences.isEmpty()
+        return !weekMissing && !durationsMissing && !schoolRegionMissing && preferences.isEmpty()
                 && missingTravelTimes.isEmpty();
     }
 }

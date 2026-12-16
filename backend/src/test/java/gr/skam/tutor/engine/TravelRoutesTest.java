@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,12 +42,22 @@ class TravelRoutesTest {
     }
 
     private static Schedule solve(Learner... learners) {
-        List<WeekWindow> offered = List.of(tue("16:00", "21:00"),
-                at(DayOfWeek.THURSDAY, "16:00", "21:00"));
+        return solve(List.of(tue("16:00", "21:00"), at(DayOfWeek.THURSDAY, "16:00", "21:00")),
+                Optional.empty(), learners);
+    }
+
+    private static Schedule solve(List<WeekWindow> offered, Optional<School> school,
+            Learner... learners) {
         TravelMatrix travel = new TravelMatrix(List.of(new RegionTrip(GALATSI, PATISIA, 15),
                 new RegionTrip(GALATSI, KYPSELI, 30), new RegionTrip(PATISIA, KYPSELI, 30)));
-        return new CpSatScheduler().schedule(
-                new ScheduleProblem(offered, List.of(60, 90), List.of(learners), travel));
+        return new CpSatScheduler().schedule(new ScheduleProblem(offered, List.of(60, 90),
+                List.of(learners), travel, school));
+    }
+
+    /** The school on Tuesday 18:00-19:00 in a region; the teacher offers the rest of 16-21. */
+    private static Schedule solveAroundSchool(long schoolRegion, Learner... learners) {
+        return solve(List.of(tue("16:00", "18:00"), tue("19:00", "21:00")),
+                Optional.of(new School(schoolRegion, List.of(tue("18:00", "19:00")))), learners);
     }
 
     private static List<Long> regionsInOrder(Schedule schedule) {
@@ -140,6 +151,52 @@ class TravelRoutesTest {
                 .containsExactly(tuple(tue("16:00", "17:30"), 2L, PATISIA),
                         tuple(tue("17:30", "18:30"), 3L, PATISIA));
         assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0));
+    }
+
+    @Test
+    void aLessonLeavesTimeToReachTheSchool() {
+        // 17:00-18:00 in Galatsi leaves no time for the 30 minutes to the school in Kypseli at
+        // 18:00: the student gets the second choice, 16:00, an hour before the school.
+        Schedule schedule = solveAroundSchool(KYPSELI,
+                alone(1, GALATSI, tue("17:00", "18:00"), tue("16:00", "17:00")));
+
+        assertThat(schedule.lessons()).extracting(PlacedLesson::time)
+                .containsExactly(tue("16:00", "17:00"));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 1, 30));
+    }
+
+    @Test
+    void theTripFromTheSchoolCounts() {
+        // The school ends at 19:00 in Patisia; the lesson at 19:30 in Galatsi is 15 minutes away.
+        Schedule schedule = solveAroundSchool(PATISIA,
+                alone(1, GALATSI, tue("19:30", "20:30")));
+
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 15));
+    }
+
+    @Test
+    void aLessonRightAfterTheSchoolInTheSameRegionNeedsNoGap() {
+        Schedule schedule = solveAroundSchool(GALATSI,
+                alone(1, GALATSI, tue("19:00", "20:00")));
+
+        assertThat(schedule.lessons()).extracting(PlacedLesson::time)
+                .containsExactly(tue("19:00", "20:00"));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0));
+    }
+
+    @Test
+    void aLessonBetweenTwoSchoolWindowsLeavesTimeForBothTrips() {
+        // School in Kypseli 16-17 and 19-20, and Thursday morning when no lesson can be.
+        // Galatsi is 30 minutes away each way: the lesson fits only at 17:30-18:30.
+        School school = new School(KYPSELI, List.of(tue("16:00", "17:00"),
+                tue("19:00", "20:00"), at(DayOfWeek.THURSDAY, "10:00", "11:00")));
+
+        Schedule schedule = solve(List.of(tue("17:00", "19:00")), Optional.of(school),
+                alone(1, GALATSI, tue("17:00", "19:00")));
+
+        assertThat(schedule.lessons()).extracting(PlacedLesson::time)
+                .containsExactly(tue("17:30", "18:30"));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 60));
     }
 
     @Test

@@ -2,6 +2,7 @@ package gr.skam.tutor.service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -10,9 +11,9 @@ import java.util.stream.Collectors;
 
 import gr.skam.tutor.dto.PreferenceIssue;
 import gr.skam.tutor.dto.ReadinessReport;
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.RegionPair;
 import gr.skam.tutor.entity.OfferedHours;
-import gr.skam.tutor.entity.Region;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.TimePreference;
 import gr.skam.tutor.entity.TravelTime;
@@ -45,7 +46,9 @@ class DefaultReadinessService implements ReadinessService {
         Objects.requireNonNull(teacherId, "teacherId");
         List<WeeklyInterval> offered = weeks.offeredHours(teacherId);
         OptionalInt shortest = lessons.shortestLessonMinutes(teacherId);
-        return new ReadinessReport(offered.isEmpty(), shortest.isEmpty(),
+        boolean schoolRegionMissing = !weeks.schoolHours(teacherId).isEmpty()
+                && weeks.schoolRegion(teacherId).isEmpty();
+        return new ReadinessReport(offered.isEmpty(), shortest.isEmpty(), schoolRegionMissing,
                 preferenceIssues(teacherId, offered, shortest),
                 missingTravelTimes(teacherId));
     }
@@ -76,20 +79,28 @@ class DefaultReadinessService implements ReadinessService {
                 preference.getPriority(), preference.getInterval(), reason);
     }
 
-    /** Every pair of regions where students live, minus the pairs the teacher has timed. */
+    /**
+     * Every pair of regions on the teacher's routes (where students live, and the tutoring
+     * school's), minus the pairs the teacher has timed.
+     */
     private List<RegionPair> missingTravelTimes(Long teacherId) {
-        List<Region> used = new ArrayList<>(students.findStudentRegions(teacherId));
-        used.sort(Comparator.comparing(Region::getName, GreekOrder.names()));
+        Set<RegionOption> onRoutes = new HashSet<>();
+        students.findStudentRegions(teacherId)
+                .forEach(region -> onRoutes.add(
+                        new RegionOption(region.getId(), region.getName())));
+        weeks.schoolRegion(teacherId).ifPresent(onRoutes::add);
+        List<RegionOption> used = new ArrayList<>(onRoutes);
+        used.sort(Comparator.comparing(RegionOption::name, GreekOrder.names()));
         Set<Set<Long>> timed = travelTimes.findByTeacherId(teacherId).stream()
                 .map(TravelTime::regionIds)
                 .collect(Collectors.toSet());
         List<RegionPair> missing = new ArrayList<>();
         for (int i = 0; i < used.size(); i++) {
             for (int j = i + 1; j < used.size(); j++) {
-                Region one = used.get(i);
-                Region other = used.get(j);
-                if (!timed.contains(Set.of(one.getId(), other.getId()))) {
-                    missing.add(new RegionPair(one.getName(), other.getName()));
+                RegionOption one = used.get(i);
+                RegionOption other = used.get(j);
+                if (!timed.contains(Set.of(one.id(), other.id()))) {
+                    missing.add(new RegionPair(one.name(), other.name()));
                 }
             }
         }

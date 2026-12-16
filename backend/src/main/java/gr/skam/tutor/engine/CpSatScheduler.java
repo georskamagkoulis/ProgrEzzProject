@@ -67,14 +67,16 @@ public final class CpSatScheduler implements Scheduler {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the solver calls the model invalid or without any
-     *         timetable, though placing nothing always is one: a bug in the model, not the data
+     *         timetable, though placing nothing always is one (the school's hours, checked by
+     *         {@link School}, never overlap, so the route can always visit them in turn): a bug
+     *         in the model, not the data
      */
     @Override
     public Schedule schedule(ScheduleProblem problem) {
         Loader.loadNativeLibraries();
         CpModel model = new CpModel();
         TimetableModel timetable = new TimetableModel(problem, model);
-        TravelRoutes routes = new TravelRoutes(model, timetable, problem.travel());
+        TravelRoutes routes = new TravelRoutes(model, timetable, problem);
         TimetableCosts costs = new TimetableCosts(timetable, routes);
         Optional<Schedule> best = Optional.empty();
         boolean provenBest = true;
