@@ -106,9 +106,7 @@ class TimetableDrafts {
     Build latestBuild(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
         List<SavedTimetable> build = savedBuild(teacherId);
-        if (build.getFirst().needsRebuild()) {
-            throw new TimetablesChangedException("the best timetable lost lessons");
-        }
+        requireWholeBest(build);
         return new Build(build.stream().map(SavedTimetable::getId).toList(),
                 build.stream().map(SavedSchedules::toEngine).toList());
     }
@@ -123,7 +121,8 @@ class TimetableDrafts {
      * @return the new draft
      * @throws NullPointerException if an argument is {@code null}
      * @throws ResourceNotFoundException if the teacher, or every timetable, is gone
-     * @throws TimetablesChangedException if the latest build is no longer {@code build}: a new
+     * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
+     *         or the latest build is no longer {@code build}: a new
      *         build replaced it, or another request added an alternative first, while the
      *         solver ran; nothing is saved
      * @throws DataIntegrityViolationException if a student or subject of the timetable was
@@ -131,12 +130,15 @@ class TimetableDrafts {
      */
     Timetable addAlternative(Long teacherId, Build build, Schedule alternative) {
         Objects.requireNonNull(teacherId, "teacherId");
+        Objects.requireNonNull(build, "build");
         Objects.requireNonNull(alternative, "alternative");
         lock(teacherId);
-        List<Long> latest = savedBuild(teacherId).stream().map(SavedTimetable::getId).toList();
-        if (!latest.equals(build.ids())) {
+        List<SavedTimetable> latest = savedBuild(teacherId);
+        if (!latest.stream().map(SavedTimetable::getId).toList().equals(build.ids())) {
             throw new TimetablesChangedException("the latest build changed");
         }
+        // Again, after the lock: a deletion may have come after latestBuild read the build.
+        requireWholeBest(latest);
         Long id = timetables.save(SavedSchedules.toSaved(teachers.getReferenceById(teacherId),
                 clock.instant(), alternative, build.ids().getFirst())).getId();
         timetables.flush();
@@ -152,6 +154,12 @@ class TimetableDrafts {
         build.addAll(timetables.findByTeacherIdAndAlternativeOfOrderById(teacherId,
                 best.getId()));
         return build;
+    }
+
+    private static void requireWholeBest(List<SavedTimetable> build) {
+        if (build.getFirst().needsRebuild()) {
+            throw new TimetablesChangedException("the best timetable lost lessons");
+        }
     }
 
     private void lock(Long teacherId) {

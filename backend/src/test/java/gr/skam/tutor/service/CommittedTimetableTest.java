@@ -1,7 +1,8 @@
 package gr.skam.tutor.service;
 
-import gr.skam.tutor.dto.SubjectInput;
+import gr.skam.tutor.dto.Alternative;
 import gr.skam.tutor.dto.Timetable;
+import gr.skam.tutor.dto.Trade;
 import gr.skam.tutor.repository.TeacherRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,29 +30,30 @@ class CommittedTimetableTest {
 
     private final ScheduleService schedules;
     private final TimetableService timetables;
-    private final LessonSetupService lessons;
+    private final StudentService students;
     private final StudentFixtures fixtures;
     private final TeacherRepository teacherRecords;
 
     private Long teacherId;
 
     CommittedTimetableTest(ScheduleService schedules, TimetableService timetables,
-            LessonSetupService lessons, StudentFixtures fixtures,
+            StudentService students, StudentFixtures fixtures,
             TeacherRepository teacherRecords) {
         this.schedules = schedules;
         this.timetables = timetables;
-        this.lessons = lessons;
+        this.students = students;
         this.fixtures = fixtures;
         this.teacherRecords = teacherRecords;
     }
 
     @BeforeEach
-    void createTeacherWithAStudent() {
+    void createTeacherWithThreeStudents() {
         // Also before: a teacher left by a failed cleanup would make the email a duplicate.
         deleteTeacher();
         teacherId = fixtures.teacher(EMAIL);
-        Long subjectId = lessons.addSubject(teacherId, new SubjectInput("Αρχαία"));
-        fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr");
+        fixtures.standardSetup(teacherId);
+        FourChoiceStudents.register(students, teacherId, fixtures.subject(teacherId, "Αρχαία"),
+                fixtures.regionId("Γαλάτσι"));
     }
 
     @AfterEach
@@ -68,5 +70,22 @@ class CommittedTimetableTest {
 
         assertThat(later.id()).isNotEqualTo(chosen.id());
         assertThat(timetables.active(teacherId)).contains(chosen);
+    }
+
+    /**
+     * An active alternative outlives its build (its link to the build's best is cleared), and
+     * is not part of the next build: "one more" differs from the next build's three
+     * timetables only, so it is the fourth choice of everyone.
+     */
+    @Test
+    void anActiveAlternativeOfAnEarlierBuildIsNotPartOfTheNextBuild() {
+        Alternative chosen = schedules.generate(teacherId).alternatives().getFirst();
+        timetables.activate(teacherId, chosen.timetable().id());
+
+        schedules.generate(teacherId);
+        Alternative another = schedules.another(teacherId).orElseThrow();
+
+        assertThat(another.pays()).isEqualTo(new Trade(0, 9, 0));
+        assertThat(timetables.active(teacherId)).contains(chosen.timetable());
     }
 }

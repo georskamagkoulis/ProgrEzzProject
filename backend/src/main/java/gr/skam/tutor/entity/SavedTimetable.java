@@ -72,21 +72,8 @@ public class SavedTimetable {
     }
 
     /**
-     * Starts an empty best timetable of a build; add its lessons and gaps before saving it.
-     *
-     * @param teacher the teacher it was built for; must not be {@code null}
-     * @param createdAt when it was built, from the application's clock
-     * @param provenBest whether the engine proved it the best possible
-     * @param score the engine's costs; must not be {@code null}
-     * @throws NullPointerException if an argument is {@code null}
-     */
-    public SavedTimetable(Teacher teacher, Instant createdAt, boolean provenBest,
-            SavedScore score) {
-        this(teacher, createdAt, provenBest, score, null);
-    }
-
-    /**
-     * Creates an alternative timetable of a build, with no lessons yet.
+     * Starts an empty timetable of a build, its best or an alternative; add its lessons and
+     * gaps before saving it.
      *
      * @param teacher the teacher; must not be {@code null}
      * @param createdAt when the engine built it; must not be {@code null}

@@ -54,7 +54,7 @@ public interface ScheduleService {
      * @return the alternative; empty if no timetable that places as many lessons as the best
      *         differs enough, or the engine found none within its limit
      * @throws NullPointerException if {@code teacherId} is {@code null}
-     * @throws ResourceNotFoundException if the teacher never built a timetable
+     * @throws ResourceNotFoundException if the teacher is unknown or never built a timetable
      * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
      *         or, while the engine ran, a new build replaced the drafts or another request
      *         added an alternative; nothing is saved

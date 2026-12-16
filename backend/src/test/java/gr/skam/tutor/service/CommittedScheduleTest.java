@@ -73,4 +73,17 @@ class CommittedScheduleTest {
         assertThat(timetable.lessons()).extracting(TimetableLesson::host)
                 .containsExactly("Μαθητής nikos@example.gr");
     }
+
+    /** The same for "one more": no connection held while the engine runs. */
+    @Test
+    void oneMoreSolvesWithNoTransactionOpen() {
+        Long subjectId = lessons.addSubject(teacherId, new SubjectInput("Αρχαία"));
+        fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr");
+        service.generate(teacherId);
+        scheduler.forget();
+
+        service.another(teacherId);
+
+        assertThat(scheduler.sawTransaction()).isFalse();
+    }
 }

@@ -16,7 +16,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class TransactionWatchingScheduler implements Scheduler {
 
     private final Scheduler engine = new CpSatScheduler();
-    private volatile boolean transactionSeen;
+    // Called from the test thread only.
+    private boolean transactionSeen;
 
     @Override
     public Schedule schedule(ScheduleProblem problem) {
