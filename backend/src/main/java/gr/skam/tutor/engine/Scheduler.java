@@ -19,10 +19,16 @@ public interface Scheduler {
      * hour, with time for the teacher's trip between two lessons in a row; nobody is placed in a
      * group against their wish to be alone.
      *
+     * <p>The problem's locked lessons take place with the same subject, time, host region and
+     * students as locked; the others are arranged around them. With two members of a group in
+     * the host region, the host named may be the other one. Locks that cannot all be kept are
+     * found before the solver starts.
+     *
      * @param problem the teacher's data
      * @return the timetable; the same problem always gives the same timetable
      * @throws NoScheduleFoundException if the solver found no timetable at all within its
      *         time limit, which only a very large problem can cause
+     * @throws LockedLessonsException if the locked lessons cannot all be kept
      */
     Schedule schedule(ScheduleProblem problem);
 
@@ -35,7 +41,8 @@ public interface Scheduler {
      * all, nor fewer with exam-year lessons counted three times; so it can only be worse in
      * grouping, preferred times and travel. And of every earlier timetable, at least a quarter
      * of the lessons, and at least three, move: a lesson stays only if all its students again
-     * have a lesson of that subject starting at the same day and time. It searches with less
+     * have a lesson of that subject starting at the same day and time. Locked lessons
+     * never move, so with many of them there may be no alternative. It searches with less
      * work than {@link #schedule}.
      *
      * @param problem the teacher's data, which may have changed since the earlier timetables
@@ -44,6 +51,8 @@ public interface Scheduler {
      * @return the alternative; empty if none differs enough without placing fewer lessons, or
      *         if the solver found none within its work limit
      * @throws IllegalArgumentException if {@code earlier} is empty
+     * @throws LockedLessonsException if the locked lessons cannot all be kept; the earlier
+     *         timetables keep them, so only a change of data causes this
      */
     Optional<Schedule> alternative(ScheduleProblem problem, List<Schedule> earlier);
 }

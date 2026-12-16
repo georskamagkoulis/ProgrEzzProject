@@ -23,7 +23,7 @@ final class EarlierTimetableHint {
         model.clearHints();
         for (TimetableModel.Option option : timetable.options()) {
             Optional<PlacedLesson> same = earlier.lessons().stream()
-                    .filter(lesson -> isTheSameLesson(option, lesson))
+                    .filter(lesson -> SameLesson.is(option, lesson))
                     .findFirst();
             model.addHint(option.happens(), same.isPresent());
             option.seats().forEach((id, seat) -> model.addHint(seat, same
@@ -31,15 +31,5 @@ final class EarlierTimetableHint {
                             .anyMatch(taken -> taken.learnerId() == id))
                     .orElse(false)));
         }
-    }
-
-    private static boolean isTheSameLesson(TimetableModel.Option option, PlacedLesson lesson) {
-        Candidate candidate = option.candidate();
-        return candidate.subjectId() == lesson.subjectId()
-                && candidate.startSlot() == lesson.time().startSlot()
-                && candidate.endSlot() == lesson.time().endSlot()
-                && candidate.regionId() == lesson.regionId()
-                && lesson.seats().stream()
-                        .allMatch(seat -> option.seats().containsKey(seat.learnerId()));
     }
 }

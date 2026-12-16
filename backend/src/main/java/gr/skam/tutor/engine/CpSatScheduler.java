@@ -196,6 +196,7 @@ public final class CpSatScheduler implements Scheduler {
         static Model of(ScheduleProblem problem) {
             CpModel cp = new CpModel();
             TimetableModel timetable = new TimetableModel(problem, cp);
+            LockedLessons.addTo(cp, timetable, problem);
             TravelRoutes routes = new TravelRoutes(cp, timetable, problem);
             return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes));
         }
