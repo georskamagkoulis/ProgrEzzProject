@@ -49,6 +49,10 @@ public class SavedTimetable {
     @Embedded
     private SavedScore score;
 
+    // Lessons at build time: a cascade deletes lesson rows, never this count.
+    @Column(name = "lesson_count", nullable = false, updatable = false)
+    private int lessonCount;
+
     // Identity ids grow in insertion order, so ordering by id keeps the engine's week order.
     @OneToMany(mappedBy = "timetable", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
@@ -97,6 +101,7 @@ public class SavedTimetable {
     public void addLesson(Long subjectId, WeeklyInterval interval, LessonHome home,
             List<SavedSeat> seats) {
         lessons.add(new SavedLesson(this, subjectId, interval, home, seats));
+        lessonCount++;
     }
 
     /**
@@ -115,6 +120,18 @@ public class SavedTimetable {
 
     public boolean isProvenBest() {
         return provenBest;
+    }
+
+    /**
+     * Tells whether the database deleted part of the timetable after it was built: erasing a
+     * student deletes their seats and the lessons at their home, deleting a subject its
+     * lessons. Such a timetable no longer shows a real week; the teacher should build again.
+     *
+     * @return {@code true} if a lesson, or a student of a lesson, is missing
+     */
+    public boolean needsRebuild() {
+        return lessons.size() != lessonCount
+                || lessons.stream().anyMatch(lesson -> !lesson.hasAllItsSeats());
     }
 
     public SavedScore getScore() {

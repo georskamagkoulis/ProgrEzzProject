@@ -86,7 +86,8 @@ class SavedTimetableReader {
             List<TimetableGap> gaps = timetable.getGaps().stream()
                     .map(this::gap)
                     .toList();
-            return new Timetable(timetable.getId(), lessons, gaps, timetable.isProvenBest());
+            return new Timetable(timetable.getId(), lessons, gaps, timetable.isProvenBest(),
+                    timetable.needsRebuild());
         }
 
         private TimetableLesson lesson(SavedLesson lesson) {

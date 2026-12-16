@@ -8,6 +8,7 @@ import gr.skam.tutor.dto.DurationInput;
 import gr.skam.tutor.dto.DurationsInput;
 import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
+import gr.skam.tutor.dto.SubjectInput;
 import gr.skam.tutor.dto.TeacherInput;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.dto.WindowInput;
@@ -61,6 +62,11 @@ class StudentFixtures {
                 List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00"),
                         window(DayOfWeek.THURSDAY, "17:00", "20:00")),
                 List.of(), List.of()));
+    }
+
+    /** Adds a subject to the teacher's list. */
+    Long subject(Long teacherId, String name) {
+        return lessons.addSubject(teacherId, new SubjectInput(name));
     }
 
     /** Registers a teacher with a fixed name and the given email. */

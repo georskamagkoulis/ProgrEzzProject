@@ -10,9 +10,14 @@ import java.util.List;
  * @param gaps the lessons that did not fit; empty when every student got every lesson
  * @param provenBest {@code true} if the solver proved no better timetable exists;
  *                   {@code false} if it stopped at its time limit with the best it found
+ * @param needsRebuild {@code true} if deleting a student or a subject after the build took a
+ *                     lesson, or a student of a lesson, out of the timetable: it no longer
+ *                     shows a real week, and the teacher should build again. Students who
+ *                     were only in {@code gaps} do not count, nor do students registered or
+ *                     durations changed after the build
  */
 public record Timetable(long id, List<TimetableLesson> lessons, List<TimetableGap> gaps,
-        boolean provenBest) {
+        boolean provenBest, boolean needsRebuild) {
 
     /** Keeps unmodifiable copies of the lists. */
     public Timetable {

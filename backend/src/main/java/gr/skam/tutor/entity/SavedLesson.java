@@ -50,6 +50,10 @@ public class SavedLesson {
     @OrderBy("studentId")
     private List<SavedSeat> seats;
 
+    // Seats at build time: erasing a student deletes their seat row, never this count.
+    @Column(name = "seat_count", nullable = false, updatable = false)
+    private int seatCount;
+
     /** Required by JPA, which instantiates entities through reflection. */
     protected SavedLesson() {
     }
@@ -61,6 +65,7 @@ public class SavedLesson {
         this.interval = Objects.requireNonNull(interval, "interval");
         this.home = Objects.requireNonNull(home, "home");
         this.seats = List.copyOf(seats);
+        this.seatCount = this.seats.size();
         if (this.seats.isEmpty()) {
             throw new IllegalArgumentException("a lesson has at least one student");
         }
@@ -90,5 +95,10 @@ public class SavedLesson {
      */
     public List<SavedSeat> getSeats() {
         return List.copyOf(seats);
+    }
+
+    /** Whether every student seated when the timetable was built is still in the lesson. */
+    boolean hasAllItsSeats() {
+        return seats.size() == seatCount;
     }
 }

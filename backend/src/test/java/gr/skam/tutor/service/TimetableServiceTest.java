@@ -76,6 +76,7 @@ class TimetableServiceTest {
         fromTheDatabase();
 
         assertThat(built.lessons()).isNotEmpty();
+        assertThat(built.needsRebuild()).isFalse();
         assertThat(timetables.active(teacherId)).contains(built);
     }
 
@@ -157,6 +158,28 @@ class TimetableServiceTest {
                 .extracting(TimetableSeat::studentId)
                 .isNotEmpty()
                 .doesNotContain(eleni);
+        assertThat(timetables.active(teacherId).orElseThrow().needsRebuild()).isTrue();
+    }
+
+    /** Deleting a subject takes its lessons out of saved timetables, through the database. */
+    @Test
+    void deletingASubjectRemovesItsLessonsAndAsksForARebuild() {
+        fixtures.studentTaking(teacherId, otherSubjectId, "eleni@example.gr");
+        Timetable built = build();
+        timetables.activate(teacherId, built.id());
+
+        // The student drops the subject first: a subject with students cannot be deleted.
+        entityManager.getEntityManager()
+                .createNativeQuery("delete from enrollment where subject_id = :subjectId")
+                .setParameter("subjectId", otherSubjectId)
+                .executeUpdate();
+        lessons.deleteSubject(teacherId, otherSubjectId);
+        fromTheDatabase();
+
+        Timetable active = timetables.active(teacherId).orElseThrow();
+        assertThat(active.lessons()).extracting(TimetableLesson::subject)
+                .containsExactly("Αρχαία");
+        assertThat(active.needsRebuild()).isTrue();
     }
 
     @Test
