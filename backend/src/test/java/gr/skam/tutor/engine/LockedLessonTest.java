@@ -267,6 +267,42 @@ class LockedLessonTest {
     }
 
     /**
+     * Students 1 and 3 both live in Galatsi; the pair was locked at the home of student 3, and
+     * it stays there, though student 1 would be the host of an unlocked lesson.
+     */
+    @Test
+    void aLockedGroupKeepsItsHostAmongTwoOfTheRegion() {
+        PlacedLesson atTheHomeOfThree = new PlacedLesson(ANCIENT_GREEK, forAPair(), 3, GALATSI,
+                List.of(new Seat(1, 1), new Seat(3, 1)));
+        ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
+                List.of(inGroup(1, GALATSI, forAPair()), inGroup(3, GALATSI, forAPair())),
+                new TravelMatrix(List.of()));
+
+        assertThat(scheduler.schedule(problem.withLocked(List.of(atTheHomeOfThree))).lessons())
+                .containsExactly(atTheHomeOfThree);
+    }
+
+    /**
+     * The same locked pair, and three students alone who can trade hours (18, 19 and 20 first,
+     * then the next one round): the alternative moves the three and keeps the pair and host.
+     */
+    @Test
+    void anAlternativeKeepsTheLockedHost() {
+        PlacedLesson atTheHomeOfThree = new PlacedLesson(ANCIENT_GREEK, forAPair(), 3, GALATSI,
+                List.of(new Seat(1, 1), new Seat(3, 1)));
+        ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
+                List.of(inGroup(1, GALATSI, forAPair()), inGroup(3, GALATSI, forAPair()),
+                        alone(4, 18, 19), alone(5, 19, 20), alone(6, 20, 18)),
+                new TravelMatrix(List.of())).withLocked(List.of(atTheHomeOfThree));
+        Schedule best = scheduler.schedule(problem);
+
+        assertThat(scheduler.alternative(problem, List.of(best)))
+                .hasValueSatisfying(alternative -> assertThat(alternative.lessons())
+                        .contains(atTheHomeOfThree)
+                        .hasSize(4));
+    }
+
+    /**
      * A lesson alone and a lesson of two both last 60 minutes, so the same hour is a
      * candidate for each. A lock alone stays alone: the other student is not added to it.
      */

@@ -3,6 +3,7 @@ package gr.skam.tutor.engine;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import com.google.ortools.sat.CpSolver;
 
@@ -20,14 +21,15 @@ final class TimetableReader {
     /**
      * Reads the lessons that happen and the lessons that are missing.
      *
+     * @param locked the problem's locked lessons, already checked, whose hosts are kept
      * @return lessons in week order; missing lessons by student id, then by subject id
      */
     static Schedule read(TimetableModel timetable, CpSolver solver, Score score,
-            boolean provenBest) {
+            boolean provenBest, List<PlacedLesson> locked) {
         List<PlacedLesson> lessons = new ArrayList<>();
         for (TimetableModel.Option option : timetable.options()) {
             if (solver.booleanValue(option.happens())) {
-                lessons.add(lesson(timetable, option, solver));
+                lessons.add(lesson(timetable, option, solver, locked));
             }
         }
         lessons.sort(WEEK_ORDER);
@@ -35,22 +37,42 @@ final class TimetableReader {
     }
 
     private static PlacedLesson lesson(TimetableModel timetable, TimetableModel.Option option,
-            CpSolver solver) {
+            CpSolver solver, List<PlacedLesson> locked) {
         Candidate candidate = option.candidate();
         List<Seat> taken = option.seats().entrySet().stream()
                 .filter(seat -> solver.booleanValue(seat.getValue()))
                 .map(seat -> new Seat(seat.getKey(),
                         candidate.rankFor(timetable.learner(seat.getKey()))))
                 .toList();
-        // The host is the first seated student of the host region; the model guarantees one.
-        long host = taken.stream()
+        long host = lockedHost(option, locked)
+                .orElseGet(() -> firstOfRegion(timetable, candidate, taken));
+        WeekWindow time = new WeekWindow(candidate.day(), candidate.start(), candidate.end());
+        return new PlacedLesson(candidate.subjectId(), time, host, candidate.regionId(),
+                taken);
+    }
+
+    /**
+     * The host the teacher locked, if this is a locked lesson. A lock fixes its candidate with
+     * exactly its students, and no other lesson may share its time, so the candidate that is
+     * the same lesson as the lock is the lesson that happens. The host was checked to be
+     * seated and to live in the region.
+     */
+    private static Optional<Long> lockedHost(TimetableModel.Option option,
+            List<PlacedLesson> locked) {
+        return locked.stream()
+                .filter(lock -> SameLesson.is(option, lock))
+                .map(PlacedLesson::hostLearnerId)
+                .findFirst();
+    }
+
+    /** The first seated student of the host region; the model guarantees one. */
+    private static long firstOfRegion(TimetableModel timetable, Candidate candidate,
+            List<Seat> taken) {
+        return taken.stream()
                 .map(Seat::learnerId)
                 .filter(id -> timetable.learner(id).regionId() == candidate.regionId())
                 .findFirst()
                 .orElseThrow();
-        WeekWindow time = new WeekWindow(candidate.day(), candidate.start(), candidate.end());
-        return new PlacedLesson(candidate.subjectId(), time, host, candidate.regionId(),
-                taken);
     }
 
     private static List<UnplacedLesson> unplaced(TimetableModel timetable, CpSolver solver) {

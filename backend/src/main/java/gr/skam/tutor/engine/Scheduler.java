@@ -19,10 +19,9 @@ public interface Scheduler {
      * hour, with time for the teacher's trip between two lessons in a row; nobody is placed in a
      * group against their wish to be alone.
      *
-     * <p>The problem's locked lessons take place with the same subject, time, host region and
-     * students as locked; the others are arranged around them. With two members of a group in
-     * the host region, the host named may be the other one. Locks that cannot all be kept are
-     * found before the solver starts.
+     * <p>The problem's locked lessons take place exactly as locked, at the same host's home;
+     * the others are arranged around them. Locks that cannot all be kept are found before the
+     * solver starts.
      *
      * @param problem the teacher's data
      * @return the timetable; the same problem always gives the same timetable

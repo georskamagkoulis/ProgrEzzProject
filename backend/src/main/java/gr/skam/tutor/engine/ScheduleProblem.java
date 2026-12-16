@@ -24,7 +24,7 @@ import java.util.Set;
  * @param school the tutoring school, part of the teacher's route; empty for a teacher without
  *               one
  * @param locked lessons the teacher locked: each takes place exactly so, with the same
- *               subject, time, host region and students; see {@link LockedLessonsException}
+ *               subject, time, host and students; see {@link LockedLessonsException}
  *               for locks that cannot all hold
  */
 public record ScheduleProblem(List<WeekWindow> offeredHours,

@@ -156,7 +156,7 @@ public final class CpSatScheduler implements Scheduler {
             built.timetable().hintFrom(solver);
             built.routes().hintFrom(solver);
             best = Optional.of(TimetableReader.read(built.timetable(), solver,
-                    built.costs().scoreFrom(solver), provenBest));
+                    built.costs().scoreFrom(solver), provenBest, built.locked()));
         }
         return best;
     }
@@ -189,16 +189,17 @@ public final class CpSatScheduler implements Scheduler {
                 provenBest);
     }
 
-    /** The model of one call: its rules, timetable, routes and costs. */
+    /** The model of one call: its rules, timetable, routes, costs and checked locks. */
     private record Model(CpModel cp, TimetableModel timetable, TravelRoutes routes,
-            TimetableCosts costs) {
+            TimetableCosts costs, List<PlacedLesson> locked) {
 
         static Model of(ScheduleProblem problem) {
             CpModel cp = new CpModel();
             TimetableModel timetable = new TimetableModel(problem, cp);
             LockedLessons.addTo(cp, timetable, problem);
             TravelRoutes routes = new TravelRoutes(cp, timetable, problem);
-            return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes));
+            return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes),
+                    problem.locked());
         }
     }
 }
