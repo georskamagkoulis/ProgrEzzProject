@@ -94,7 +94,7 @@ final class TimetableCosts {
     }
 
     /** The weight of a student's missing lessons and later choices. */
-    private static long weightOf(Learner learner) {
+    static long weightOf(Learner learner) {
         return learner.examYear() ? EXAM_YEAR_WEIGHT : 1;
     }
 }

@@ -64,7 +64,7 @@ class CommittedRebuildTest {
         Long subjectId = fixtures.subject(teacherId, "Αρχαία");
         registerWantingAGroup(subjectId, "anna@example.gr");
         registerWantingAGroup(subjectId, "nikos@example.gr");
-        Timetable built = schedules.generate(teacherId);
+        Timetable built = schedules.generate(teacherId).best();
         timetables.activate(teacherId, built.id());
         assertThat(built.lessons()).hasSize(1);
         pair = built.lessons().getFirst();

@@ -94,7 +94,7 @@ class DevDataTest {
     /** The engine fits every dev student's lessons and proves the timetable best. */
     @Test
     void theDevTimetablePlacesEveryLessonAndIsProvenBest() {
-        Timetable timetable = schedules.generate(devTeacherId());
+        Timetable timetable = schedules.generate(devTeacherId()).best();
 
         assertThat(timetable.gaps()).isEmpty();
         assertThat(timetable.provenBest()).isTrue();
@@ -106,7 +106,7 @@ class DevDataTest {
      */
     @Test
     void theTwoStudentsWhoWantAGroupHaveAncientGreekTogether() {
-        Timetable timetable = schedules.generate(devTeacherId());
+        Timetable timetable = schedules.generate(devTeacherId()).best();
 
         assertThat(timetable.lessons())
                 .filteredOn(lesson -> lesson.students().size() > 1)

@@ -49,7 +49,7 @@ class DevDataRunner implements ApplicationRunner {
         }
         Long teacherId = devData.load();
         LOG.info("Dev data loaded: teacher {} ({})", teacherId, DevData.TEACHER_EMAIL);
-        TimetableText.lines(schedules.generate(teacherId)).forEach(LOG::info);
+        TimetableText.lines(schedules.generate(teacherId).best()).forEach(LOG::info);
     }
 
     // Visible for testing.

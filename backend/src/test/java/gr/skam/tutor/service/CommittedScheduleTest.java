@@ -65,8 +65,9 @@ class CommittedScheduleTest {
     void theSolverRunsWithNoTransactionOpen() {
         Long subjectId = lessons.addSubject(teacherId, new SubjectInput("Αρχαία"));
         fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr");
+        scheduler.forget();
 
-        Timetable timetable = service.generate(teacherId);
+        Timetable timetable = service.generate(teacherId).best();
 
         assertThat(scheduler.sawTransaction()).isFalse();
         assertThat(timetable.lessons()).extracting(TimetableLesson::host)

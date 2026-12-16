@@ -1,5 +1,6 @@
 package gr.skam.tutor.engine;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.google.ortools.Loader;
@@ -32,6 +33,13 @@ import org.slf4j.LoggerFactory;
  * waiting time. The safety net is set well above what a normal machine needs; when it is
  * reached anyway, a warning is logged, because that answer may differ from run to run.
  *
+ * <p>An alternative is solved the same way on a new model with two more rules (no lesson
+ * fewer: {@link NoFewerLessons}; enough lessons moved: {@link DifferentLessons}), with a
+ * single worker, starting from the best timetable as a hint: from there the
+ * solver only has to move a few lessons, instead of building the week again. On a 40-student
+ * week the hint halves the time of an alternative. One worker: with such a partial hint,
+ * several workers crashed OR-Tools 9.15.
+ *
  * <p>Stateless and safe to share between threads; every call builds its own model.
  */
 public final class CpSatScheduler implements Scheduler {
@@ -41,24 +49,39 @@ public final class CpSatScheduler implements Scheduler {
     // Per weight, four weights; measured on a 40-student week, four workers prove every weight
     // (two do not, eight are slower on few cores).
     private static final double DEFAULT_WORK_PER_WEIGHT = 3.0;
+    // With one worker (see ALTERNATIVE_WORKERS), the work that finds an alternative of a
+    // 40-student week: about 21 s each, the best and two alternatives about 75 s (decision Π).
+    private static final double DEFAULT_ALTERNATIVE_WORK_PER_WEIGHT = 3.0;
     private static final double DEFAULT_SECONDS_PER_WEIGHT = 30.0;
     private static final int SOLVER_WORKERS = 4;
+    // One worker for alternatives: their hint (EarlierTimetableHint) is partial, without the
+    // routes, and breaks the rule of moved lessons on purpose; with such a hint, interleaved
+    // search with several workers crashed OR-Tools 9.15 (native check
+    // "heuristics.fixed_search != nullptr", which takes the JVM down; reported upstream,
+    // unresolved; reproduced by AlternativeTest). The hints of schedule() are whole, valid
+    // answers of the weight before, and have not crashed. Starting from the hint, one worker
+    // is enough.
+    private static final int ALTERNATIVE_WORKERS = 1;
     private static final int RANDOM_SEED = 42;
     private static final int NO_PROBING_IN_PRESOLVE = 0;
 
     private final double workPerWeight;
+    private final double alternativeWorkPerWeight;
     private final double secondsPerWeight;
     private final int workers;
 
     /** Creates the scheduler with the production limits. */
     public CpSatScheduler() {
-        this(DEFAULT_WORK_PER_WEIGHT, DEFAULT_SECONDS_PER_WEIGHT, SOLVER_WORKERS);
+        this(DEFAULT_WORK_PER_WEIGHT, DEFAULT_ALTERNATIVE_WORK_PER_WEIGHT,
+                DEFAULT_SECONDS_PER_WEIGHT, SOLVER_WORKERS);
     }
 
     // Visible for testing: small limits, or one worker, reach the paths of a solver that runs
     // out of work before it proves the best timetable.
-    CpSatScheduler(double workPerWeight, double secondsPerWeight, int workers) {
+    CpSatScheduler(double workPerWeight, double alternativeWorkPerWeight,
+            double secondsPerWeight, int workers) {
         this.workPerWeight = workPerWeight;
+        this.alternativeWorkPerWeight = alternativeWorkPerWeight;
         this.secondsPerWeight = secondsPerWeight;
         this.workers = workers;
     }
@@ -74,35 +97,68 @@ public final class CpSatScheduler implements Scheduler {
     @Override
     public Schedule schedule(ScheduleProblem problem) {
         Loader.loadNativeLibraries();
-        CpModel model = new CpModel();
-        TimetableModel timetable = new TimetableModel(problem, model);
-        TravelRoutes routes = new TravelRoutes(model, timetable, problem);
-        TimetableCosts costs = new TimetableCosts(timetable, routes);
+        return solve(Model.of(problem), workPerWeight, workers, false)
+                .orElseThrow(() -> new NoScheduleFoundException(CpSolverStatus.UNKNOWN.name()));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the solver calls the model invalid: a bug in the model
+     */
+    @Override
+    public Optional<Schedule> alternative(ScheduleProblem problem, List<Schedule> earlier) {
+        if (earlier.isEmpty()) {
+            throw new IllegalArgumentException("An alternative needs an earlier timetable");
+        }
+        Loader.loadNativeLibraries();
+        Model built = Model.of(problem);
+        if (!DifferentLessons.addTo(built.cp(), built.timetable(), earlier)) {
+            return Optional.empty();
+        }
+        EarlierTimetableHint.addTo(built.cp(), built.timetable(), earlier.getFirst());
+        NoFewerLessons.addTo(built.cp(), built.timetable(), earlier.getFirst());
+        return solve(built, alternativeWorkPerWeight, ALTERNATIVE_WORKERS, true);
+    }
+
+    /**
+     * Minimizes the weights one after another.
+     *
+     * @param mayHaveNone whether the added rules may leave no timetable at all
+     * @return empty if the first weight ended without any timetable: out of work, or (only if
+     *         {@code mayHaveNone}) none exists. Infeasible at a later weight is a bug: the
+     *         answer of the weight before still satisfies every rule
+     */
+    private Optional<Schedule> solve(Model built, double work, int solverWorkers,
+            boolean mayHaveNone) {
         Optional<Schedule> best = Optional.empty();
         boolean provenBest = true;
-        for (LinearExpr cost : costs.levels()) {
-            model.clearObjective();
-            model.minimize(cost);
-            CpSolver solver = newSolver();
-            CpSolverStatus status = solver.solve(model);
-            warnIfClockStopped(solver, status, costs.levels().indexOf(cost) + 1);
+        for (LinearExpr cost : built.costs().levels()) {
+            built.cp().clearObjective();
+            built.cp().minimize(cost);
+            CpSolver solver = newSolver(work, solverWorkers);
+            CpSolverStatus status = solver.solve(built.cp());
+            warnIfClockStopped(solver, status, built.costs().levels().indexOf(cost) + 1);
             if (status == CpSolverStatus.UNKNOWN) {
                 // Out of time before any answer at this weight: keep the weights above it.
-                return best.map(found -> withProvenBest(found, false))
-                        .orElseThrow(() -> new NoScheduleFoundException(status.name()));
+                return best.map(found -> withProvenBest(found, false));
+            }
+            if (status == CpSolverStatus.INFEASIBLE && mayHaveNone && best.isEmpty()) {
+                // Only before any answer: later weights keep the previous answer feasible.
+                return Optional.empty();
             }
             if (status != CpSolverStatus.OPTIMAL && status != CpSolverStatus.FEASIBLE) {
                 throw new IllegalStateException("Timetable model broken; solver status "
                         + status);
             }
             provenBest &= status == CpSolverStatus.OPTIMAL;
-            model.addLessOrEqual(cost, solver.value(cost));
-            timetable.hintFrom(solver);
-            routes.hintFrom(solver);
-            best = Optional.of(TimetableReader.read(timetable, solver, costs.scoreFrom(solver),
-                    provenBest));
+            built.cp().addLessOrEqual(cost, solver.value(cost));
+            built.timetable().hintFrom(solver);
+            built.routes().hintFrom(solver);
+            best = Optional.of(TimetableReader.read(built.timetable(), solver,
+                    built.costs().scoreFrom(solver), provenBest));
         }
-        return best.orElseThrow();
+        return best;
     }
 
     /** Logs when the clock, not the work limit, stopped the solver: the answer may vary. */
@@ -114,16 +170,16 @@ public final class CpSatScheduler implements Scheduler {
         }
     }
 
-    private CpSolver newSolver() {
+    private CpSolver newSolver(double work, int solverWorkers) {
         CpSolver solver = new CpSolver();
         solver.getParameters()
-                .setNumWorkers(workers)
-                .setInterleaveSearch(workers > 1)
+                .setNumWorkers(solverWorkers)
+                .setInterleaveSearch(solverWorkers > 1)
                 .setRandomSeed(RANDOM_SEED)
                 // Probing in presolve costs most of the work budget on models with many alike
                 // students and leaves none for the search; the search finds the same answers.
                 .setCpModelProbingLevel(NO_PROBING_IN_PRESOLVE)
-                .setMaxDeterministicTime(workPerWeight)
+                .setMaxDeterministicTime(work)
                 .setMaxTimeInSeconds(secondsPerWeight);
         return solver;
     }
@@ -131,5 +187,17 @@ public final class CpSatScheduler implements Scheduler {
     private static Schedule withProvenBest(Schedule schedule, boolean provenBest) {
         return new Schedule(schedule.lessons(), schedule.unplaced(), schedule.score(),
                 provenBest);
+    }
+
+    /** The model of one call: its rules, timetable, routes and costs. */
+    private record Model(CpModel cp, TimetableModel timetable, TravelRoutes routes,
+            TimetableCosts costs) {
+
+        static Model of(ScheduleProblem problem) {
+            CpModel cp = new CpModel();
+            TimetableModel timetable = new TimetableModel(problem, cp);
+            TravelRoutes routes = new TravelRoutes(cp, timetable, problem);
+            return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes));
+        }
     }
 }

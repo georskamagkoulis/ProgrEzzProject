@@ -1,5 +1,8 @@
 package gr.skam.tutor.service;
 
+import java.util.List;
+import java.util.Optional;
+
 import gr.skam.tutor.engine.CpSatScheduler;
 import gr.skam.tutor.engine.Schedule;
 import gr.skam.tutor.engine.ScheduleProblem;
@@ -17,11 +20,22 @@ class TransactionWatchingScheduler implements Scheduler {
 
     @Override
     public Schedule schedule(ScheduleProblem problem) {
-        transactionSeen = TransactionSynchronizationManager.isActualTransactionActive();
+        transactionSeen |= TransactionSynchronizationManager.isActualTransactionActive();
         return engine.schedule(problem);
     }
 
-    /** Whether a transaction was open during the last call. */
+    @Override
+    public Optional<Schedule> alternative(ScheduleProblem problem, List<Schedule> earlier) {
+        transactionSeen |= TransactionSynchronizationManager.isActualTransactionActive();
+        return engine.alternative(problem, earlier);
+    }
+
+    /** Starts watching afresh: the bean is shared by every test of the context. */
+    void forget() {
+        transactionSeen = false;
+    }
+
+    /** Whether a transaction was open during any call since {@link #forget}. */
     boolean sawTransaction() {
         return transactionSeen;
     }

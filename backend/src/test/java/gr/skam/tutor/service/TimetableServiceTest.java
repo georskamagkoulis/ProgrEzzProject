@@ -58,7 +58,7 @@ class TimetableServiceTest {
     }
 
     private Timetable build() {
-        Timetable built = schedules.generate(teacherId);
+        Timetable built = schedules.generate(teacherId).best();
         fromTheDatabase();
         return built;
     }

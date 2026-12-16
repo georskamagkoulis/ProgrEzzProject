@@ -61,10 +61,10 @@ class CommittedTimetableTest {
 
     @Test
     void theActiveTimetableOutlivesLaterBuilds() {
-        Timetable chosen = schedules.generate(teacherId);
+        Timetable chosen = schedules.generate(teacherId).best();
         timetables.activate(teacherId, chosen.id());
 
-        Timetable later = schedules.generate(teacherId);
+        Timetable later = schedules.generate(teacherId).best();
 
         assertThat(later.id()).isNotEqualTo(chosen.id());
         assertThat(timetables.active(teacherId)).contains(chosen);

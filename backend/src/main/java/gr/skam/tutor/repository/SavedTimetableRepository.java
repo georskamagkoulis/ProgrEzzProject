@@ -1,5 +1,6 @@
 package gr.skam.tutor.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import gr.skam.tutor.entity.SavedTimetable;
@@ -39,6 +40,26 @@ public interface SavedTimetableRepository extends Repository<SavedTimetable, Lon
      * @return {@code true} if the teacher has a timetable with that id
      */
     boolean existsByIdAndTeacherId(Long id, Long teacherId);
+
+    /**
+     * The best timetable of the teacher's latest build: the newest timetable that is not an
+     * alternative. A best timetable kept active from an earlier build is older than the best of
+     * any later build, and so is an alternative whose best was deleted.
+     *
+     * @param teacherId the teacher
+     * @return the best timetable; empty if the teacher never built one
+     */
+    Optional<SavedTimetable> findFirstByTeacherIdAndAlternativeOfIsNullOrderByIdDesc(
+            Long teacherId);
+
+    /**
+     * The alternatives of a build, in the order they were made.
+     *
+     * @param teacherId the teacher
+     * @param bestId the best timetable of the build
+     * @return the alternatives, oldest first; empty if there are none
+     */
+    List<SavedTimetable> findByTeacherIdAndAlternativeOfOrderById(Long teacherId, Long bestId);
 
     /**
      * Deletes a teacher's drafts: every timetable of theirs except the active one.

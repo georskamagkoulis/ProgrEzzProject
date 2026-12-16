@@ -56,7 +56,7 @@ class CpSatSchedulerLimitsTest {
      */
     @Test
     void stoppingEarlyReturnsATimetableThatIsNotProvenBest() {
-        Schedule schedule = new CpSatScheduler(3.0, GENEROUS_SECONDS, 1)
+        Schedule schedule = new CpSatScheduler(3.0, 1.0, GENEROUS_SECONDS, 1)
                 .schedule(WeekOfFortyStudents.problem());
 
         assertThat(schedule.provenBest()).isFalse();
@@ -65,7 +65,7 @@ class CpSatSchedulerLimitsTest {
 
     @Test
     void noWorkAtAllFindsNoTimetable() {
-        CpSatScheduler idle = new CpSatScheduler(0.0, GENEROUS_SECONDS, 1);
+        CpSatScheduler idle = new CpSatScheduler(0.0, 0.0, GENEROUS_SECONDS, 1);
 
         assertThatThrownBy(() -> idle.schedule(crowdedEvening()))
                 .isInstanceOf(NoScheduleFoundException.class)

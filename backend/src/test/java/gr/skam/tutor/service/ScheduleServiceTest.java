@@ -68,7 +68,7 @@ class ScheduleServiceTest {
                 List.of(window(DayOfWeek.TUESDAY, "16:00", "18:00"),
                         window(DayOfWeek.THURSDAY, "17:00", "20:00"))));
 
-        Timetable timetable = service.generate(teacherId);
+        Timetable timetable = service.generate(teacherId).best();
 
         assertThat(timetable.lessons())
                 .extracting(TimetableLesson::day, TimetableLesson::subject,
@@ -88,7 +88,7 @@ class ScheduleServiceTest {
         // Two lessons a week, but the only preference is on Tuesday: one day, one lesson.
         Long nikos = fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr");
 
-        Timetable timetable = service.generate(teacherId);
+        Timetable timetable = service.generate(teacherId).best();
 
         assertThat(timetable.lessons()).extracting(TimetableLesson::day)
                 .containsExactly(DayOfWeek.TUESDAY);
@@ -108,7 +108,7 @@ class ScheduleServiceTest {
 
     @Test
     void aTeacherWithNoStudentsGetsAnEmptyTimetable() {
-        Timetable timetable = service.generate(teacherId);
+        Timetable timetable = service.generate(teacherId).best();
 
         assertThat(timetable.lessons()).isEmpty();
         assertThat(timetable.gaps()).isEmpty();

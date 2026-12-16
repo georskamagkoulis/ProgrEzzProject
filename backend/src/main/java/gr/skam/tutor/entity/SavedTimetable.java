@@ -53,6 +53,10 @@ public class SavedTimetable {
     @Column(name = "lesson_count", nullable = false, updatable = false)
     private int lessonCount;
 
+    // The id of the best timetable of this one's build, for an alternative; null for a best one.
+    @Column(name = "alternative_of", updatable = false)
+    private Long alternativeOf;
+
     // Identity ids grow in insertion order, so ordering by id keeps the engine's week order.
     @OneToMany(mappedBy = "timetable", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
@@ -68,7 +72,7 @@ public class SavedTimetable {
     }
 
     /**
-     * Starts an empty timetable; add its lessons and gaps before saving it.
+     * Starts an empty best timetable of a build; add its lessons and gaps before saving it.
      *
      * @param teacher the teacher it was built for; must not be {@code null}
      * @param createdAt when it was built, from the application's clock
@@ -78,6 +82,23 @@ public class SavedTimetable {
      */
     public SavedTimetable(Teacher teacher, Instant createdAt, boolean provenBest,
             SavedScore score) {
+        this(teacher, createdAt, provenBest, score, null);
+    }
+
+    /**
+     * Creates an alternative timetable of a build, with no lessons yet.
+     *
+     * @param teacher the teacher; must not be {@code null}
+     * @param createdAt when the engine built it; must not be {@code null}
+     * @param provenBest whether the solver proved it the best of its kind
+     * @param score its costs; must not be {@code null}
+     * @param alternativeOf the id of the best timetable of its build; {@code null} for a best
+     *                      timetable
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    public SavedTimetable(Teacher teacher, Instant createdAt, boolean provenBest,
+            SavedScore score, Long alternativeOf) {
+        this.alternativeOf = alternativeOf;
         this.teacher = Objects.requireNonNull(teacher, "teacher");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.provenBest = provenBest;

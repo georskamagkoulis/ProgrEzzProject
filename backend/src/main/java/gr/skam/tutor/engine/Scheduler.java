@@ -1,5 +1,8 @@
 package gr.skam.tutor.engine;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
  * Builds a weekly timetable from a teacher's data.
  *
@@ -22,4 +25,25 @@ public interface Scheduler {
      *         time limit, which only a very large problem can cause
      */
     Schedule schedule(ScheduleProblem problem);
+
+    /**
+     * Builds the best timetable that differs enough from every earlier one: an alternative
+     * for the teacher to choose from.
+     *
+     * <p>Follows the rules of {@link #schedule}, and two more. It never places fewer lessons
+     * than the first earlier timetable, counted on the problem as it is now: neither fewer in
+     * all, nor fewer with exam-year lessons counted three times; so it can only be worse in
+     * grouping, preferred times and travel. And of every earlier timetable, at least a quarter
+     * of the lessons, and at least three, move: a lesson stays only if all its students again
+     * have a lesson of that subject starting at the same day and time. It searches with less
+     * work than {@link #schedule}.
+     *
+     * @param problem the teacher's data, which may have changed since the earlier timetables
+     *                were built (students who left are not compared)
+     * @param earlier the timetables to differ from, the best one first; not empty
+     * @return the alternative; empty if none differs enough without placing fewer lessons, or
+     *         if the solver found none within its work limit
+     * @throws IllegalArgumentException if {@code earlier} is empty
+     */
+    Optional<Schedule> alternative(ScheduleProblem problem, List<Schedule> earlier);
 }
