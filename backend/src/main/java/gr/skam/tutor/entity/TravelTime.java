@@ -84,6 +84,24 @@ public class TravelTime {
         return toRegion;
     }
 
+    /**
+     * Returns the id of the region with the smaller id.
+     *
+     * @return the region id; reading it does not load a lazy region
+     */
+    public Long getFromRegionId() {
+        return fromRegion.getId();
+    }
+
+    /**
+     * Returns the id of the region with the larger id.
+     *
+     * @return the region id; reading it does not load a lazy region
+     */
+    public Long getToRegionId() {
+        return toRegion.getId();
+    }
+
     public int getMinutes() {
         return minutes;
     }

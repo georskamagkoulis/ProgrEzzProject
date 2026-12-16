@@ -63,6 +63,15 @@ public class Enrollment {
         return subject;
     }
 
+    /**
+     * Returns the id of the subject taken.
+     *
+     * @return the subject id; reading it does not load a lazy subject
+     */
+    public Long getSubjectId() {
+        return subject.getId();
+    }
+
     public int getLessonsPerWeek() {
         return lessonsPerWeek;
     }

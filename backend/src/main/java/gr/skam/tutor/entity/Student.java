@@ -144,6 +144,15 @@ public class Student {
     }
 
     /**
+     * Returns the id of the student's region.
+     *
+     * @return the region id; reading it does not load a lazy region
+     */
+    public Long getRegionId() {
+        return region.getId();
+    }
+
+    /**
      * Returns the student's name, so callers need not reach into {@link StudentContact}.
      *
      * @return the full name, never {@code null}

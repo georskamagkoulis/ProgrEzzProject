@@ -62,6 +62,7 @@ class DefaultBookingService implements BookingService { ... }  // hidden impleme
 - JPA entities: `protected` no-arg constructor (τον απαιτεί η JPA), όχι `public`.
 - JUnit 5: κλάσεις και μέθοδοι test **package-private** **[CI: PMD JUnit5TestShouldBePackagePrivate]**.
 - Προσοχή με `@Transactional`: το Spring τυλίγει το bean σε proxy. Μια κλήση `this.method()` μέσα στην ίδια κλάση **παρακάμπτει** το proxy και τη συναλλαγή. Οι transactional μέθοδοι καλούνται από άλλο bean, άρα είναι public μέθοδοι του interface.
+  - Εξαίρεση: ένα βοηθητικό package-private `@Component` που το χρησιμοποιούν μόνο services του ίδιου package (π.χ. `ScheduleProblemLoader`) μπορεί να έχει package-private transactional μέθοδο. Από το Spring 6 τα class-based (CGLIB) proxies την πιάνουν. Πρέπει όμως να υπάρχει test έξω από συναλλαγή test (`Propagation.NOT_SUPPORTED`) που αποδεικνύει ότι η συναλλαγή εφαρμόζεται (βλ. `CommittedEngineInputTest`).
 - Αν κάτι γίνεται package-private μόνο για να το δει ένα test, γράψε σχόλιο `// Visible for testing.`. Προτίμησε όμως να το ελέγχεις μέσω του public API.
 
 ## 3. SOLID
