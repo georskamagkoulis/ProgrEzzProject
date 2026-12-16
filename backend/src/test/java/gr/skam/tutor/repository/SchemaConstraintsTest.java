@@ -1,6 +1,8 @@
 package gr.skam.tutor.repository;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -156,9 +158,17 @@ class SchemaConstraintsTest {
     /**
      * GDPR erasure: deleting a teacher removes everything they own, through every path
      * (teacher to student to enrollment, and teacher to subject to enrollment).
+     *
+     * <p>Counts are compared with a snapshot taken before this teacher's rows are added, not
+     * with zero, so rows that another test class committed and failed to clean up cannot
+     * make this test fail for a reason that is not its own.
      */
     @Test
     void deletingTeacherDeletesAllTheirData() {
+        List<String> owned = List.of("student", "enrollment", "time_preference", "subject",
+                "teacher_time_window", "lesson_duration", "travel_time");
+        Map<String, Long> before = owned.stream()
+                .collect(Collectors.toMap(table -> table, this::count));
         long subject = insertSubject("Αρχαία");
         long student = insertStudent();
         insertEnrollment(student, subject, 2, "EITHER");
@@ -169,9 +179,8 @@ class SchemaConstraintsTest {
 
         jdbc.sql("delete from teacher where id = :id").param("id", teacherId).update();
 
-        assertThat(List.of("student", "enrollment", "time_preference", "subject",
-                "teacher_time_window", "lesson_duration", "travel_time"))
-                .allSatisfy(table -> assertThat(count(table)).as(table).isZero());
+        assertThat(owned).allSatisfy(
+                table -> assertThat(count(table)).as(table).isEqualTo(before.get(table)));
         assertThat(count("region")).isEqualTo(25);
     }
 

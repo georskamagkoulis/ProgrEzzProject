@@ -4,6 +4,7 @@
 #   Checkstyle (style, naming, Javadoc), PMD (design/SOLID, best practices,
 #   Law of Demeter as warning), CPD (duplicated code), SpotBugs + FindSecBugs
 #   (bugs and security), JUnit tests, and JaCoCo minimum coverage.
+# Job "postgres" runs the same tests again on a real PostgreSQL instead of H2.
 # Job "codeql" runs GitHub's semantic security analysis.
 # Job "dependency-review" blocks pull requests that add vulnerable dependencies.
 # CodeQL and dependency review are free only on public repositories, so they are
@@ -75,6 +76,57 @@ jobs:
             backend/target/surefire-reports/
             backend/target/site/jacoco/
           if-no-files-found: ignore
+          retention-days: 14
+
+  postgres:
+    name: Tests on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: tutor
+          POSTGRES_USER: tutor
+          # Not a secret: the database exists only inside this job and is thrown away with it.
+          POSTGRES_PASSWORD: tutor-ci
+        ports:
+          - 5432:5432
+        # Wait until PostgreSQL accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U tutor -d tutor"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Environment variables beat src/test/resources/config/application.properties, so the
+    # same tests that use H2 locally run here on a real PostgreSQL. Static analysis and
+    # coverage already run in the "build" job; this one only runs the tests.
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/tutor
+      SPRING_DATASOURCE_USERNAME: tutor
+      SPRING_DATASOURCE_PASSWORD: tutor-ci
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Run tests on PostgreSQL
+        working-directory: backend
+        run: mvn -B -ntp test
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-test-reports
+          path: backend/target/surefire-reports/
           retention-days: 14
 
   codeql:
