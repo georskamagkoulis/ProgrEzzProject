@@ -1,5 +1,7 @@
 package gr.skam.tutor.config;
 
+import gr.skam.tutor.engine.CpSatScheduler;
+import gr.skam.tutor.engine.Scheduler;
 import gr.skam.tutor.engine.SolverCheck;
 import gr.skam.tutor.engine.SolverProbe;
 import org.springframework.context.annotation.Bean;
@@ -17,5 +19,11 @@ class SolverConfig {
     @Bean
     SolverProbe solverProbe() {
         return new SolverCheck();
+    }
+
+    /** Stateless, so one instance serves every request. */
+    @Bean
+    Scheduler scheduler() {
+        return new CpSatScheduler();
     }
 }

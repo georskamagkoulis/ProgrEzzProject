@@ -1,0 +1,17 @@
+package gr.skam.tutor.engine;
+
+/**
+ * What the timetable costs under each weight; lower is better, 0 is perfect.
+ *
+ * <p>The weights are strictly ordered: a timetable with a lower placement cost is better
+ * whatever its other costs, and so on down the list.
+ *
+ * @param placementCost missing lessons, each counted three times for a student in the last
+ *                      year of upper high school
+ * @param groupingCost lessons alone of students who asked for a group (the first weight)
+ * @param preferenceCost for every seat, how far below the first choice it is (0 for the
+ *                       first choice, 1 for the second...), counted three times for the last
+ *                       year of upper high school (the second and third weights)
+ */
+public record Score(long placementCost, long groupingCost, long preferenceCost) {
+}

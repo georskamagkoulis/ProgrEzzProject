@@ -28,8 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>The only place where the persistence classes meet the engine's classes: the engine never
  * sees an entity, a name or an email, only ids, grades, regions and times.
  *
- * <p>Students, their subjects and their preferences are read in one read-only transaction,
- * so the engine works on one consistent picture even if a student registers meanwhile.
+ * <p>Students, their subjects and their preferences are read in one read-only transaction;
+ * {@link ScheduleInputReader} makes it one consistent snapshot, shared with the readiness
+ * check and the names.
  * Their lazy lists are loaded in batches (hibernate.default_batch_fetch_size).
  */
 @Component

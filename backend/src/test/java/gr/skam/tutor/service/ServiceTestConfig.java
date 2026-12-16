@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 @Import({DefaultTeacherService.class, DefaultWeekService.class,
         DefaultLessonSetupService.class, DefaultTravelService.class,
         DefaultStudentService.class, StudentChecks.class, DefaultReadinessService.class,
-        ScheduleProblemLoader.class,
+        ScheduleProblemLoader.class, ScheduleInputReader.class, DefaultScheduleService.class,
         StudentFixtures.class})
 class ServiceTestConfig {
 
@@ -34,6 +34,12 @@ class ServiceTestConfig {
     @Bean
     Clock clock() {
         return Clock.fixed(NOW, ZoneId.of("Europe/Athens"));
+    }
+
+    /** The real engine, fast on the small data of these tests, watching for transactions. */
+    @Bean
+    TransactionWatchingScheduler scheduler() {
+        return new TransactionWatchingScheduler();
     }
 
     /** Runs the call, which must fail with invalid data, and returns the problems found. */

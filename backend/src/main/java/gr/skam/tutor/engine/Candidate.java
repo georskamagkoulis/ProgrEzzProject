@@ -49,4 +49,13 @@ record Candidate(long subjectId, String cohort, int startSlot, int endSlot, int 
     LocalTime end() {
         return WeekWindow.timeOf(endSlot);
     }
+
+    /**
+     * Which of a fitting student's preferences holds the whole lesson: 1 for the first choice.
+     *
+     * @throws java.util.NoSuchElementException if the student is not one of the fitting ones
+     */
+    int rankFor(Learner learner) {
+        return learner.rankOf(startSlot, endSlot).orElseThrow();
+    }
 }
