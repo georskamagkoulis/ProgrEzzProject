@@ -54,10 +54,24 @@ public record WeeklyInterval(
     }
 
     private static void requireStep(LocalTime time) {
-        if (time.getMinute() % STEP_MINUTES != 0 || time.getSecond() != 0 || time.getNano() != 0) {
+        if (!isOnStep(time)) {
             throw new IllegalArgumentException(
                     "time must be on a " + STEP_MINUTES + "-minute step: " + time);
         }
+    }
+
+    /**
+     * Tells whether a time can start or end an interval: on a quarter hour, no seconds.
+     *
+     * <p>Lets a service report a wrong time as a problem before it tries to build the
+     * interval, which would throw.
+     *
+     * @param time the time to check
+     * @return {@code true} for times such as 17:00 or 17:45, {@code false} for 17:10 or 17:00:30
+     */
+    public static boolean isOnStep(LocalTime time) {
+        return time.getMinute() % STEP_MINUTES == 0 && time.getSecond() == 0
+                && time.getNano() == 0;
     }
 
     /**

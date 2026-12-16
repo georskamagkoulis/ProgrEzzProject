@@ -143,6 +143,24 @@ public class Student {
         return region;
     }
 
+    /**
+     * Returns the student's name, so callers need not reach into {@link StudentContact}.
+     *
+     * @return the full name, never {@code null}
+     */
+    public String getFullName() {
+        return contact.fullName();
+    }
+
+    /**
+     * Returns the name of the student's region.
+     *
+     * @return the region name, such as Γαλάτσι; reading it loads the region if it is lazy
+     */
+    public String getRegionName() {
+        return region.getName();
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

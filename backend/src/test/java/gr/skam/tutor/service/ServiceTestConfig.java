@@ -1,0 +1,47 @@
+package gr.skam.tutor.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+
+import gr.skam.tutor.exception.DataProblem;
+import gr.skam.tutor.exception.InvalidScheduleDataException;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+
+/**
+ * The services on top of a @DataJpaTest slice, with a fixed clock. Every service test uses
+ * this same configuration, so Spring builds the context once and reuses it.
+ */
+@TestConfiguration(proxyBeanMethods = false)
+@ImportAutoConfiguration(ValidationAutoConfiguration.class)
+@Import({DefaultTeacherService.class, DefaultWeekService.class,
+        DefaultLessonSetupService.class, DefaultTravelService.class,
+        DefaultStudentService.class, StudentChecks.class, DefaultReadinessService.class,
+        StudentFixtures.class})
+class ServiceTestConfig {
+
+    static final Instant NOW = Instant.parse("2026-09-07T08:00:00Z");
+
+    @Bean
+    Clock clock() {
+        return Clock.fixed(NOW, ZoneId.of("Europe/Athens"));
+    }
+
+    /** Runs the call, which must fail with invalid data, and returns the problems found. */
+    static List<DataProblem> problemsOf(ThrowingCallable call) {
+        InvalidScheduleDataException thrown =
+                catchThrowableOfType(InvalidScheduleDataException.class, call);
+        if (thrown == null) {
+            throw new AssertionError("Expected InvalidScheduleDataException, nothing was thrown");
+        }
+        return thrown.getProblems();
+    }
+}

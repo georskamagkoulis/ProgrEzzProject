@@ -1,6 +1,7 @@
 package gr.skam.tutor.entity;
 
 import java.util.Objects;
+import java.util.Set;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -85,5 +86,15 @@ public class TravelTime {
 
     public int getMinutes() {
         return minutes;
+    }
+
+    /**
+     * Returns the ids of the two regions as an unordered pair, for lookups that must not
+     * depend on direction.
+     *
+     * @return a set of exactly two region ids
+     */
+    public Set<Long> regionIds() {
+        return Set.of(fromRegion.getId(), toRegion.getId());
     }
 }
