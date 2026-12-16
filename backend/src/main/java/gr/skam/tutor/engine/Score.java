@@ -12,6 +12,9 @@ package gr.skam.tutor.engine;
  * @param preferenceCost for every seat, how far below the first choice it is (0 for the
  *                       first choice, 1 for the second...), counted three times for the last
  *                       year of upper high school (the second and third weights)
+ * @param travelMinutes the minutes the teacher travels between lessons in the week, not
+ *                      counting trips from and to home (the fourth weight)
  */
-public record Score(long placementCost, long groupingCost, long preferenceCost) {
+public record Score(long placementCost, long groupingCost, long preferenceCost,
+        long travelMinutes) {
 }

@@ -21,7 +21,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 
 ## Κανόνες (από τον οδηγό στυλ)
 - Χρόνος: `Clock.fixed(Instant.parse("2026-09-07T08:00:00Z"), ZoneId.of("Europe/Athens"))`. Ποτέ πραγματική ώρα.
-- Όχι `Thread.sleep`, όχι τυχαία δεδομένα. Ο solver τρέχει με σταθερό seed και ένα worker όπου χρειάζεται ντετερμινισμός.
+- Όχι `Thread.sleep`, όχι τυχαία δεδομένα. Ο solver είναι ντετερμινιστικός (σταθερό seed, όριο σε deterministic time, `interleave_search`)· στα tests που θέλουν πρόωρο σταμάτημα, όριο σε δουλειά μέσω του package-private constructor του `CpSatScheduler`, ποτέ σε δευτερόλεπτα.
 - Κλάσεις και μέθοδοι test package-private.
 - Ονόματα που περιγράφουν συμπεριφορά: `seniorStudentGetsFirstChoiceOverYoungerOne()`.
 - Δομή given / when / then με κενές γραμμές ανάμεσα.

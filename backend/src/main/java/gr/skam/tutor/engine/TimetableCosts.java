@@ -11,7 +11,7 @@ import com.google.ortools.sat.LinearExprBuilder;
  *
  * <p>Each is a sum of seat variables times a number: a seat taken adds its number to the cost.
  * Placement is written the other way round, as lessons asked for minus seats taken, so that
- * every missing lesson costs and every placed one saves.
+ * every missing lesson costs and every placed one saves. Travel comes from {@link TravelRoutes}.
  */
 final class TimetableCosts {
 
@@ -24,22 +24,24 @@ final class TimetableCosts {
     private final LinearExpr placement;
     private final LinearExpr grouping;
     private final LinearExpr preference;
+    private final LinearExpr travel;
 
-    TimetableCosts(TimetableModel timetable) {
+    TimetableCosts(TimetableModel timetable, TravelRoutes routes) {
         this.placement = placementOf(timetable);
         this.grouping = groupingOf(timetable);
         this.preference = preferenceOf(timetable);
+        this.travel = routes.travelMinutes();
     }
 
     /** The costs, most important weight first. */
     List<LinearExpr> levels() {
-        return List.of(placement, grouping, preference);
+        return List.of(placement, grouping, preference, travel);
     }
 
     /** The costs of the solver's current answer. */
     Score scoreFrom(CpSolver solver) {
         return new Score(solver.value(placement), solver.value(grouping),
-                solver.value(preference));
+                solver.value(preference), solver.value(travel));
     }
 
     /** Missing lessons, counted more for the last year of upper high school. */

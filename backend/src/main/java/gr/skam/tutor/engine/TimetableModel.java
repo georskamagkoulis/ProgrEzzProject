@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -112,10 +113,21 @@ final class TimetableModel {
     // Rules 1, 2 and 3.
     private void addLessons(List<Candidate> candidates) {
         List<IntervalVar> busy = new ArrayList<>();
+        // Sorted by slot, so the constraints go into the model in the same order every time.
+        Map<Integer, List<BoolVar>> lessonsBySlot = new TreeMap<>();
         for (Candidate candidate : candidates) {
             busy.add(addLesson(lessonOptions.size(), candidate));
+            BoolVar happens = lessonOptions.getLast().happens();
+            for (int slot = candidate.startSlot(); slot < candidate.endSlot(); slot++) {
+                lessonsBySlot.computeIfAbsent(slot, key -> new ArrayList<>()).add(happens);
+            }
         }
         model.addNoOverlap(busy);
+        // The same rule once more, slot by slot: NoOverlap alone gives the solver a weak lower
+        // bound on missing lessons, and it could not prove a 40-student week; with these it
+        // proves it in a fraction of the work.
+        lessonsBySlot.values().forEach(sameSlot -> model.addAtMostOne(
+                sameSlot.toArray(BoolVar[]::new)));
     }
 
     /** Adds one candidate's variables and rules 1 and 2; returns when it keeps the teacher. */

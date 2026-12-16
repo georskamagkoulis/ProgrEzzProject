@@ -45,20 +45,27 @@ class CandidateGeneratorTest {
     }
 
     @Test
-    void aNinetyMinuteWindowHoldsAnHourLessonAtThreeStarts() {
+    void lessonsStartOnlyOnTheHourOrHalfHour() {
         List<Candidate> candidates = generate(TUESDAY_EVENING, UP_TO_THREE,
                 learner(1, LYK_C, GALATSI, GroupChoice.EITHER, tuesday("16:00", "17:30")));
 
         assertThat(candidates)
+                .extracting(Candidate::start, Candidate::end)
+                .containsExactly(
+                        tuple(LocalTime.of(16, 0), LocalTime.of(17, 0)),
+                        tuple(LocalTime.of(16, 30), LocalTime.of(17, 30)));
+    }
+
+    @Test
+    void aPreferenceFromAQuarterPastStartsItsLessonsAtHalfPast() {
+        List<Candidate> candidates = generate(TUESDAY_EVENING, UP_TO_THREE,
+                learner(1, LYK_C, GALATSI, GroupChoice.EITHER, tuesday("16:15", "17:45")));
+
+        assertThat(candidates)
                 .extracting(Candidate::day, Candidate::start, Candidate::end,
                         Candidate::groupSize, Candidate::regionId, Candidate::fittingLearnerIds)
-                .containsExactly(
-                        tuple(DayOfWeek.TUESDAY, LocalTime.of(16, 0), LocalTime.of(17, 0), 1,
-                                GALATSI, List.of(1L)),
-                        tuple(DayOfWeek.TUESDAY, LocalTime.of(16, 15), LocalTime.of(17, 15), 1,
-                                GALATSI, List.of(1L)),
-                        tuple(DayOfWeek.TUESDAY, LocalTime.of(16, 30), LocalTime.of(17, 30), 1,
-                                GALATSI, List.of(1L)));
+                .containsExactly(tuple(DayOfWeek.TUESDAY, LocalTime.of(16, 30),
+                        LocalTime.of(17, 30), 1, GALATSI, List.of(1L)));
     }
 
     @Test

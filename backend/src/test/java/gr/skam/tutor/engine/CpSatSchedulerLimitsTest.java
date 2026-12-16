@@ -11,13 +11,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The solver's limits. They are counted in deterministic work, not seconds, so the same limit
- * stops the solver at the same point on every machine and these results never change.
+ * The solver's limits. They are counted in deterministic work, not seconds, so the same
+ * limit stops the solver at the same point on any machine of the same platform, and these
+ * results stay the same as long as the model and the OR-Tools version do.
  *
- * <p>The problem: thirty alike students of one grade and two regions, all free on a Tuesday
- * evening of seven hours, with lessons of 60, 90 and 120 minutes for one, two and three
- * students. At most three groups of three and one student alone fit: ten students, so twenty
- * lessons are missing in the best timetable.
+ * <p>The crowded evening: thirty alike students of one grade and two regions, all free on a
+ * Tuesday evening of seven hours, with lessons of 60, 90 and 120 minutes for one, two and
+ * three students. At most three groups of three and one student alone fit: ten students, so
+ * twenty lessons are missing in the best timetable.
  */
 class CpSatSchedulerLimitsTest {
 
@@ -47,18 +48,24 @@ class CpSatSchedulerLimitsTest {
         assertThat(schedule.provenBest()).isTrue();
     }
 
+    /**
+     * One worker on the forty-student week: measured, it finds a first timetable with 2 to 3
+     * units of work and stays far from proving the first weight (42 lessons missing against a
+     * proven bound of 31). The crowded evening cannot serve here: there the first timetable the
+     * solver finds is already proven best.
+     */
     @Test
     void stoppingEarlyReturnsATimetableThatIsNotProvenBest() {
-        Schedule schedule = new CpSatScheduler(0.3, GENEROUS_SECONDS).schedule(crowdedEvening());
+        Schedule schedule = new CpSatScheduler(3.0, GENEROUS_SECONDS, 1)
+                .schedule(WeekOfFortyStudents.problem());
 
         assertThat(schedule.provenBest()).isFalse();
         assertThat(schedule.lessons()).isNotEmpty();
-        assertThat(schedule.score().placementCost()).isGreaterThanOrEqualTo(BEST_PLACEMENT_COST);
     }
 
     @Test
     void noWorkAtAllFindsNoTimetable() {
-        CpSatScheduler idle = new CpSatScheduler(0.0, GENEROUS_SECONDS);
+        CpSatScheduler idle = new CpSatScheduler(0.0, GENEROUS_SECONDS, 1);
 
         assertThatThrownBy(() -> idle.schedule(crowdedEvening()))
                 .isInstanceOf(NoScheduleFoundException.class)

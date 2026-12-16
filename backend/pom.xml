@@ -86,8 +86,8 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- Google OR-Tools: CP-SAT solver for the weighted constraints and the routing
-             library for the travel order (TSP). The jar bundles native C++ libraries for
+        <!-- Google OR-Tools: CP-SAT solver for the weighted constraints and, with its circuit
+             constraint (AddCircuit), the travel order (TSP). The jar bundles native C++ libraries for
              Windows, Linux and macOS, which Loader.loadNativeLibraries() extracts and loads
              at runtime. -->
         <dependency>

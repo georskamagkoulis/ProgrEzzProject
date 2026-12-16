@@ -15,14 +15,19 @@ import java.util.TreeSet;
  * <p>A candidate is a subject, a cohort, a start time, a group size and a host region such
  * that enough students could attend: they take the subject, are in the same cohort, accept a
  * group when the size is above 1, and have a preference that holds the whole lesson, which in
- * turn lies inside the teacher's offered hours. Times step by one slot (15 minutes), so a
- * 90-minute preference holds a 60-minute lesson at three start times.
+ * turn lies inside the teacher's offered hours. Lessons start only on the hour or the half
+ * hour, so a 90-minute preference from 16:00 holds a 60-minute lesson at two start times.
+ * Lengths and ends still count in 15-minute slots: a 90-minute lesson from 16:30 ends 18:00.
  *
  * <p>Doing this in plain Java keeps the solver's model small and easy to test: the solver only
  * sees lessons that could really happen. The list is sorted, so the same problem always gives
  * the same list, and the solver, with a fixed seed, the same timetable.
  */
 final class CandidateGenerator {
+
+    // Two 15-minute slots: starts on :00 and :30 only. Slot 0 is Monday 00:00, so a start is on
+    // the hour or half hour exactly when its slot is a multiple of this.
+    private static final int SLOTS_PER_START = 2;
 
     private static final Comparator<Candidate> ORDER = Comparator
             .comparingLong(Candidate::subjectId)
@@ -116,8 +121,9 @@ final class CandidateGenerator {
         SortedSet<Integer> starts = new TreeSet<>();
         for (Learner learner : eligible) {
             for (WeekWindow window : learner.preferences()) {
-                for (int start = window.startSlot(); start + length <= window.endSlot();
-                        start++) {
+                int first = Math.ceilDiv(window.startSlot(), SLOTS_PER_START) * SLOTS_PER_START;
+                for (int start = first; start + length <= window.endSlot();
+                        start += SLOTS_PER_START) {
                     // The first slot that is not offered must come at or after the lesson's end.
                     if (offered.nextClearBit(start) >= start + length) {
                         starts.add(start);

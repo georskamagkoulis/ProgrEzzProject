@@ -12,7 +12,8 @@ public interface Scheduler {
      *
      * <p>Always returns a timetable, even when not every lesson fits: what does not fit is
      * listed in {@link Schedule#unplaced()}. Lessons are placed only inside the offered
-     * hours and inside one preference of every student in them; nobody is placed in a
+     * hours and inside one preference of every student in them, starting on the hour or half
+     * hour, with time for the teacher's trip between two lessons in a row; nobody is placed in a
      * group against their wish to be alone.
      *
      * @param problem the teacher's data
