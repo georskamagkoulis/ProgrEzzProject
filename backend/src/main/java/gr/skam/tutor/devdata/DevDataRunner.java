@@ -1,5 +1,6 @@
 package gr.skam.tutor.devdata;
 
+import gr.skam.tutor.service.ScheduleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +16,10 @@ import org.springframework.stereotype.Component;
  * properties file, so with {@code SPRING_DATASOURCE_URL} set (a real PostgreSQL, say) the dev
  * profile would otherwise write made-up students into a real database. Then nothing is
  * loaded and a warning says why.
+ *
+ * <p>After loading, it builds the dev teacher's timetable with the real engine and writes it
+ * to the log, to try the engine by hand. If the data is not ready or the engine finds
+ * nothing, the exception stops the start, like data that no longer fits the rules.
  */
 @Component
 @Profile("dev")
@@ -25,10 +30,13 @@ class DevDataRunner implements ApplicationRunner {
     private static final String IN_MEMORY_H2 = "jdbc:h2:mem:";
 
     private final DevData devData;
+    private final ScheduleService schedules;
     private final String datasourceUrl;
 
-    DevDataRunner(DevData devData, @Value("${spring.datasource.url}") String datasourceUrl) {
+    DevDataRunner(DevData devData, ScheduleService schedules,
+            @Value("${spring.datasource.url}") String datasourceUrl) {
         this.devData = devData;
+        this.schedules = schedules;
         this.datasourceUrl = datasourceUrl;
     }
 
@@ -41,6 +49,7 @@ class DevDataRunner implements ApplicationRunner {
         }
         Long teacherId = devData.load();
         LOG.info("Dev data loaded: teacher {} ({})", teacherId, DevData.TEACHER_EMAIL);
+        TimetableText.lines(schedules.generate(teacherId)).forEach(LOG::info);
     }
 
     // Visible for testing.

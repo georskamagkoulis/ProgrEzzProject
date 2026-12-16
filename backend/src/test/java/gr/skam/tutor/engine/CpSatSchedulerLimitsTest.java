@@ -49,10 +49,10 @@ class CpSatSchedulerLimitsTest {
     }
 
     /**
-     * One worker on the forty-student week: measured, it finds a first timetable with 2 to 3
-     * units of work and stays far from proving the first weight (42 lessons missing against a
-     * proven bound of 31). The crowded evening cannot serve here: there the first timetable the
-     * solver finds is already proven best.
+     * One worker on the forty-student week (with its tutoring school on the route): it finds
+     * a first timetable within these units of work but does not prove even the first weight.
+     * The exact counts depend on the model, so they are not asserted. The crowded evening
+     * cannot serve here: there the first timetable the solver finds is already proven best.
      */
     @Test
     void stoppingEarlyReturnsATimetableThatIsNotProvenBest() {

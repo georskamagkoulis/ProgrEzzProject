@@ -18,11 +18,13 @@ class DevDataRunnerTest {
 
     /**
      * With a real database the runner must return before touching the dev data. It gets no
-     * DevData at all here, so reaching {@code load()} would throw NullPointerException.
+     * DevData or schedule service at all here, so reaching {@code load()} would throw
+     * NullPointerException.
      */
     @Test
     void aRealDatabaseGetsNoDevData() {
-        DevDataRunner runner = new DevDataRunner(null, "jdbc:postgresql://localhost:5432/tutor");
+        DevDataRunner runner = new DevDataRunner(null, null,
+                "jdbc:postgresql://localhost:5432/tutor");
 
         assertThatCode(() -> runner.run(new DefaultApplicationArguments()))
                 .doesNotThrowAnyException();

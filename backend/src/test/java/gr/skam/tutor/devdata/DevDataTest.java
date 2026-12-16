@@ -4,11 +4,14 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 
 import gr.skam.tutor.dto.StudentSummary;
+import gr.skam.tutor.dto.Timetable;
+import gr.skam.tutor.dto.TimetableSeat;
 import gr.skam.tutor.entity.Emails;
 import gr.skam.tutor.entity.Grade;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.repository.TeacherRepository;
 import gr.skam.tutor.service.ReadinessService;
+import gr.skam.tutor.service.ScheduleService;
 import gr.skam.tutor.service.StudentService;
 import gr.skam.tutor.service.WeekService;
 import org.junit.jupiter.api.Test;
@@ -37,13 +40,15 @@ class DevDataTest {
     private final ReadinessService readiness;
     private final StudentService students;
     private final WeekService weeks;
+    private final ScheduleService schedules;
 
     DevDataTest(TeacherRepository teacherRecords, ReadinessService readiness,
-            StudentService students, WeekService weeks) {
+            StudentService students, WeekService weeks, ScheduleService schedules) {
         this.teacherRecords = teacherRecords;
         this.readiness = readiness;
         this.students = students;
         this.weeks = weeks;
+        this.schedules = schedules;
     }
 
     private Long devTeacherId() {
@@ -84,6 +89,31 @@ class DevDataTest {
                 interval(DayOfWeek.THURSDAY, 15, 21),
                 interval(DayOfWeek.FRIDAY, 15, 20),
                 interval(DayOfWeek.SATURDAY, 12, 14));
+    }
+
+    /** The engine fits every dev student's lessons and proves the timetable best. */
+    @Test
+    void theDevTimetablePlacesEveryLessonAndIsProvenBest() {
+        Timetable timetable = schedules.generate(devTeacherId());
+
+        assertThat(timetable.gaps()).isEmpty();
+        assertThat(timetable.provenBest()).isTrue();
+    }
+
+    /**
+     * The first weight: Νίκος and Κατερίνα, same grade, both want Αρχαία twice a week in a
+     * group and share their preferred hours, so both lessons are together.
+     */
+    @Test
+    void theTwoStudentsWhoWantAGroupHaveAncientGreekTogether() {
+        Timetable timetable = schedules.generate(devTeacherId());
+
+        assertThat(timetable.lessons())
+                .filteredOn(lesson -> lesson.students().size() > 1)
+                .hasSize(2)
+                .allSatisfy(lesson -> assertThat(lesson.students())
+                        .extracting(TimetableSeat::fullName)
+                        .containsExactlyInAnyOrder("Νίκος Βασιλείου", "Κατερίνα Γεωργίου"));
     }
 
     private static WeeklyInterval interval(DayOfWeek day, int startHour, int endHour) {

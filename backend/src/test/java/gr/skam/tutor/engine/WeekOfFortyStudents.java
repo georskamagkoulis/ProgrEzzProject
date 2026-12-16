@@ -4,11 +4,13 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A realistic, fixed week: forty students, five grades, four subjects, five regions, and
  * offered hours shaped like a tutor's week (afternoons Monday to Friday around the tutoring
- * school, Saturday noon), written out here rather than read from the dev data.
+ * school, Saturday noon), and the school itself on the route, in region 3; written out here
+ * rather than read from the dev data.
  * Built by formula from each student's id, never at random, so it is the same in every run.
  *
  * <p>Too crowded for everyone: the best timetable leaves lessons out, and the solver needs
@@ -19,6 +21,7 @@ final class WeekOfFortyStudents {
     private static final int STUDENTS = 40;
     private static final int REGIONS = 5;
     private static final int SUBJECTS = 4;
+    private static final long SCHOOL_REGION = 3;
     private static final DayOfWeek[] DAYS = {DayOfWeek.MONDAY, DayOfWeek.TUESDAY,
         DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY};
     private static final String[] GRADES = {"GYM_C", "LYK_A", "LYK_B", "LYK_C", "LYK_B"};
@@ -46,8 +49,10 @@ final class WeekOfFortyStudents {
                 trips.add(new RegionTrip(from, to, (int) (5 + 5 * (to - from))));
             }
         }
+        School school = new School(SCHOOL_REGION, List.of(window(DayOfWeek.MONDAY, 17, 19),
+                window(DayOfWeek.WEDNESDAY, 17, 20), window(DayOfWeek.SATURDAY, 10, 12)));
         return new ScheduleProblem(offered, List.of(60, 90, 120), learners,
-                new TravelMatrix(trips));
+                new TravelMatrix(trips), Optional.of(school));
     }
 
     /**
