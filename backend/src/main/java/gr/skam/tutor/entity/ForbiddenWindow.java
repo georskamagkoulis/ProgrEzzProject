@@ -61,6 +61,30 @@ public class ForbiddenWindow {
         this.interval = Objects.requireNonNull(interval, "interval");
     }
 
+    /**
+     * Tells whether this forbids a lesson to one of its students: the same subject, an
+     * overlapping time and a student of the lesson.
+     *
+     * @param lesson a lesson of a saved timetable
+     * @return {@code true} if a lock of the lesson could not hold with this forbidden time
+     */
+    public boolean forbids(SavedLesson lesson) {
+        return subjectId.equals(lesson.getSubjectId()) && interval.overlaps(lesson.getInterval())
+                && lesson.getStudentIds().contains(studentId);
+    }
+
+    /**
+     * Tells whether this already forbids the time of a lesson to one student.
+     *
+     * @param otherStudentId the student
+     * @param lesson a lesson of a saved timetable
+     * @return {@code true} for the same student, subject and exactly the same time
+     */
+    public boolean isSameAs(Long otherStudentId, SavedLesson lesson) {
+        return studentId.equals(otherStudentId) && subjectId.equals(lesson.getSubjectId())
+                && interval.equals(lesson.getInterval());
+    }
+
     public Long getId() {
         return id;
     }

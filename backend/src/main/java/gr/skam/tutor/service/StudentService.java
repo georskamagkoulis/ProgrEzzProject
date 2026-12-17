@@ -38,6 +38,10 @@ public interface StudentService {
     /**
      * Deletes a student with their subjects and preferences (GDPR erasure).
      *
+     * <p>Also deletes their forbidden times and every lock they are in, whole: a locked group
+     * without one of its students is another lesson. Deleting a lock counts as a change of the
+     * teacher's locks, so an alternative of an earlier build is refused.
+     *
      * @param teacherId the teacher
      * @param studentId the student
      * @throws ResourceNotFoundException if the student does not exist or is another teacher's

@@ -24,4 +24,19 @@ final class Teachers {
         return teachers.findById(teacherId)
                 .orElseThrow(() -> new ResourceNotFoundException("teacher " + teacherId));
     }
+
+    /**
+     * Loads a teacher and locks their row until the transaction ends. Every change that must
+     * not run at the same time as another of the same teacher (a build saving its drafts, an
+     * activation, a change of the adjustments, an erasure) takes this lock first, and nothing
+     * else before it, so two of them always wait in the same order and never deadlock.
+     *
+     * @throws NullPointerException if {@code teacherId} is {@code null}, a programming error
+     * @throws ResourceNotFoundException if there is no teacher with this id
+     */
+    static Teacher lock(TeacherRepository teachers, Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return teachers.lockById(teacherId)
+                .orElseThrow(() -> new ResourceNotFoundException("teacher " + teacherId));
+    }
 }

@@ -7,6 +7,7 @@ import java.util.List;
 /**
  * A lesson of the timetable, ready to show to the teacher.
  *
+ * @param id the lesson, to lock or forbid it
  * @param day the day
  * @param start the start time
  * @param end the end time
@@ -15,8 +16,8 @@ import java.util.List;
  * @param region the host's region
  * @param students the students in the lesson, host included
  */
-public record TimetableLesson(DayOfWeek day, LocalTime start, LocalTime end, String subject,
-        String host, String region, List<TimetableSeat> students) {
+public record TimetableLesson(Long id, DayOfWeek day, LocalTime start, LocalTime end,
+        String subject, String host, String region, List<TimetableSeat> students) {
 
     /** Keeps an unmodifiable copy of the students. */
     public TimetableLesson {

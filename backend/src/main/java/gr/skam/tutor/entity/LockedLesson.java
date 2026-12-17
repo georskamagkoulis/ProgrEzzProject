@@ -2,6 +2,7 @@ package gr.skam.tutor.entity;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -82,6 +83,56 @@ public class LockedLesson {
             throw new IllegalArgumentException("the host " + home.hostStudentId()
                     + " is not one of the students " + this.studentIds);
         }
+    }
+
+    /**
+     * Creates a lock that keeps a lesson of a saved timetable exactly as it is.
+     *
+     * @param teacher the teacher who locks it; must not be {@code null}
+     * @param lesson the lesson to copy; its students are copied as they are now
+     * @return the lock, not yet saved
+     * @throws IllegalArgumentException if the host of the lesson is no longer in it
+     */
+    public static LockedLesson copyOf(Teacher teacher, SavedLesson lesson) {
+        return new LockedLesson(teacher, lesson.getSubjectId(), lesson.getInterval(),
+                lesson.getHome(), lesson.getStudentIds());
+    }
+
+    /**
+     * Tells whether this lock keeps exactly this lesson: the same subject, time, home and
+     * students.
+     *
+     * @param lesson a lesson of a saved timetable
+     * @return {@code true} if locking the lesson again would add nothing
+     */
+    public boolean isCopyOf(SavedLesson lesson) {
+        return subjectId.equals(lesson.getSubjectId()) && interval.equals(lesson.getInterval())
+                && home.equals(lesson.getHome())
+                // As sets: the students have no order, and the list Hibernate loads (a bag)
+                // compares by identity, not by content.
+                && Set.copyOf(studentIds).equals(Set.copyOf(lesson.getStudentIds()));
+    }
+
+    /**
+     * Tells whether forbidding this lesson to its students would break this lock: the same
+     * subject, an overlapping time and a student in common.
+     *
+     * @param lesson a lesson of a saved timetable
+     * @return {@code true} if this lock cannot hold once the lesson is forbidden
+     */
+    public boolean clashesWith(SavedLesson lesson) {
+        return subjectId.equals(lesson.getSubjectId()) && interval.overlaps(lesson.getInterval())
+                && lesson.getStudentIds().stream().anyMatch(studentIds::contains);
+    }
+
+    /**
+     * Tells whether a student is in the lesson.
+     *
+     * @param studentId the student
+     * @return {@code true} if the student is one of the locked students, host or not
+     */
+    public boolean includes(Long studentId) {
+        return studentIds.contains(studentId);
     }
 
     public Long getId() {

@@ -7,7 +7,6 @@ import java.util.List;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
-import gr.skam.tutor.engine.LockedLessonsException;
 import gr.skam.tutor.entity.LessonHome;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.TimetablesChangedException;
@@ -123,17 +122,42 @@ class CommittedAdjustmentsTest {
     }
 
     /**
-     * Erasing a member who is not the host leaves a lock with one student less, which fits no
-     * lesson. Step (ii) of stage 3c deletes the whole lock instead; this test then changes.
+     * Erasing a member who is not the host deletes the whole lock: one student less is a
+     * lesson of another length, which would fit nowhere and stop the button.
      */
     @Test
-    void erasingAMemberOfALockedGroupLeavesALockThatNoLongerFits() {
+    void erasingAMemberOfALockedGroupDeletesTheWholeLock() {
         Long first = lockAPairAtTheHomeOfTheSecond().getFirst();
+        int before = adjustments.versionOf(teacherId);
 
         students.delete(teacherId, first);
 
-        assertThatThrownBy(() -> schedules.generate(teacherId))
-                .isInstanceOf(LockedLessonsException.class);
+        assertThat(adjustments.locksOf(teacherId)).isEmpty();
+        assertThat(adjustments.versionOf(teacherId)).isEqualTo(before + 1);
+        assertThat(schedules.generate(teacherId).best().lessons()).isNotEmpty();
+    }
+
+    /** Erasing the host deletes the lock too, through the service first, then the database. */
+    @Test
+    void erasingTheHostOfALockedGroupDeletesTheLockAndCountsAChange() {
+        Long second = lockAPairAtTheHomeOfTheSecond().getLast();
+        int before = adjustments.versionOf(teacherId);
+
+        students.delete(teacherId, second);
+
+        assertThat(adjustments.locksOf(teacherId)).isEmpty();
+        assertThat(adjustments.versionOf(teacherId)).isEqualTo(before + 1);
+    }
+
+    @Test
+    void erasingAStudentWithoutLocksChangesNoAdjustments() {
+        lockAnnaAlone(hour(DayOfWeek.THURSDAY, 17));
+        Long other = fixtures.studentTaking(teacherId, subjectId, "unlocked@example.gr");
+
+        students.delete(teacherId, other);
+
+        assertThat(adjustments.locksOf(teacherId)).hasSize(1);
+        assertThat(adjustments.versionOf(teacherId)).isZero();
     }
 
     /** After a build with the new adjustments, one more is solved and saved again. */

@@ -35,8 +35,7 @@ class DefaultTimetableService implements TimetableService {
         Objects.requireNonNull(timetableId, "timetableId");
         // Waits for a build of the same teacher to finish (it deletes drafts), and keeps two
         // first choices at once from both inserting.
-        teachers.lockById(teacherId)
-                .orElseThrow(() -> new ResourceNotFoundException("teacher " + teacherId));
+        Teachers.lock(teachers, teacherId);
         if (!timetables.existsByIdAndTeacherId(timetableId, teacherId)) {
             throw new ResourceNotFoundException("timetable " + timetableId);
         }

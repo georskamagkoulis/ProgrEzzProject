@@ -24,10 +24,12 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 @ImportAutoConfiguration(ValidationAutoConfiguration.class)
 @Import({DefaultTeacherService.class, DefaultWeekService.class,
         DefaultLessonSetupService.class, DefaultTravelService.class,
-        DefaultStudentService.class, StudentChecks.class, DefaultReadinessService.class,
+        DefaultStudentService.class, StudentRegistration.class, StudentErasure.class,
+        StudentChecks.class, DefaultReadinessService.class,
         AdjustmentsLoader.class, ScheduleProblemLoader.class, ScheduleInputReader.class,
         DefaultScheduleService.class,
-        TimetableDrafts.class, SavedTimetableReader.class, DefaultTimetableService.class,
+        TimetableDrafts.class, SavedTimetableReader.class, TeacherNames.class,
+        DefaultTimetableService.class, DefaultAssistantService.class,
         StudentFixtures.class, AdjustmentFixtures.class})
 class ServiceTestConfig {
 

@@ -71,6 +71,10 @@ public class SavedLesson {
         }
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public Long getSubjectId() {
         return subjectId;
     }
@@ -97,8 +101,24 @@ public class SavedLesson {
         return List.copyOf(seats);
     }
 
-    /** Whether every student seated when the timetable was built is still in the lesson. */
-    boolean hasAllItsSeats() {
+    /**
+     * Returns the students still in the lesson.
+     *
+     * @return their ids in ascending order; fewer than at build time if a student was erased
+     */
+    public List<Long> getStudentIds() {
+        return seats.stream()
+                .map(SavedSeat::studentId)
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Tells whether the lesson still has every student it was built with.
+     *
+     * @return {@code false} once a student of the lesson was erased (GDPR)
+     */
+    public boolean hasAllItsSeats() {
         return seats.size() == seatCount;
     }
 }

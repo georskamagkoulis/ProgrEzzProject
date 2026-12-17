@@ -16,14 +16,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * {@link AdjustmentsLoader#load} called outside any transaction, on committed data: it reads
- * the students of a lock, a lazy collection, so it fails unless its own transaction applies.
+ * {@link AdjustmentsLoader#load} and {@link StudentErasure#erase} called outside any
+ * transaction, on committed data: the loader reads a lazy collection, so it fails unless its own
+ * transaction applies, and the erasure must refuse to run alone.
  */
 @DataJpaTest
 @Import(ServiceTestConfig.class)
@@ -38,14 +41,16 @@ class CommittedAdjustmentsLoaderTest {
     private final AdjustmentsLoader loader;
     private final StudentFixtures fixtures;
     private final AdjustmentFixtures adjustments;
+    private final StudentErasure erasure;
 
     private Long teacherId;
     private Long subjectId;
     private Long galatsi;
 
     CommittedAdjustmentsLoaderTest(AdjustmentsLoader loader, StudentFixtures fixtures,
-            AdjustmentFixtures adjustments) {
+            AdjustmentFixtures adjustments, StudentErasure erasure) {
         this.loader = loader;
+        this.erasure = erasure;
         this.fixtures = fixtures;
         this.adjustments = adjustments;
     }
@@ -81,6 +86,15 @@ class CommittedAdjustmentsLoaderTest {
         assertThat(read.locked()).containsExactly(new PlacedLesson(subjectId, time, second,
                 galatsi, List.of(new Seat(first, 1), new Seat(second, 1))));
         assertThat(read.forbidden()).containsExactly(new ForbiddenTime(first, subjectId, time));
+    }
+
+    /** The row lock and the deletions only mean something committed together. */
+    @Test
+    void erasureRefusesToRunOutsideATransaction() {
+        Long student = fixtures.studentTaking(teacherId, subjectId, "kept@example.gr");
+
+        assertThatThrownBy(() -> erasure.erase(teacherId, student))
+                .isInstanceOf(IllegalTransactionStateException.class);
     }
 
     @Test

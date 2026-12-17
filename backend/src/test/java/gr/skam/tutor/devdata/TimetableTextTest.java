@@ -16,7 +16,7 @@ class TimetableTextTest {
 
     @Test
     void writesTheSummaryEachLessonAndEachGap() {
-        TimetableLesson pair = new TimetableLesson(DayOfWeek.TUESDAY, LocalTime.of(17, 0),
+        TimetableLesson pair = new TimetableLesson(1L, DayOfWeek.TUESDAY, LocalTime.of(17, 0),
                 LocalTime.of(18, 30), "Αρχαία", "Άννα", "Γαλάτσι",
                 List.of(new TimetableSeat(1L, "Άννα", 1), new TimetableSeat(2L, "Νίκος", 2)));
         TimetableGap gap = new TimetableGap(3L, "Ελένη", "Λατινικά", 1);

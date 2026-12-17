@@ -57,6 +57,11 @@ class AdjustmentFixtures {
         teachers.save(teacher);
     }
 
+    /** Reads how many times the teacher's adjustments changed. */
+    int versionOf(Long teacherId) {
+        return teacher(teacherId).getAdjustmentsVersion();
+    }
+
     /** Deletes the teacher with this email, and with them every row they own, if there is one. */
     void deleteTeacher(String email) {
         teachers.findByEmail(email).ifPresent(teachers::delete);

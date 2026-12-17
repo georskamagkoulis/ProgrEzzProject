@@ -171,8 +171,7 @@ class TimetableDrafts {
     }
 
     private Teacher lock(Long teacherId) {
-        return teachers.lockById(teacherId)
-                .orElseThrow(() -> new ResourceNotFoundException("teacher " + teacherId));
+        return Teachers.lock(teachers, teacherId);
     }
 
     private Timetable readBack(Long teacherId, Long id) {
