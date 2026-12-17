@@ -10,10 +10,13 @@ import gr.skam.tutor.dto.Alternative;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.Trade;
+import gr.skam.tutor.engine.LessonLock;
+import gr.skam.tutor.engine.PlacedLesson;
 import gr.skam.tutor.engine.Schedule;
 import gr.skam.tutor.engine.ScheduleProblem;
 import gr.skam.tutor.engine.Scheduler;
 import gr.skam.tutor.engine.Score;
+import gr.skam.tutor.engine.Seat;
 import gr.skam.tutor.exception.TimetablesChangedException;
 import org.springframework.stereotype.Service;
 
@@ -71,7 +74,10 @@ class DefaultScheduleService implements ScheduleService {
                 .mapToObj(i -> new Alternative(saved.get(i), pays(best, built.get(i).score())))
                 .sorted(CHEAPEST_FIRST)
                 .toList();
-        return new TimetableChoices(saved.getFirst(), alternatives);
+        // Every timetable of the build is solved on the same problem, so all set aside the same
+        // locks as the best.
+        return new TimetableChoices(saved.getFirst(), alternatives,
+                SetAsideLocks.of(built.getFirst().setAsideLocks(), input.locks()));
     }
 
     @Override
@@ -82,10 +88,40 @@ class DefaultScheduleService implements ScheduleService {
             // Before the solver, not only after it: no work for an answer that is refused.
             throw new TimetablesChangedException("the locks or forbidden times changed");
         }
-        return scheduler.alternative(input.problem(), build.schedules())
-                .map(alternative -> new Alternative(
-                        drafts.addAlternative(teacherId, build, alternative),
-                        pays(build.schedules().getFirst().score(), alternative.score())));
+        Schedule best = build.schedules().getFirst();
+        Optional<Schedule> found = scheduler.alternative(input.problem(), build.schedules());
+        found.ifPresent(alternative -> refuseIfALockOfTheBestIsSetAside(best, alternative));
+        return found.map(alternative -> new Alternative(
+                drafts.addAlternative(teacherId, build, alternative),
+                pays(best.score(), alternative.score())));
+    }
+
+    /**
+     * The build promised that all its timetables keep the same locks. A change of data since
+     * (the week, the lesson lengths) can make a lock the best kept no longer fit: the
+     * alternative then sets it aside, and only a new build can say so.
+     */
+    private static void refuseIfALockOfTheBestIsSetAside(Schedule best, Schedule alternative) {
+        boolean broken = alternative.setAsideLocks().stream()
+                .anyMatch(conflict -> keeps(best, conflict.lock()));
+        if (broken) {
+            throw new TimetablesChangedException("a lock of the build no longer fits");
+        }
+    }
+
+    /** Whether the timetable has the locked lesson: subject, time, host and students. */
+    private static boolean keeps(Schedule timetable, LessonLock lock) {
+        PlacedLesson locked = lock.lesson();
+        return timetable.lessons().stream().anyMatch(lesson -> lesson.subjectId()
+                == locked.subjectId()
+                && lesson.time().equals(locked.time())
+                && lesson.hostLearnerId() == locked.hostLearnerId()
+                && studentIds(lesson).equals(studentIds(locked)));
+    }
+
+    // Ids only: a saved seat has the rank of its preference, a locked one does not.
+    private static List<Long> studentIds(PlacedLesson lesson) {
+        return lesson.seats().stream().map(Seat::learnerId).sorted().toList();
     }
 
     private static Trade pays(Score best, Score alternative) {

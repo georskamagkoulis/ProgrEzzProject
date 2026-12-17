@@ -4,14 +4,14 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Why a locked lesson cannot be kept as it is.
+ * Why a locked lesson was set aside: it cannot be kept as it is.
  *
  * @param kind what is wrong
- * @param lesson the locked lesson
- * @param other the other locked lesson it conflicts with; empty when the conflict is with the
- *              data or the tutoring school
+ * @param lock the lock set aside
+ * @param other the newer lock it conflicts with, which was kept; empty when the conflict is
+ *              with the data, the tutoring school, or several kept locks together
  */
-public record LockConflict(Kind kind, PlacedLesson lesson, Optional<PlacedLesson> other) {
+public record LockConflict(Kind kind, LessonLock lock, Optional<LessonLock> other) {
 
     /** What is wrong with a locked lesson. */
     public enum Kind {
@@ -22,21 +22,24 @@ public record LockConflict(Kind kind, PlacedLesson lesson, Optional<PlacedLesson
          * many students changed; or it does not start at :00 or :30.
          */
         NO_LONGER_FITS,
-        /** It overlaps {@code other}. */
-        OVERLAP,
-        /** No time for the teacher's trip between it and {@code other}. */
-        NO_TIME_TO_TRAVEL,
-        /** No time for the trip between it and the tutoring school. */
-        NO_TIME_TO_TRAVEL_TO_SCHOOL,
-        /** A student of it has {@code other}, of the same subject, on the same day. */
-        SAME_SUBJECT_SAME_DAY,
-        /** A student of it has more locked lessons of the subject than lessons a week. */
-        MORE_THAN_LESSONS_PER_WEEK,
         /**
          * The teacher also forbade a time overlapping it, for its subject, to one of its
          * students.
          */
-        FORBIDDEN
+        FORBIDDEN,
+        /** No time for the trip between it and the tutoring school. */
+        NO_TIME_TO_TRAVEL_TO_SCHOOL,
+        /** It overlaps {@code other}. */
+        OVERLAP,
+        /** A student of it has {@code other}, of the same subject, on the same day. */
+        SAME_SUBJECT_SAME_DAY,
+        /**
+         * With it, a student of it would have more locked lessons of the subject than lessons
+         * a week.
+         */
+        MORE_THAN_LESSONS_PER_WEEK,
+        /** No time for the teacher's trip between it and {@code other}. */
+        NO_TIME_TO_TRAVEL
     }
 
     /**
@@ -46,7 +49,7 @@ public record LockConflict(Kind kind, PlacedLesson lesson, Optional<PlacedLesson
      */
     public LockConflict {
         Objects.requireNonNull(kind, "kind");
-        Objects.requireNonNull(lesson, "lesson");
+        Objects.requireNonNull(lock, "lock");
         Objects.requireNonNull(other, "other");
     }
 }

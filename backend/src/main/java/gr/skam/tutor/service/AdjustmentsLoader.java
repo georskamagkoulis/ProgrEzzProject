@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import gr.skam.tutor.engine.Adjustments;
 import gr.skam.tutor.engine.ForbiddenTime;
+import gr.skam.tutor.engine.LessonLock;
 import gr.skam.tutor.engine.PlacedLesson;
 import gr.skam.tutor.engine.Seat;
 import gr.skam.tutor.entity.ForbiddenWindow;
@@ -48,8 +49,10 @@ class AdjustmentsLoader {
      */
     Adjustments load(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
-        List<PlacedLesson> locked = locks.findByTeacherIdOrderById(teacherId).stream()
-                .map(AdjustmentsLoader::lesson)
+        // Ids grow with every new lock, so their order is the order the locks were made: the
+        // engine keeps the newest when two conflict.
+        List<LessonLock> locked = locks.findByTeacherIdOrderById(teacherId).stream()
+                .map(lock -> new LessonLock(lock.getId(), lesson(lock)))
                 .toList();
         List<ForbiddenTime> times = forbidden.findByTeacherIdOrderById(teacherId).stream()
                 .map(AdjustmentsLoader::time)

@@ -5,7 +5,6 @@ import java.util.Optional;
 import gr.skam.tutor.dto.Alternative;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
-import gr.skam.tutor.engine.LockedLessonsException;
 import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
@@ -30,15 +29,17 @@ public interface ScheduleService {
      * the drafts of the later one replace those of the earlier.
      *
      * <p>The teacher's locked lessons stay exactly as locked and no student has a lesson at a
-     * time forbidden to them; see {@link gr.skam.tutor.engine.Scheduler#schedule}.
+     * time forbidden to them; see {@link gr.skam.tutor.engine.Scheduler#schedule}. A lock that
+     * cannot be kept, with today's data or with a newer lock, is set aside and listed, never
+     * deleted: it is tried again in every build until the teacher unlocks it.
      *
      * @param teacherId the teacher; must not be {@code null}
-     * @return the saved drafts, with what did not fit listed in {@link Timetable#gaps()}
+     * @return the saved drafts, with what did not fit listed in {@link Timetable#gaps()}, and
+     *         the locks set aside
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ScheduleNotReadyException if the readiness report is not clean, including for
      *         an unknown teacher
      * @throws NoScheduleFoundException if the solver found nothing within its time limit
-     * @throws LockedLessonsException if the locked lessons cannot all be kept; nothing is saved
      * @throws ResourceNotFoundException if the teacher was deleted while the engine ran
      * @throws DataIntegrityViolationException if a student or subject
      *         of the new timetables was deleted while the engine ran; nothing is saved
@@ -61,7 +62,9 @@ public interface ScheduleService {
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ResourceNotFoundException if the teacher is unknown or never built a timetable
      * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
-     *         the teacher's locked lessons or forbidden times changed since the build, or,
+     *         the teacher's locked lessons or forbidden times changed since the build, a lock
+     *         the best timetable keeps no longer fits the data (the alternative would set it
+     *         aside, while the build said its timetables keep it), or,
      *         while the engine ran, a new build replaced the drafts or another request added
      *         an alternative; nothing is saved
      * @throws ScheduleNotReadyException if the readiness report is not clean

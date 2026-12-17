@@ -75,7 +75,7 @@ class CpSatSchedulerTest {
 
     private static Schedule proven(List<PlacedLesson> lessons, List<UnplacedLesson> unplaced,
             Score score) {
-        return new Schedule(lessons, unplaced, score, true);
+        return new Schedule(lessons, unplaced, score, true, List.of());
     }
 
     private static UnplacedLesson missingGreek(long learnerId, int missing) {

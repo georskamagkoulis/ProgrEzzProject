@@ -1,9 +1,12 @@
 package gr.skam.tutor.service;
 
+import java.util.List;
 import java.util.Objects;
 
+import gr.skam.tutor.dto.LockedLessonView;
 import gr.skam.tutor.engine.ScheduleProblem;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
+import gr.skam.tutor.repository.LockedLessonRepository;
 import gr.skam.tutor.repository.TeacherRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Isolation;
@@ -23,30 +26,40 @@ import org.springframework.transaction.annotation.Transactional;
 class ScheduleInputReader {
 
     /**
-     * The engine's input and the version of the teacher's adjustments in it.
+     * The engine's input, the version of the teacher's adjustments in it, and its locks with
+     * names.
      *
      * @param problem the engine's input, locked lessons and forbidden times included
      * @param adjustmentsVersion the teacher's adjustments version, read in the same snapshot
+     * @param locks the same locks as the problem's, with names, to show the ones set aside
      */
-    record Input(ScheduleProblem problem, int adjustmentsVersion) {
+    record Input(ScheduleProblem problem, int adjustmentsVersion, List<LockedLessonView> locks) {
+
+        Input {
+            locks = List.copyOf(locks);
+        }
     }
 
     private final ReadinessService readiness;
     private final ScheduleProblemLoader loader;
     private final TeacherRepository teachers;
+    private final LockedLessonRepository locks;
+    private final TeacherNames names;
 
     ScheduleInputReader(ReadinessService readiness, ScheduleProblemLoader loader,
-            TeacherRepository teachers) {
+            TeacherRepository teachers, LockedLessonRepository locks, TeacherNames names) {
         this.readiness = readiness;
         this.loader = loader;
         this.teachers = teachers;
+        this.locks = locks;
+        this.names = names;
     }
 
     /**
      * Reads a ready teacher's data.
      *
      * @param teacherId the teacher; must not be {@code null}
-     * @return the engine's input, with the adjustments version it was read with
+     * @return the engine's input, with the adjustments version and the locks it was read with
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ScheduleNotReadyException if the readiness report is not clean, including for
      *         an unknown teacher
@@ -57,6 +70,8 @@ class ScheduleInputReader {
             throw new ScheduleNotReadyException(teacherId);
         }
         return new Input(loader.load(teacherId),
-                Teachers.require(teachers, teacherId).getAdjustmentsVersion());
+                Teachers.require(teachers, teacherId).getAdjustmentsVersion(),
+                AdjustmentViews.locks(names.of(teacherId),
+                        locks.findByTeacherIdOrderById(teacherId)));
     }
 }

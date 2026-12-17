@@ -6,6 +6,7 @@ import java.util.List;
 
 import gr.skam.tutor.engine.Adjustments;
 import gr.skam.tutor.engine.ForbiddenTime;
+import gr.skam.tutor.engine.LessonLock;
 import gr.skam.tutor.engine.PlacedLesson;
 import gr.skam.tutor.engine.Seat;
 import gr.skam.tutor.engine.WeekWindow;
@@ -83,8 +84,10 @@ class CommittedAdjustmentsLoaderTest {
 
         WeekWindow time = new WeekWindow(DayOfWeek.TUESDAY, LocalTime.of(16, 0),
                 LocalTime.of(17, 30));
-        assertThat(read.locked()).containsExactly(new PlacedLesson(subjectId, time, second,
-                galatsi, List.of(new Seat(first, 1), new Seat(second, 1))));
+        assertThat(read.locked())
+                .extracting(LessonLock::lesson)
+                .containsExactly(new PlacedLesson(subjectId, time, second, galatsi,
+                        List.of(new Seat(first, 1), new Seat(second, 1))));
         assertThat(read.forbidden()).containsExactly(new ForbiddenTime(first, subjectId, time));
     }
 

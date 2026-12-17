@@ -21,19 +21,21 @@ final class TimetableReader {
     /**
      * Reads the lessons that happen and the lessons that are missing.
      *
-     * @param locked the problem's locked lessons, already checked, whose hosts are kept
+     * @param locks the problem's locks, already checked: the kept ones, whose hosts are kept,
+     *              and the ones set aside, which the timetable lists
      * @return lessons in week order; missing lessons by student id, then by subject id
      */
     static Schedule read(TimetableModel timetable, CpSolver solver, Score score,
-            boolean provenBest, List<PlacedLesson> locked) {
+            boolean provenBest, LockedLessons.Outcome locks) {
         List<PlacedLesson> lessons = new ArrayList<>();
         for (TimetableModel.Option option : timetable.options()) {
             if (solver.booleanValue(option.happens())) {
-                lessons.add(lesson(timetable, option, solver, locked));
+                lessons.add(lesson(timetable, option, solver, locks.kept()));
             }
         }
         lessons.sort(WEEK_ORDER);
-        return new Schedule(lessons, unplaced(timetable, solver), score, provenBest);
+        return new Schedule(lessons, unplaced(timetable, solver), score, provenBest,
+                locks.setAside());
     }
 
     private static PlacedLesson lesson(TimetableModel timetable, TimetableModel.Option option,
@@ -52,10 +54,11 @@ final class TimetableReader {
     }
 
     /**
-     * The host the teacher locked, if this is a locked lesson. A lock fixes its candidate with
-     * exactly its students, and no other lesson may share its time, so the candidate that is
-     * the same lesson as the lock is the lesson that happens. The host was checked to be
-     * seated and to live in the region.
+     * The host the teacher locked, if this is a kept locked lesson; only kept locks are given,
+     * as one set aside may still match a candidate (its host moved away). A lock fixes its
+     * candidate with exactly its students, and no other lesson may share its time, so the
+     * candidate that is the same lesson as the lock is the lesson that happens. The host was
+     * checked to be seated and to live in the region.
      */
     private static Optional<Long> lockedHost(TimetableModel.Option option,
             List<PlacedLesson> locked) {

@@ -31,7 +31,8 @@ class CommittedDraftsTest {
 
     private static final String EMAIL = "committed-drafts@example.gr";
     private static final Score NO_COSTS = new Score(0, 0, 0, 0);
-    private static final Schedule EMPTY = new Schedule(List.of(), List.of(), NO_COSTS, true);
+    private static final Schedule EMPTY = new Schedule(List.of(), List.of(), NO_COSTS, true,
+            List.of());
 
     private final TimetableDrafts drafts;
     private final TimetableService timetables;
@@ -72,7 +73,7 @@ class CommittedDraftsTest {
     void aRefusedSaveLeavesTheEarlierDraftsAsTheyWere() {
         Timetable earlier = save(EMPTY);
         Schedule withADeletedStudent = new Schedule(List.of(),
-                List.of(new UnplacedLesson(-1L, -1L, 1)), NO_COSTS, true);
+                List.of(new UnplacedLesson(-1L, -1L, 1)), NO_COSTS, true, List.of());
 
         assertThatThrownBy(() -> save(withADeletedStudent))
                 .isInstanceOf(DataIntegrityViolationException.class);

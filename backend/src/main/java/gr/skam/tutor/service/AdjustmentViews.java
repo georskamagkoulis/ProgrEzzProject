@@ -19,9 +19,12 @@ final class AdjustmentViews {
 
     static AdjustmentList list(NameBook names, List<LockedLesson> locks,
             List<ForbiddenWindow> forbidden) {
-        return new AdjustmentList(
-                locks.stream().map(lock -> lock(names, lock)).toList(),
+        return new AdjustmentList(locks(names, locks),
                 forbidden.stream().map(window -> forbidden(names, window)).toList());
+    }
+
+    static List<LockedLessonView> locks(NameBook names, List<LockedLesson> locks) {
+        return locks.stream().map(lock -> lock(names, lock)).toList();
     }
 
     private static LockedLessonView lock(NameBook names, LockedLesson lock) {

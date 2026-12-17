@@ -138,7 +138,7 @@ class AlternativeTest {
         PlacedLesson ofAStudentWhoLeft = new PlacedLesson(ANCIENT_GREEK, tue(16, 17), 99L,
                 GALATSI, List.of(gone));
         Schedule earlier = new Schedule(List.of(ofAStudentWhoLeft), List.of(),
-                new Score(0, 0, 0, 0), true);
+                new Score(0, 0, 0, 0), true, List.of());
 
         // Nothing left to differ from.
         assertThat(scheduler.alternative(threeStudents(), List.of(earlier))).isEmpty();
@@ -206,7 +206,7 @@ class AlternativeTest {
                                 List.of(lesson.seats().getFirst(), new Seat(99L, 1)))
                         : lesson)
                 .toList();
-        return new Schedule(lessons, List.of(), best.score(), true);
+        return new Schedule(lessons, List.of(), best.score(), true, List.of());
     }
 
     @Test

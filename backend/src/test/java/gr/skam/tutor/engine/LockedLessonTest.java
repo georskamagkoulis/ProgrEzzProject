@@ -5,11 +5,12 @@ import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
@@ -23,6 +24,8 @@ import static org.assertj.core.api.Assertions.tuple;
  * student 2  17:00  20:00  16:00
  * student 3  18:00  16:00  17:00
  * </pre>
+ *
+ * <p>Locks are given oldest first, with ids 1, 2, 3 in that order; the newest wins.
  */
 class LockedLessonTest {
 
@@ -69,9 +72,11 @@ class LockedLessonTest {
                 new TravelMatrix(List.of()));
     }
 
-    /** Only these lessons locked, nothing forbidden. */
+    /** Only these lessons locked, oldest first, with ids from 1; nothing forbidden. */
     private static Adjustments locking(PlacedLesson... lessons) {
-        return new Adjustments(List.of(lessons), List.of());
+        return new Adjustments(IntStream.range(0, lessons.length)
+                .mapToObj(index -> new LessonLock(index + 1L, lessons[index]))
+                .toList(), List.of());
     }
 
     /** A lesson alone for a student, at home in {@code regionId}. */
@@ -93,10 +98,25 @@ class LockedLessonTest {
                         tuple(3L, third));
     }
 
-    private void assertConflicts(ScheduleProblem problem, LockConflict... expected) {
-        assertThatThrownBy(() -> scheduler.schedule(problem))
-                .isInstanceOfSatisfying(LockedLessonsException.class,
-                        thrown -> assertThat(thrown.getConflicts()).containsExactly(expected));
+    /** A lock set aside for the data or the school. */
+    private static Tuple setAside(LockConflict.Kind kind, PlacedLesson lesson) {
+        return tuple(kind, lesson, Optional.empty());
+    }
+
+    /** A lock set aside for a newer lock that was kept. */
+    private static Tuple setAside(LockConflict.Kind kind, PlacedLesson lesson,
+            PlacedLesson newer) {
+        return tuple(kind, lesson, Optional.of(newer));
+    }
+
+    /** Builds the timetable, checks the locks set aside, in week order, and returns it. */
+    private Schedule assertSetAside(ScheduleProblem problem, Tuple... expected) {
+        Schedule schedule = scheduler.schedule(problem);
+        assertThat(schedule.setAsideLocks())
+                .extracting(LockConflict::kind, conflict -> conflict.lock().lesson(),
+                        conflict -> conflict.other().map(LessonLock::lesson))
+                .containsExactly(expected);
+        return schedule;
     }
 
     /**
@@ -110,6 +130,7 @@ class LockedLessonTest {
 
         assertStarts(schedule, 18, 17, 16);
         assertThat(schedule.score()).isEqualTo(new Score(0, 0, 3, 0));
+        assertThat(schedule.setAsideLocks()).isEmpty();
     }
 
     /** Unlocked, the same problem gives everyone the first choice. */
@@ -131,37 +152,101 @@ class LockedLessonTest {
         assertThat(scheduler.alternative(locked, List.of(best))).isEmpty();
     }
 
+    /** Set aside, the lock changes nothing: everyone gets the first choice. */
     @Test
-    void aLockedLessonOutsideTheStudentsChoicesNoLongerFits() {
+    void aLockedLessonOutsideTheStudentsChoicesIsSetAside() {
         PlacedLesson atFive = lock(1, 17);
 
-        assertConflicts(threeStudents().withAdjustments(locking(atFive)),
-                new LockConflict(LockConflict.Kind.NO_LONGER_FITS, atFive, Optional.empty()));
+        Schedule schedule = assertSetAside(threeStudents().withAdjustments(locking(atFive)),
+                setAside(LockConflict.Kind.NO_LONGER_FITS, atFive));
+
+        assertStarts(schedule, 16, 17, 18);
     }
 
     @Test
-    void aLockedLessonOfAStudentWhoLeftNoLongerFits() {
+    void aLockedLessonOfAStudentWhoLeftIsSetAside() {
         PlacedLesson ofAStudentWhoLeft = lock(99, 16);
 
-        assertConflicts(threeStudents().withAdjustments(locking(ofAStudentWhoLeft)),
-                new LockConflict(LockConflict.Kind.NO_LONGER_FITS, ofAStudentWhoLeft,
-                        Optional.empty()));
+        Schedule schedule = assertSetAside(
+                threeStudents().withAdjustments(locking(ofAStudentWhoLeft)),
+                setAside(LockConflict.Kind.NO_LONGER_FITS, ofAStudentWhoLeft));
+
+        assertStarts(schedule, 16, 17, 18);
     }
 
-    /** Every conflict is listed, in week order, not only the first one found. */
+    /**
+     * Students 1 and 2 locked at 16:00, student 2 last: student 2 keeps 16:00 (third choice),
+     * student 1 takes 19:00 (second). Every lock set aside is listed, in week order.
+     */
     @Test
-    void overlappingLocksAreListedWithTheOthersInWeekOrder() {
+    void ofTwoOverlappingLocksTheNewestIsKept() {
         PlacedLesson notAChoice = lock(3, 19);
-        PlacedLesson first = lock(1, 16);
-        PlacedLesson overlapping = lock(2, 16);
+        PlacedLesson older = lock(1, 16);
+        PlacedLesson newest = lock(2, 16);
 
-        assertConflicts(threeStudents().withAdjustments(locking(notAChoice, first, overlapping)),
-                new LockConflict(LockConflict.Kind.OVERLAP, overlapping, Optional.of(first)),
-                new LockConflict(LockConflict.Kind.NO_LONGER_FITS, notAChoice,
-                        Optional.empty()));
+        Schedule schedule = assertSetAside(
+                threeStudents().withAdjustments(locking(notAChoice, older, newest)),
+                setAside(LockConflict.Kind.OVERLAP, older, newest),
+                setAside(LockConflict.Kind.NO_LONGER_FITS, notAChoice));
+
+        assertStarts(schedule, 19, 16, 18);
     }
 
-    /** A student with two lessons a week, both locked on the same Tuesday. */
+    /** The same two locks made in the other order: now student 1 keeps 16:00. */
+    @Test
+    void theNewestWinsWhateverTheWeekOrder() {
+        PlacedLesson older = lock(2, 16);
+        PlacedLesson newest = lock(1, 16);
+
+        Schedule schedule = assertSetAside(threeStudents().withAdjustments(locking(older,
+                newest)), setAside(LockConflict.Kind.OVERLAP, older, newest));
+
+        assertStarts(schedule, 16, 17, 18);
+        assertThat(schedule.setAsideLocks())
+                .extracting(conflict -> conflict.lock().id(),
+                        conflict -> conflict.other().map(LessonLock::id))
+                .containsExactly(tuple(1L, Optional.of(2L)));
+    }
+
+    /**
+     * The newest lock no longer fits, so it is set aside first and pushes nothing out: the
+     * older lock it would overlap is kept.
+     */
+    @Test
+    void aLockSetAsideForTheDataPushesNoOlderLockOut() {
+        PlacedLesson older = lock(2, 16);
+        PlacedLesson ofAStudentWhoLeft = lock(99, 16);
+
+        Schedule schedule = assertSetAside(threeStudents().withAdjustments(locking(older,
+                ofAStudentWhoLeft)), setAside(LockConflict.Kind.NO_LONGER_FITS,
+                        ofAStudentWhoLeft));
+
+        assertStarts(schedule, 19, 16, 18);
+    }
+
+    /**
+     * A chain: 16:00, 16:30 and 17:00, oldest first. The newest keeps 17:00 and pushes out
+     * 16:30, which then pushes out nothing: 16:00 ends as 17:00 starts, so it is kept. Checked
+     * against every lock instead of the kept ones, 16:00 would be lost too.
+     */
+    @Test
+    void aLockSetAsideForANewerOnePushesNoOlderLockOut() {
+        WeekWindow halfPastFour = tueAt(LocalTime.of(16, 30), LocalTime.of(17, 30));
+        Learner inBetween = new Learner(2, "LYK_A", false, GALATSI,
+                List.of(new Course(ANCIENT_GREEK, 1, GroupChoice.ALONE)), List.of(halfPastFour));
+        PlacedLesson oldest = lock(1, 16);
+        PlacedLesson middle = lock(2, GALATSI, halfPastFour);
+        PlacedLesson newest = lock(3, 17);
+        ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
+                List.of(alone(1, 16), inBetween, alone(3, 17)), new TravelMatrix(List.of()));
+
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(oldest, middle,
+                newest)), setAside(LockConflict.Kind.OVERLAP, middle, newest));
+
+        assertThat(schedule.lessons()).containsExactlyInAnyOrder(oldest, newest);
+    }
+
+    /** A student with two lessons a week, both locked on the same Tuesday: one is placed. */
     @Test
     void twoLockedLessonsOfASubjectOnOneDayForAStudent() {
         Learner twiceAWeek = new Learner(1, "LYK_A", false, GALATSI,
@@ -172,12 +257,16 @@ class LockedLessonTest {
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
                 List.of(twiceAWeek), new TravelMatrix(List.of()));
 
-        assertConflicts(problem.withAdjustments(locking(early, late)),
-                new LockConflict(LockConflict.Kind.SAME_SUBJECT_SAME_DAY, late,
-                        Optional.of(early)));
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(early, late)),
+                setAside(LockConflict.Kind.SAME_SUBJECT_SAME_DAY, early, late));
+
+        // The student's second choice: the seat's rank differs from the lock's, so the hour.
+        assertThat(schedule.lessons())
+                .extracting(lesson -> lesson.time().start().getHour())
+                .containsExactly(19);
     }
 
-    /** One lesson a week, locked on Tuesday and on Thursday: the second is one too many. */
+    /** One lesson a week, locked on Thursday and then on Tuesday: Tuesday stays. */
     @Test
     void moreLockedLessonsThanTheStudentTakesAWeek() {
         WeekWindow thursday = at(DayOfWeek.THURSDAY, 16, 17);
@@ -185,13 +274,15 @@ class LockedLessonTest {
                 List.of(new Course(ANCIENT_GREEK, 1, GroupChoice.ALONE)),
                 List.of(tue(16, 17), thursday));
         PlacedLesson onThursday = lock(1, GALATSI, thursday);
+        PlacedLesson onTuesday = lock(1, 16);
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21),
                 at(DayOfWeek.THURSDAY, 16, 21)), LESSON_MINUTES, List.of(onceAWeek),
                 new TravelMatrix(List.of()));
 
-        assertConflicts(problem.withAdjustments(locking(onThursday, lock(1, 16))),
-                new LockConflict(LockConflict.Kind.MORE_THAN_LESSONS_PER_WEEK, onThursday,
-                        Optional.empty()));
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(onThursday,
+                onTuesday)), setAside(LockConflict.Kind.MORE_THAN_LESSONS_PER_WEEK, onThursday));
+
+        assertThat(schedule.lessons()).containsExactly(onTuesday);
     }
 
     /** Galatsi at 16:00, Kypseli at 17:00, and 30 minutes between them. */
@@ -206,9 +297,35 @@ class LockedLessonTest {
                 List.of(alone(1, 16), inKypseli),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertConflicts(problem.withAdjustments(locking(next, inGalatsi)),
-                new LockConflict(LockConflict.Kind.NO_TIME_TO_TRAVEL, next,
-                        Optional.of(inGalatsi)));
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(next, inGalatsi)),
+                setAside(LockConflict.Kind.NO_TIME_TO_TRAVEL, next, inGalatsi));
+
+        assertThat(schedule.lessons()).containsExactly(inGalatsi);
+    }
+
+    /**
+     * The oldest lock, in Kypseli, goes between two kept ones in Galatsi: 30 minutes from the
+     * one before it are enough, none to the one after it are not.
+     */
+    @Test
+    void aLockBetweenTwoKeptOnesNeedsBothTrips() {
+        WeekWindow halfPastFive = tueAt(LocalTime.of(17, 30), LocalTime.of(18, 30));
+        WeekWindow halfPastSix = tueAt(LocalTime.of(18, 30), LocalTime.of(19, 30));
+        Learner inKypseli = new Learner(2, "LYK_A", false, KYPSELI,
+                List.of(new Course(ANCIENT_GREEK, 1, GroupChoice.ALONE)), List.of(halfPastFive));
+        Learner late = new Learner(3, "LYK_A", false, GALATSI,
+                List.of(new Course(ANCIENT_GREEK, 1, GroupChoice.ALONE)), List.of(halfPastSix));
+        PlacedLesson between = lock(2, KYPSELI, halfPastFive);
+        PlacedLesson first = lock(1, 16);
+        PlacedLesson last = lock(3, GALATSI, halfPastSix);
+        ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
+                List.of(alone(1, 16), inKypseli, late),
+                new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
+
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(between, first,
+                last)), setAside(LockConflict.Kind.NO_TIME_TO_TRAVEL, between, last));
+
+        assertThat(schedule.lessons()).containsExactlyInAnyOrder(first, last);
     }
 
     /** The school in Kypseli from 18:00, a locked lesson in Galatsi until 18:00. */
@@ -220,9 +337,10 @@ class LockedLessonTest {
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))),
                 Optional.of(new School(KYPSELI, List.of(tue(18, 20)))));
 
-        assertConflicts(problem.withAdjustments(locking(untilSix)),
-                new LockConflict(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, untilSix,
-                        Optional.empty()));
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(untilSix)),
+                setAside(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, untilSix));
+
+        assertThat(schedule.lessons()).isEmpty();
     }
 
     @Test
@@ -241,11 +359,11 @@ class LockedLessonTest {
     /**
      * Students 2 and 3 were locked together at the home of student 2 in Galatsi, and both have
      * moved to Kypseli since. Student 1 still lives in Galatsi, so a lesson there is still a
-     * candidate, but with these two alone nobody would be at home: the solver would find no
-     * timetable at all.
+     * candidate, but with these two alone nobody would be at home: kept, it would leave the
+     * solver no timetable at all.
      */
     @Test
-    void aLockedGroupWhoseHostMovedAwayNoLongerFits() {
+    void aLockedGroupWhoseHostMovedAwayIsSetAside() {
         PlacedLesson atTheOldHome = new PlacedLesson(ANCIENT_GREEK, forAPair(), 2, GALATSI,
                 List.of(new Seat(2, 1), new Seat(3, 1)));
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
@@ -253,9 +371,10 @@ class LockedLessonTest {
                         inGroup(3, KYPSELI, forAPair())),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertConflicts(problem.withAdjustments(locking(atTheOldHome)),
-                new LockConflict(LockConflict.Kind.NO_LONGER_FITS, atTheOldHome,
-                        Optional.empty()));
+        Schedule schedule = assertSetAside(problem.withAdjustments(locking(atTheOldHome)),
+                setAside(LockConflict.Kind.NO_LONGER_FITS, atTheOldHome));
+
+        assertThat(schedule.lessons()).isNotEmpty().doesNotContain(atTheOldHome);
     }
 
     /** Three could pair up only two at a time; the locked pair is the one that stays. */
@@ -308,6 +427,18 @@ class LockedLessonTest {
                         .hasSize(4));
     }
 
+    /** An alternative is solved on the same problem, so it sets aside the same locks. */
+    @Test
+    void anAlternativeSetsAsideTheSameLocks() {
+        ScheduleProblem problem = threeStudents().withAdjustments(locking(lock(1, 17)));
+        Schedule best = scheduler.schedule(problem);
+
+        assertThat(scheduler.alternative(problem, List.of(best)))
+                .hasValueSatisfying(alternative -> assertThat(alternative.setAsideLocks())
+                        .isEqualTo(best.setAsideLocks())
+                        .hasSize(1));
+    }
+
     /**
      * A lesson alone and a lesson of two both last 60 minutes, so the same hour is a
      * candidate for each. A lock alone stays alone: the other student is not added to it.
@@ -335,9 +466,11 @@ class LockedLessonTest {
                 List.of(alone(1, 16), inKypseli),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertThat(scheduler.schedule(problem.withAdjustments(locking(atFour, atHalfPastFive)))
-                .lessons())
-                .containsExactlyInAnyOrder(atFour, atHalfPastFive);
+        Schedule schedule = scheduler.schedule(problem.withAdjustments(locking(atFour,
+                atHalfPastFive)));
+
+        assertThat(schedule.lessons()).containsExactlyInAnyOrder(atFour, atHalfPastFive);
+        assertThat(schedule.setAsideLocks()).isEmpty();
     }
 
     /** The school in Kypseli until 17:00, a locked lesson in Galatsi from 17:00. */
@@ -349,14 +482,13 @@ class LockedLessonTest {
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))),
                 Optional.of(new School(KYPSELI, List.of(tue(16, 17)))));
 
-        assertConflicts(problem.withAdjustments(locking(fromFive)),
-                new LockConflict(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, fromFive,
-                        Optional.empty()));
+        assertSetAside(problem.withAdjustments(locking(fromFive)),
+                setAside(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, fromFive));
     }
 
     /** Within the student's choice, but lessons start only at :00 or :30. */
     @Test
-    void aLockAtAQuarterPastNoLongerFits() {
+    void aLockAtAQuarterPastIsSetAside() {
         PlacedLesson quarterPast = lock(1, GALATSI,
                 tueAt(LocalTime.of(16, 15), LocalTime.of(17, 15)));
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
@@ -365,14 +497,7 @@ class LockedLessonTest {
                         List.of(tue(16, 18)))),
                 new TravelMatrix(List.of()));
 
-        assertConflicts(problem.withAdjustments(locking(quarterPast)),
-                new LockConflict(LockConflict.Kind.NO_LONGER_FITS, quarterPast,
-                        Optional.empty()));
-    }
-
-    @Test
-    void anExceptionWithoutConflictsIsRefused() {
-        assertThatThrownBy(() -> new LockedLessonsException(List.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertSetAside(problem.withAdjustments(locking(quarterPast)),
+                setAside(LockConflict.Kind.NO_LONGER_FITS, quarterPast));
     }
 }

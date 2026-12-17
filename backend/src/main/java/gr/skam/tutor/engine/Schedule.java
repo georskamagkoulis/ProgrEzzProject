@@ -13,9 +13,11 @@ import java.util.Objects;
  * @param provenBest {@code true} if the solver proved, for every weight in turn, that no
  *                   better timetable exists; {@code false} if it ran out of time first and
  *                   returns the best it found
+ * @param setAsideLocks the teacher's locks this timetable does not keep, each with why, in
+ *                      week order; empty when it keeps them all
  */
 public record Schedule(List<PlacedLesson> lessons, List<UnplacedLesson> unplaced, Score score,
-        boolean provenBest) {
+        boolean provenBest, List<LockConflict> setAsideLocks) {
 
     /**
      * Keeps unmodifiable copies of the lists.
@@ -26,5 +28,6 @@ public record Schedule(List<PlacedLesson> lessons, List<UnplacedLesson> unplaced
         lessons = List.copyOf(lessons);
         unplaced = List.copyOf(unplaced);
         Objects.requireNonNull(score, "score");
+        setAsideLocks = List.copyOf(setAsideLocks);
     }
 }

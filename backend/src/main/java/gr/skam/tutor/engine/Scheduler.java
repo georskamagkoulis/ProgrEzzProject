@@ -20,15 +20,16 @@ public interface Scheduler {
      * group against their wish to be alone.
      *
      * <p>The problem's locked lessons take place exactly as locked, at the same host's home;
-     * the others are arranged around them. Locks that cannot all be kept are found before the
-     * solver starts. No student has a lesson of a subject overlapping a time forbidden to them
-     * for it; a lesson with no other time is left out.
+     * the others are arranged around them. Before the solver starts, the locks are tried newest
+     * first; a lock that cannot be kept, with the data as it is now or together with the newer
+     * locks kept, is set aside: listed in {@link Schedule#setAsideLocks()}, its students placed
+     * like any others. No student has a lesson of a subject overlapping a time forbidden to
+     * them for it; a lesson with no other time is left out.
      *
      * @param problem the teacher's data
      * @return the timetable; the same problem always gives the same timetable
      * @throws NoScheduleFoundException if the solver found no timetable at all within its
      *         time limit, which only a very large problem can cause
-     * @throws LockedLessonsException if the locked lessons cannot all be kept
      */
     Schedule schedule(ScheduleProblem problem);
 
@@ -43,7 +44,7 @@ public interface Scheduler {
      * of the lessons, and at least three, move: a lesson stays only if all its students again
      * have a lesson of that subject starting at the same day and time. Locked lessons
      * never move, so with many of them there may be no alternative. It searches with less
-     * work than {@link #schedule}.
+     * work than {@link #schedule}, and keeps and sets aside the same locks as it would.
      *
      * @param problem the teacher's data, which may have changed since the earlier timetables
      *                were built (students who left are not compared)
@@ -51,8 +52,6 @@ public interface Scheduler {
      * @return the alternative; empty if none differs enough without placing fewer lessons, or
      *         if the solver found none within its work limit
      * @throws IllegalArgumentException if {@code earlier} is empty
-     * @throws LockedLessonsException if the locked lessons cannot all be kept; the earlier
-     *         timetables keep them, so only a change of data causes this
      */
     Optional<Schedule> alternative(ScheduleProblem problem, List<Schedule> earlier);
 }

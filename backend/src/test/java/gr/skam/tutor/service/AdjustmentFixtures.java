@@ -2,6 +2,8 @@ package gr.skam.tutor.service;
 
 import java.util.List;
 
+import gr.skam.tutor.dto.DurationInput;
+import gr.skam.tutor.dto.DurationsInput;
 import gr.skam.tutor.entity.ForbiddenWindow;
 import gr.skam.tutor.entity.LessonHome;
 import gr.skam.tutor.entity.LockedLesson;
@@ -13,8 +15,8 @@ import gr.skam.tutor.repository.TeacherRepository;
 import org.springframework.boot.test.context.TestComponent;
 
 /**
- * Stores locked lessons and forbidden times straight through the repositories, until the
- * assistant service (stage 3c, step ii) stores them.
+ * Stores locked lessons and forbidden times straight through the repositories, bypassing the
+ * assistant's rules, and changes data under existing locks.
  */
 @TestComponent
 class AdjustmentFixtures {
@@ -22,12 +24,23 @@ class AdjustmentFixtures {
     private final TeacherRepository teachers;
     private final LockedLessonRepository locks;
     private final ForbiddenWindowRepository forbidden;
+    private final LessonSetupService lessons;
 
     AdjustmentFixtures(TeacherRepository teachers, LockedLessonRepository locks,
-            ForbiddenWindowRepository forbidden) {
+            ForbiddenWindowRepository forbidden, LessonSetupService lessons) {
         this.teachers = teachers;
         this.locks = locks;
         this.forbidden = forbidden;
+        this.lessons = lessons;
+    }
+
+    /**
+     * A lesson alone lasts 30 minutes from now on, not 60 (90 for two, as before): a lock of
+     * an hour alone no longer fits, and the data stays ready.
+     */
+    void shortenLessonsAlone(Long teacherId) {
+        lessons.replaceDurations(teacherId, new DurationsInput(List.of(
+                new DurationInput(1, 30), new DurationInput(2, 90))));
     }
 
     private Teacher teacher(Long teacherId) {

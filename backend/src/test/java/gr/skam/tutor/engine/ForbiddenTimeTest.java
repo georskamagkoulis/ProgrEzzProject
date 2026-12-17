@@ -9,7 +9,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
@@ -150,11 +149,15 @@ class ForbiddenTimeTest {
         PlacedLesson atFour = new PlacedLesson(ANCIENT_GREEK, hour(16), 1, GALATSI,
                 List.of(new Seat(1, 1)));
         ScheduleProblem problem = problem(twoSubjects()).withAdjustments(new Adjustments(
-                List.of(atFour), List.of(new ForbiddenTime(1, MATHS, hour(16)))));
+                List.of(new LessonLock(1L, atFour)),
+                List.of(new ForbiddenTime(1, MATHS, hour(16)))));
 
-        assertThat(scheduler.schedule(problem).lessons())
+        Schedule schedule = scheduler.schedule(problem);
+
+        assertThat(schedule.lessons())
                 .extracting(PlacedLesson::subjectId, lesson -> lesson.time().start().getHour())
                 .containsExactlyInAnyOrder(tuple(ANCIENT_GREEK, 16), tuple(MATHS, 17));
+        assertThat(schedule.setAsideLocks()).isEmpty();
     }
 
     /** The same forbidden times in another order, and twice, give the same timetable. */
@@ -192,18 +195,19 @@ class ForbiddenTimeTest {
         assertThat(startHours(scheduler.schedule(problem))).containsExactly(16);
     }
 
+    /** The lock is set aside, and the student's only choice is forbidden: nothing is placed. */
     @Test
-    void aLockOnAForbiddenTimeIsAConflict() {
-        PlacedLesson atFour = new PlacedLesson(ANCIENT_GREEK, hour(16), 1, GALATSI,
-                List.of(new Seat(1, 1)));
+    void aLockOnAForbiddenTimeIsSetAside() {
+        LessonLock atFour = new LessonLock(1L, new PlacedLesson(ANCIENT_GREEK, hour(16), 1,
+                GALATSI, List.of(new Seat(1, 1))));
         ScheduleProblem problem = problem(alone(1, 16)).withAdjustments(new Adjustments(
                 List.of(atFour), List.of(ancientGreek(1, tue(16, 30, 17, 30)))));
 
-        assertThatThrownBy(() -> scheduler.schedule(problem))
-                .isInstanceOfSatisfying(LockedLessonsException.class,
-                        thrown -> assertThat(thrown.getConflicts()).containsExactly(
-                                new LockConflict(LockConflict.Kind.FORBIDDEN, atFour,
-                                        Optional.empty())));
+        Schedule schedule = scheduler.schedule(problem);
+
+        assertThat(schedule.setAsideLocks()).containsExactly(
+                new LockConflict(LockConflict.Kind.FORBIDDEN, atFour, Optional.empty()));
+        assertThat(schedule.lessons()).isEmpty();
     }
 
     /**

@@ -8,8 +8,11 @@ import gr.skam.tutor.dto.AdjustmentList;
 import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.ForbiddenTimeView;
 import gr.skam.tutor.dto.LockedLessonView;
+import gr.skam.tutor.dto.SetAsideLock;
+import gr.skam.tutor.dto.SetAsideReason;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.Timetable;
+import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
 import gr.skam.tutor.entity.Grade;
@@ -131,6 +134,55 @@ class CommittedAssistantTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(moved.start()).isEqualTo(LocalTime.of(19, 0));
+    }
+
+    /**
+     * Άννα's lesson locked from the best timetable (Tuesday 16:00), then from the first
+     * alternative (Tuesday 19:00): one lesson a day of a subject, so the newer lock wins. The
+     * older one is set aside with its names, and stays stored.
+     */
+    @Test
+    void ofTwoLocksOfAStudentTheNewestIsKeptAndTheOlderSetAsideButStored() {
+        TimetableChoices first = schedules.generate(teacherId);
+        assertThat(first.setAsideLocks()).isEmpty();
+        Long older = assistant.lock(teacherId, lessonOf(first.best(), anna));
+        Long newer = assistant.lock(teacherId,
+                lessonOf(first.alternatives().getFirst().timetable(), anna));
+
+        TimetableChoices rebuilt = schedules.generate(teacherId);
+
+        assertThat(rebuilt.setAsideLocks()).containsExactly(new SetAsideLock(
+                new LockedLessonView(older, DayOfWeek.TUESDAY, FOUR, FIVE, "Αρχαία", "Άννα",
+                        "Γαλάτσι", List.of("Άννα")),
+                SetAsideReason.SAME_SUBJECT_SAME_DAY, List.of(newer)));
+        assertThat(rebuilt.best().lessons())
+                .filteredOn(lesson -> lesson.students().getFirst().studentId().equals(anna))
+                .extracting(TimetableLesson::start)
+                .containsExactly(LocalTime.of(19, 0));
+        assertThat(assistant.list(teacherId).locks())
+                .extracting(LockedLessonView::id)
+                .containsExactly(older, newer);
+    }
+
+    /**
+     * Built with Άννα's hour locked on Tuesday 16:00; then a lesson alone lasts 30 minutes.
+     * The hour lock no longer fits, so an alternative would set it aside, though the build
+     * said its timetables keep it: "one more" asks for a new build, which lists the lock set
+     * aside.
+     */
+    @Test
+    void oneMoreIsRefusedWhenALockOfTheBuildNoLongerFits() {
+        Long lock = assistant.lock(teacherId, buildAndFindTheLessonOfAnna());
+        assertThat(schedules.generate(teacherId).setAsideLocks()).isEmpty();
+
+        adjustments.shortenLessonsAlone(teacherId);
+
+        assertThatThrownBy(() -> schedules.another(teacherId))
+                .isInstanceOf(TimetablesChangedException.class)
+                .hasMessageContaining("no longer fits");
+        assertThat(schedules.generate(teacherId).setAsideLocks())
+                .extracting(found -> found.lock().id(), SetAsideLock::reason)
+                .containsExactly(tuple(lock, SetAsideReason.NO_LONGER_FITS));
     }
 
     @Test

@@ -51,7 +51,8 @@ final class SavedSchedules {
 
     /**
      * The saved timetable as the engine returned it, minus the lessons and seats deletions
-     * took out; the score stays as it was saved.
+     * took out; the score stays as it was saved. The locks it set aside are not saved, so none
+     * are listed.
      */
     static Schedule toEngine(SavedTimetable saved) {
         SavedScore score = saved.getScore();
@@ -64,7 +65,7 @@ final class SavedSchedules {
                 .toList();
         return new Schedule(lessons, gaps, new Score(score.placementCost(),
                 score.groupingCost(), score.preferenceCost(), score.travelMinutes()),
-                saved.isProvenBest());
+                saved.isProvenBest(), List.of());
     }
 
     private static void addLesson(SavedTimetable timetable, PlacedLesson lesson) {

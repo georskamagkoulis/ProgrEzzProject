@@ -105,7 +105,7 @@
 `DifferentLessons` (πόσο διαφέρει μια εναλλακτική), `NoFewerLessons` (ποτέ λιγότερα μαθήματα από το καλύτερο), `EarlierTimetableHint` (ξεκινά από τη λύση που υπάρχει ήδη). Test: `AlternativeTest`.
 
 ### 3δ. Ο βοηθός (στάδιο 3γ)
-`LockedLessons`, `SameLesson`, `LockConflict`, `LockedLessonsException` (κλείδωμα) και `ForbiddenTime`, `ForbiddenTimes` (απαγόρευση). Tests: `LockedLessonTest`, `ForbiddenTimeTest`.
+`LockedLessons`, `SameLesson`, `LessonLock`, `LockConflict` (κλείδωμα· όσα δεν κρατούν μπαίνουν στην άκρη, το νεότερο κερδίζει) και `ForbiddenTime`, `ForbiddenTimes` (απαγόρευση). Tests: `LockedLessonTest`, `ForbiddenTimeTest`.
 
 Η βασική ιδέα: τα κλειδώματα **ελέγχονται πριν ξεκινήσει ο solver**, ώστε ο solver να μη βρεθεί ποτέ σε αδύνατο μοντέλο. Μια απαγόρευση **μόνο κλείνει θέσεις**, και αφού το «να μείνει ένα μάθημα εκτός» επιτρέπεται πάντα, δεν μπορεί να κάνει το μοντέλο αδύνατο.
 

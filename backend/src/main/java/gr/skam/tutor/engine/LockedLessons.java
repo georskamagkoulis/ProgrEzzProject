@@ -2,88 +2,109 @@ package gr.skam.tutor.engine;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import com.google.ortools.sat.CpModel;
 
 /**
- * The lessons the teacher locked: checked before the solver starts, then fixed in the model.
+ * The lessons the teacher locked: checked before the solver starts, kept or set aside, and the
+ * kept ones fixed in the model.
  *
- * <p>Each locked lesson must be one of the model's candidate lessons with the same subject,
- * time, host region and students, and its host must still live in that region; it then takes
- * place with exactly those students. No student of it may have its subject forbidden at its
- * time. The locked lessons together must obey the rules every timetable obeys: no overlap,
- * time for the trip between two lessons of a day in a row (or a lesson and the tutoring
- * school), one lesson of a subject a day for a student, and no more lessons than a student
- * asked for. When they do, a timetable that keeps them all exists (the others may be left
- * out), so the solver never meets a locked lesson it cannot keep.
+ * <p>A locked lesson must be one of the model's candidate lessons with the same subject, time,
+ * host region and students, and its host must still live in that region; it then takes place
+ * with exactly those students. No student of it may have its subject forbidden at its time.
+ * The kept locks together must obey the rules every timetable obeys: no overlap, time for the
+ * trip between two stops of a day in a row (lessons or the tutoring school), one lesson of a
+ * subject a day for a student, and no more lessons than a student asked for. When they do, a
+ * timetable that keeps them all exists (the others may be left out), so the solver never meets
+ * a locked lesson it cannot keep.
+ *
+ * <p>The newest lock wins: the locks are tried newest first, each kept if it obeys the rules
+ * together with the locks kept before it, and set aside otherwise with the first rule it
+ * breaks. So a lock is set aside only for the data or for newer locks, never for older ones,
+ * and the same locks always give the same choice.
  */
 final class LockedLessons {
 
-    private static final Comparator<PlacedLesson> WEEK_ORDER = Comparator
-            .comparingInt((PlacedLesson lesson) -> lesson.time().startSlot());
+    private static final Comparator<LessonLock> WEEK_ORDER = Comparator
+            .comparingInt((LessonLock lock) -> lock.lesson().time().startSlot())
+            .thenComparingLong(LessonLock::id);
 
-    /** A locked lesson and the candidate that is the same lesson. */
-    private record Kept(PlacedLesson lesson, TimetableModel.Option option) {
+    /**
+     * What became of the problem's locks.
+     *
+     * @param kept the lessons of the kept locks, whose hosts the timetable keeps
+     * @param setAside the locks set aside, in week order
+     */
+    record Outcome(List<PlacedLesson> kept, List<LockConflict> setAside) {
+
+        Outcome {
+            kept = List.copyOf(kept);
+            setAside = List.copyOf(setAside);
+        }
     }
 
-    /** A stop of a day, a kept lesson or empty for the tutoring school. */
-    private record Stop(WeekWindow time, long regionId, Optional<PlacedLesson> lesson) {
+    /** A kept lock and the candidate that is the same lesson. */
+    private record Kept(LessonLock lock, TimetableModel.Option option) {
+
+        PlacedLesson lesson() {
+            return lock.lesson();
+        }
     }
 
-    /** A student's lessons of a subject. */
-    private record StudentSubject(long learnerId, long subjectId) {
+    /** A stop of a day: a kept or tried lock, or empty for the tutoring school. */
+    private record Stop(WeekWindow time, long regionId, Optional<LessonLock> lock) {
     }
 
     private final ScheduleProblem problem;
-    private final List<LockConflict> conflicts = new ArrayList<>();
+    private final TimetableModel timetable;
+    private final List<Kept> kept = new ArrayList<>();
 
-    private LockedLessons(ScheduleProblem problem) {
+    private LockedLessons(ScheduleProblem problem, TimetableModel timetable) {
         this.problem = problem;
+        this.timetable = timetable;
     }
 
     /**
-     * Fixes the problem's locked lessons in the model.
+     * Keeps the problem's locked lessons that can be kept, newest first, and fixes them in the
+     * model; the others are set aside and leave the model unchanged.
      *
-     * @throws LockedLessonsException if the locked lessons cannot all be kept, with at least
-     *         one conflict for each lock that breaks a rule (a trip is checked only between
-     *         lessons that do not overlap); the model is then left unchanged
+     * @return the kept lessons and the locks set aside, each with the first rule it breaks
      */
-    static void addTo(CpModel model, TimetableModel timetable, ScheduleProblem problem) {
-        LockedLessons locks = new LockedLessons(problem);
-        List<Kept> kept = locks.match(timetable);
-        locks.checkPairs(kept);
-        locks.checkDays(kept);
-        locks.checkLessonsPerWeek(kept, timetable);
-        locks.checkForbidden(kept);
-        if (!locks.conflicts.isEmpty()) {
-            List<LockConflict> found = locks.conflicts.stream()
-                    .sorted(Comparator.comparing(LockConflict::lesson, WEEK_ORDER))
-                    .toList();
-            throw new LockedLessonsException(found);
+    static Outcome addTo(CpModel model, TimetableModel timetable, ScheduleProblem problem) {
+        LockedLessons locks = new LockedLessons(problem, timetable);
+        List<LockConflict> setAside = new ArrayList<>();
+        for (LessonLock lock : problem.adjustments().locked().reversed()) {
+            locks.tryToKeep(lock).ifPresent(setAside::add);
         }
-        for (Kept lock : kept) {
+        for (Kept lock : locks.kept) {
             model.addEquality(lock.option().happens(), 1);
             lock.lesson().seats().forEach(seat -> model.addEquality(
                     lock.option().seats().get(seat.learnerId()), 1));
         }
+        setAside.sort(Comparator.comparing(LockConflict::lock, WEEK_ORDER));
+        return new Outcome(locks.kept.stream().map(Kept::lesson).toList(), setAside);
     }
 
-    private List<Kept> match(TimetableModel timetable) {
-        List<Kept> kept = new ArrayList<>();
-        problem.adjustments().locked().stream().sorted(WEEK_ORDER).forEach(lesson -> timetable
-                .options()
-                .stream()
-                .filter(option -> SameLesson.is(option, lesson))
+    /** Keeps the lock if it can be kept with the locks kept so far. */
+    private Optional<LockConflict> tryToKeep(LessonLock lock) {
+        Optional<TimetableModel.Option> option = timetable.options().stream()
+                .filter(candidate -> SameLesson.is(candidate, lock.lesson()))
                 .findFirst()
-                .filter(option -> hostStillLivesThere(lesson, timetable))
-                .ifPresentOrElse(option -> kept.add(new Kept(lesson, option)),
-                        () -> conflict(LockConflict.Kind.NO_LONGER_FITS, lesson,
-                                Optional.empty())));
-        return kept;
+                .filter(candidate -> hostStillLivesThere(lock.lesson()));
+        if (option.isEmpty()) {
+            return conflict(LockConflict.Kind.NO_LONGER_FITS, lock, Optional.empty());
+        }
+        // In this order: trips() takes for granted that no kept lock overlaps this one.
+        Optional<LockConflict> conflict = forbidden(lock)
+                .or(() -> withKeptLessons(lock))
+                .or(() -> lessonsPerWeek(lock))
+                .or(() -> trips(lock));
+        if (conflict.isEmpty()) {
+            kept.add(new Kept(lock, option.get()));
+        }
+        return conflict;
     }
 
     /**
@@ -91,90 +112,103 @@ final class LockedLessons {
      * candidate seats students of any region, but the model wants one of the host region: the
      * host's seat, fixed with the lock, is then that one.
      */
-    private static boolean hostStillLivesThere(PlacedLesson lesson, TimetableModel timetable) {
+    private boolean hostStillLivesThere(PlacedLesson lesson) {
         return lesson.seats().stream()
                 .anyMatch(seat -> seat.learnerId() == lesson.hostLearnerId())
                 && timetable.learner(lesson.hostLearnerId()).regionId() == lesson.regionId();
     }
 
-    /** Overlaps, and the same subject twice a day for a student, between any two locks. */
-    private void checkPairs(List<Kept> kept) {
-        for (int later = 1; later < kept.size(); later++) {
-            PlacedLesson next = kept.get(later).lesson();
-            for (int earlier = 0; earlier < later; earlier++) {
-                PlacedLesson first = kept.get(earlier).lesson();
-                if (School.overlap(first.time(), next.time())) {
-                    conflict(LockConflict.Kind.OVERLAP, next, Optional.of(first));
-                } else if (first.subjectId() == next.subjectId()
-                        && first.time().day() == next.time().day() && shareAStudent(first,
-                                next)) {
-                    conflict(LockConflict.Kind.SAME_SUBJECT_SAME_DAY, next, Optional.of(first));
-                }
-            }
+    /** A lock on a time the teacher also forbade to one of its students. */
+    private Optional<LockConflict> forbidden(LessonLock lock) {
+        if (problem.adjustments().forbidden().stream()
+                .anyMatch(rule -> rule.forbids(lock.lesson()))) {
+            return conflict(LockConflict.Kind.FORBIDDEN, lock, Optional.empty());
         }
+        return Optional.empty();
     }
 
-    /** The trips between stops of a day in a row; overlapping stops are reported already. */
-    private void checkDays(List<Kept> kept) {
-        List<Stop> stops = new ArrayList<>();
-        kept.forEach(lock -> stops.add(new Stop(lock.lesson().time(), lock.lesson().regionId(),
-                Optional.of(lock.lesson()))));
+    /** An overlap, or the same subject twice a day for a student, with a kept lock. */
+    private Optional<LockConflict> withKeptLessons(LessonLock lock) {
+        PlacedLesson lesson = lock.lesson();
+        for (Kept other : kept) {
+            PlacedLesson keptLesson = other.lesson();
+            if (School.overlap(keptLesson.time(), lesson.time())) {
+                return conflict(LockConflict.Kind.OVERLAP, lock, Optional.of(other.lock()));
+            }
+            if (keptLesson.subjectId() == lesson.subjectId()
+                    && keptLesson.time().day() == lesson.time().day()
+                    && shareAStudent(keptLesson, lesson)) {
+                return conflict(LockConflict.Kind.SAME_SUBJECT_SAME_DAY, lock,
+                        Optional.of(other.lock()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** More kept lessons of the subject, with this one, than a student of it takes a week. */
+    private Optional<LockConflict> lessonsPerWeek(LessonLock lock) {
+        PlacedLesson lesson = lock.lesson();
+        boolean tooMany = lesson.seats().stream().anyMatch(seat -> {
+            long keptOfSubject = kept.stream()
+                    .map(Kept::lesson)
+                    .filter(other -> other.subjectId() == lesson.subjectId())
+                    .filter(other -> other.seats().stream()
+                            .anyMatch(otherSeat -> otherSeat.learnerId() == seat.learnerId()))
+                    .count();
+            // The lesson matched a candidate, so the student takes the subject.
+            return keptOfSubject + 1 > timetable.learner(seat.learnerId())
+                    .course(lesson.subjectId())
+                    .map(Course::lessonsPerWeek)
+                    .orElse(0);
+        });
+        if (tooMany) {
+            return conflict(LockConflict.Kind.MORE_THAN_LESSONS_PER_WEEK, lock,
+                    Optional.empty());
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The trips from the stop before the lock and to the stop after it, on its day. Neither
+     * overlaps it: kept locks were checked, and lessons lie in offered hours, which never
+     * overlap the school's. The trip between the two neighbours goes away, which no rule needs.
+     */
+    private Optional<LockConflict> trips(LessonLock lock) {
+        Stop tried = new Stop(lock.lesson().time(), lock.lesson().regionId(), Optional.of(lock));
+        List<Stop> stops = new ArrayList<>(List.of(tried));
+        kept.forEach(other -> stops.add(new Stop(other.lesson().time(),
+                other.lesson().regionId(), Optional.of(other.lock()))));
         problem.school().ifPresent(school -> school.hours().forEach(hour -> stops.add(
                 new Stop(hour, school.regionId(), Optional.empty()))));
         stops.sort(Comparator.comparingInt(stop -> stop.time().startSlot()));
-        for (int index = 1; index < stops.size(); index++) {
-            Stop first = stops.get(index - 1);
-            Stop next = stops.get(index);
-            int gapMinutes = (next.time().startSlot() - first.time().endSlot())
-                    * WeekWindow.SLOT_MINUTES;
-            boolean sameDay = first.time().day() == next.time().day();
-            if (sameDay && gapMinutes >= 0
-                    && gapMinutes < problem.travel().minutes(first.regionId(), next.regionId())) {
-                tooFar(first, next);
-            }
+        int index = stops.indexOf(tried);
+        Optional<LockConflict> before = Optional.empty();
+        if (index > 0) {
+            before = tripTooShort(stops.get(index - 1), tried, lock);
         }
+        if (before.isPresent() || index == stops.size() - 1) {
+            return before;
+        }
+        return tripTooShort(tried, stops.get(index + 1), lock);
     }
 
-    private void tooFar(Stop first, Stop next) {
-        if (first.lesson().isEmpty() || next.lesson().isEmpty()) {
-            PlacedLesson lesson = first.lesson().or(next::lesson).orElseThrow();
-            conflict(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, lesson, Optional.empty());
-        } else {
-            conflict(LockConflict.Kind.NO_TIME_TO_TRAVEL, next.lesson().orElseThrow(),
-                    first.lesson());
+    /**
+     * A conflict if the trip from {@code first} to {@code next}, one of them the tried lock,
+     * is too short; the conflict names the other one, the neighbour.
+     */
+    private Optional<LockConflict> tripTooShort(Stop first, Stop next, LessonLock lock) {
+        int gapMinutes = (next.time().startSlot() - first.time().endSlot())
+                * WeekWindow.SLOT_MINUTES;
+        if (first.time().day() != next.time().day()
+                || gapMinutes >= problem.travel().minutes(first.regionId(), next.regionId())) {
+            return Optional.empty();
         }
-    }
-
-    private void checkLessonsPerWeek(List<Kept> kept, TimetableModel timetable) {
-        Map<StudentSubject, Integer> lessonsSoFar = new HashMap<>();
-        for (Kept lock : kept) {
-            PlacedLesson lesson = lock.lesson();
-            boolean tooMany = false;
-            for (Seat seat : lesson.seats()) {
-                int count = lessonsSoFar.merge(new StudentSubject(seat.learnerId(),
-                        lesson.subjectId()), 1, Integer::sum);
-                // The lesson matched a candidate, so the student takes the subject.
-                tooMany |= count > timetable.learner(seat.learnerId())
-                        .course(lesson.subjectId())
-                        .map(Course::lessonsPerWeek)
-                        .orElse(0);
-            }
-            if (tooMany) {
-                conflict(LockConflict.Kind.MORE_THAN_LESSONS_PER_WEEK, lesson,
-                        Optional.empty());
-            }
-        }
-    }
-
-    /** A lock on a time the teacher also forbade to one of its students. */
-    private void checkForbidden(List<Kept> kept) {
-        for (Kept lock : kept) {
-            PlacedLesson lesson = lock.lesson();
-            if (problem.adjustments().forbidden().stream()
-                    .anyMatch(rule -> rule.forbids(lesson))) {
-                conflict(LockConflict.Kind.FORBIDDEN, lesson, Optional.empty());
-            }
-        }
+        Stop neighbour = first.lock().filter(lock::equals).isPresent() ? next : first;
+        return neighbour.lock()
+                .map(keptLock -> conflict(LockConflict.Kind.NO_TIME_TO_TRAVEL, lock,
+                        Optional.of(keptLock)))
+                .orElseGet(() -> conflict(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, lock,
+                        Optional.empty()));
     }
 
     private static boolean shareAStudent(PlacedLesson one, PlacedLesson other) {
@@ -182,8 +216,8 @@ final class LockedLessons {
                 .anyMatch(otherSeat -> otherSeat.learnerId() == seat.learnerId()));
     }
 
-    private void conflict(LockConflict.Kind kind, PlacedLesson lesson,
-            Optional<PlacedLesson> other) {
-        conflicts.add(new LockConflict(kind, lesson, other));
+    private static Optional<LockConflict> conflict(LockConflict.Kind kind, LessonLock lock,
+            Optional<LessonLock> other) {
+        return Optional.of(new LockConflict(kind, lock, other));
     }
 }
