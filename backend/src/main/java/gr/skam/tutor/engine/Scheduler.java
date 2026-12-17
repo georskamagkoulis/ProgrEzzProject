@@ -21,7 +21,8 @@ public interface Scheduler {
      *
      * <p>The problem's locked lessons take place exactly as locked, at the same host's home;
      * the others are arranged around them. Locks that cannot all be kept are found before the
-     * solver starts.
+     * solver starts. No student has a lesson of a subject overlapping a time forbidden to them
+     * for it; a lesson with no other time is left out.
      *
      * @param problem the teacher's data
      * @return the timetable; the same problem always gives the same timetable

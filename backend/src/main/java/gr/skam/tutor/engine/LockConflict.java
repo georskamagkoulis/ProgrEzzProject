@@ -31,7 +31,12 @@ public record LockConflict(Kind kind, PlacedLesson lesson, Optional<PlacedLesson
         /** A student of it has {@code other}, of the same subject, on the same day. */
         SAME_SUBJECT_SAME_DAY,
         /** A student of it has more locked lessons of the subject than lessons a week. */
-        MORE_THAN_LESSONS_PER_WEEK
+        MORE_THAN_LESSONS_PER_WEEK,
+        /**
+         * The teacher also forbade a time overlapping it, for its subject, to one of its
+         * students.
+         */
+        FORBIDDEN
     }
 
     /**

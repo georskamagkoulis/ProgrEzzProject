@@ -14,12 +14,12 @@ import com.google.ortools.sat.CpModel;
  *
  * <p>Each locked lesson must be one of the model's candidate lessons with the same subject,
  * time, host region and students, and its host must still live in that region; it then takes
- * place with exactly those students. The
- * locked lessons together must obey the rules every timetable obeys: no overlap, time for
- * the trip between two lessons of a day in a row (or a lesson and the tutoring school), one
- * lesson of a subject a day for a student, and no more lessons than a student asked for. When
- * they do, a timetable that keeps them all exists (the others may be left out), so the solver
- * never meets a locked lesson it cannot keep.
+ * place with exactly those students. No student of it may have its subject forbidden at its
+ * time. The locked lessons together must obey the rules every timetable obeys: no overlap,
+ * time for the trip between two lessons of a day in a row (or a lesson and the tutoring
+ * school), one lesson of a subject a day for a student, and no more lessons than a student
+ * asked for. When they do, a timetable that keeps them all exists (the others may be left
+ * out), so the solver never meets a locked lesson it cannot keep.
  */
 final class LockedLessons {
 
@@ -58,6 +58,7 @@ final class LockedLessons {
         locks.checkPairs(kept);
         locks.checkDays(kept);
         locks.checkLessonsPerWeek(kept, timetable);
+        locks.checkForbidden(kept);
         if (!locks.conflicts.isEmpty()) {
             List<LockConflict> found = locks.conflicts.stream()
                     .sorted(Comparator.comparing(LockConflict::lesson, WEEK_ORDER))
@@ -73,7 +74,8 @@ final class LockedLessons {
 
     private List<Kept> match(TimetableModel timetable) {
         List<Kept> kept = new ArrayList<>();
-        problem.locked().stream().sorted(WEEK_ORDER).forEach(lesson -> timetable.options()
+        problem.adjustments().locked().stream().sorted(WEEK_ORDER).forEach(lesson -> timetable
+                .options()
                 .stream()
                 .filter(option -> SameLesson.is(option, lesson))
                 .findFirst()
@@ -160,6 +162,17 @@ final class LockedLessons {
             if (tooMany) {
                 conflict(LockConflict.Kind.MORE_THAN_LESSONS_PER_WEEK, lesson,
                         Optional.empty());
+            }
+        }
+    }
+
+    /** A lock on a time the teacher also forbade to one of its students. */
+    private void checkForbidden(List<Kept> kept) {
+        for (Kept lock : kept) {
+            PlacedLesson lesson = lock.lesson();
+            if (problem.adjustments().forbidden().stream()
+                    .anyMatch(rule -> rule.forbids(lesson))) {
+                conflict(LockConflict.Kind.FORBIDDEN, lesson, Optional.empty());
             }
         }
     }

@@ -197,9 +197,10 @@ public final class CpSatScheduler implements Scheduler {
             CpModel cp = new CpModel();
             TimetableModel timetable = new TimetableModel(problem, cp);
             LockedLessons.addTo(cp, timetable, problem);
+            ForbiddenTimes.addTo(cp, timetable, problem.adjustments().forbidden());
             TravelRoutes routes = new TravelRoutes(cp, timetable, problem);
             return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes),
-                    problem.locked());
+                    problem.adjustments().locked());
         }
     }
 }

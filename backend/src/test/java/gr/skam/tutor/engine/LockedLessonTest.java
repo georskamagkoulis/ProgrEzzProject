@@ -69,6 +69,11 @@ class LockedLessonTest {
                 new TravelMatrix(List.of()));
     }
 
+    /** Only these lessons locked, nothing forbidden. */
+    private static Adjustments locking(PlacedLesson... lessons) {
+        return new Adjustments(List.of(lessons), List.of());
+    }
+
     /** A lesson alone for a student, at home in {@code regionId}. */
     private static PlacedLesson lock(long learnerId, long regionId, WeekWindow time) {
         // The rank is the engine's to tell; a lock does not compare it.
@@ -100,7 +105,8 @@ class LockedLessonTest {
      */
     @Test
     void aLockedLessonStaysAndTheOthersAreArrangedAroundIt() {
-        Schedule schedule = scheduler.schedule(threeStudents().withLocked(List.of(lock(1, 18))));
+        Schedule schedule = scheduler.schedule(threeStudents()
+                .withAdjustments(locking(lock(1, 18))));
 
         assertStarts(schedule, 18, 17, 16);
         assertThat(schedule.score()).isEqualTo(new Score(0, 0, 3, 0));
@@ -109,8 +115,8 @@ class LockedLessonTest {
     /** Unlocked, the same problem gives everyone the first choice. */
     @Test
     void withNoLocksTheProblemIsAsBefore() {
-        ScheduleProblem unlocked = threeStudents().withLocked(List.of(lock(1, 18)))
-                .withLocked(List.of());
+        ScheduleProblem unlocked = threeStudents().withAdjustments(locking(lock(1, 18)))
+                .withAdjustments(Adjustments.NONE);
 
         assertStarts(scheduler.schedule(unlocked), 16, 17, 18);
     }
@@ -118,7 +124,7 @@ class LockedLessonTest {
     /** With three lessons all three must move, and the locked one cannot. */
     @Test
     void anAlternativeNeverMovesALockedLesson() {
-        ScheduleProblem locked = threeStudents().withLocked(List.of(lock(1, 16)));
+        ScheduleProblem locked = threeStudents().withAdjustments(locking(lock(1, 16)));
         Schedule best = scheduler.schedule(locked);
         assertStarts(best, 16, 17, 18);
 
@@ -129,7 +135,7 @@ class LockedLessonTest {
     void aLockedLessonOutsideTheStudentsChoicesNoLongerFits() {
         PlacedLesson atFive = lock(1, 17);
 
-        assertConflicts(threeStudents().withLocked(List.of(atFive)),
+        assertConflicts(threeStudents().withAdjustments(locking(atFive)),
                 new LockConflict(LockConflict.Kind.NO_LONGER_FITS, atFive, Optional.empty()));
     }
 
@@ -137,7 +143,7 @@ class LockedLessonTest {
     void aLockedLessonOfAStudentWhoLeftNoLongerFits() {
         PlacedLesson ofAStudentWhoLeft = lock(99, 16);
 
-        assertConflicts(threeStudents().withLocked(List.of(ofAStudentWhoLeft)),
+        assertConflicts(threeStudents().withAdjustments(locking(ofAStudentWhoLeft)),
                 new LockConflict(LockConflict.Kind.NO_LONGER_FITS, ofAStudentWhoLeft,
                         Optional.empty()));
     }
@@ -149,7 +155,7 @@ class LockedLessonTest {
         PlacedLesson first = lock(1, 16);
         PlacedLesson overlapping = lock(2, 16);
 
-        assertConflicts(threeStudents().withLocked(List.of(notAChoice, first, overlapping)),
+        assertConflicts(threeStudents().withAdjustments(locking(notAChoice, first, overlapping)),
                 new LockConflict(LockConflict.Kind.OVERLAP, overlapping, Optional.of(first)),
                 new LockConflict(LockConflict.Kind.NO_LONGER_FITS, notAChoice,
                         Optional.empty()));
@@ -166,7 +172,7 @@ class LockedLessonTest {
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
                 List.of(twiceAWeek), new TravelMatrix(List.of()));
 
-        assertConflicts(problem.withLocked(List.of(early, late)),
+        assertConflicts(problem.withAdjustments(locking(early, late)),
                 new LockConflict(LockConflict.Kind.SAME_SUBJECT_SAME_DAY, late,
                         Optional.of(early)));
     }
@@ -183,7 +189,7 @@ class LockedLessonTest {
                 at(DayOfWeek.THURSDAY, 16, 21)), LESSON_MINUTES, List.of(onceAWeek),
                 new TravelMatrix(List.of()));
 
-        assertConflicts(problem.withLocked(List.of(onThursday, lock(1, 16))),
+        assertConflicts(problem.withAdjustments(locking(onThursday, lock(1, 16))),
                 new LockConflict(LockConflict.Kind.MORE_THAN_LESSONS_PER_WEEK, onThursday,
                         Optional.empty()));
     }
@@ -200,7 +206,7 @@ class LockedLessonTest {
                 List.of(alone(1, 16), inKypseli),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertConflicts(problem.withLocked(List.of(next, inGalatsi)),
+        assertConflicts(problem.withAdjustments(locking(next, inGalatsi)),
                 new LockConflict(LockConflict.Kind.NO_TIME_TO_TRAVEL, next,
                         Optional.of(inGalatsi)));
     }
@@ -214,7 +220,7 @@ class LockedLessonTest {
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))),
                 Optional.of(new School(KYPSELI, List.of(tue(18, 20)))));
 
-        assertConflicts(problem.withLocked(List.of(untilSix)),
+        assertConflicts(problem.withAdjustments(locking(untilSix)),
                 new LockConflict(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, untilSix,
                         Optional.empty()));
     }
@@ -227,7 +233,7 @@ class LockedLessonTest {
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))),
                 Optional.of(new School(KYPSELI, List.of(tue(18, 20)))));
 
-        assertThat(scheduler.schedule(problem.withLocked(List.of(untilFive))).lessons())
+        assertThat(scheduler.schedule(problem.withAdjustments(locking(untilFive))).lessons())
                 .extracting(lesson -> lesson.time().start().getHour())
                 .containsExactly(16);
     }
@@ -247,7 +253,7 @@ class LockedLessonTest {
                         inGroup(3, KYPSELI, forAPair())),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertConflicts(problem.withLocked(List.of(atTheOldHome)),
+        assertConflicts(problem.withAdjustments(locking(atTheOldHome)),
                 new LockConflict(LockConflict.Kind.NO_LONGER_FITS, atTheOldHome,
                         Optional.empty()));
     }
@@ -262,7 +268,7 @@ class LockedLessonTest {
                         inGroup(3, GALATSI, forAPair())),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertThat(scheduler.schedule(problem.withLocked(List.of(pair))).lessons())
+        assertThat(scheduler.schedule(problem.withAdjustments(locking(pair))).lessons())
                 .containsExactly(pair);
     }
 
@@ -278,7 +284,7 @@ class LockedLessonTest {
                 List.of(inGroup(1, GALATSI, forAPair()), inGroup(3, GALATSI, forAPair())),
                 new TravelMatrix(List.of()));
 
-        assertThat(scheduler.schedule(problem.withLocked(List.of(atTheHomeOfThree))).lessons())
+        assertThat(scheduler.schedule(problem.withAdjustments(locking(atTheHomeOfThree))).lessons())
                 .containsExactly(atTheHomeOfThree);
     }
 
@@ -293,7 +299,7 @@ class LockedLessonTest {
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
                 List.of(inGroup(1, GALATSI, forAPair()), inGroup(3, GALATSI, forAPair()),
                         alone(4, 18, 19), alone(5, 19, 20), alone(6, 20, 18)),
-                new TravelMatrix(List.of())).withLocked(List.of(atTheHomeOfThree));
+                new TravelMatrix(List.of())).withAdjustments(locking(atTheHomeOfThree));
         Schedule best = scheduler.schedule(problem);
 
         assertThat(scheduler.alternative(problem, List.of(best)))
@@ -313,7 +319,7 @@ class LockedLessonTest {
                 List.of(60, 60, 120), List.of(inGroup(1, GALATSI, tue(16, 17)),
                         inGroup(2, GALATSI, tue(16, 17))), new TravelMatrix(List.of()));
 
-        assertThat(scheduler.schedule(problem.withLocked(List.of(aloneAtFour))).lessons())
+        assertThat(scheduler.schedule(problem.withAdjustments(locking(aloneAtFour))).lessons())
                 .containsExactly(aloneAtFour);
     }
 
@@ -323,13 +329,15 @@ class LockedLessonTest {
         WeekWindow halfPastFive = tueAt(LocalTime.of(17, 30), LocalTime.of(18, 30));
         Learner inKypseli = new Learner(2, "LYK_A", false, KYPSELI,
                 List.of(new Course(ANCIENT_GREEK, 1, GroupChoice.ALONE)), List.of(halfPastFive));
-        List<PlacedLesson> locks = List.of(lock(1, 16), lock(2, KYPSELI, halfPastFive));
+        PlacedLesson atFour = lock(1, 16);
+        PlacedLesson atHalfPastFive = lock(2, KYPSELI, halfPastFive);
         ScheduleProblem problem = new ScheduleProblem(List.of(tue(16, 21)), LESSON_MINUTES,
                 List.of(alone(1, 16), inKypseli),
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))));
 
-        assertThat(scheduler.schedule(problem.withLocked(locks)).lessons())
-                .containsExactlyInAnyOrderElementsOf(locks);
+        assertThat(scheduler.schedule(problem.withAdjustments(locking(atFour, atHalfPastFive)))
+                .lessons())
+                .containsExactlyInAnyOrder(atFour, atHalfPastFive);
     }
 
     /** The school in Kypseli until 17:00, a locked lesson in Galatsi from 17:00. */
@@ -341,7 +349,7 @@ class LockedLessonTest {
                 new TravelMatrix(List.of(new RegionTrip(GALATSI, KYPSELI, 30))),
                 Optional.of(new School(KYPSELI, List.of(tue(16, 17)))));
 
-        assertConflicts(problem.withLocked(List.of(fromFive)),
+        assertConflicts(problem.withAdjustments(locking(fromFive)),
                 new LockConflict(LockConflict.Kind.NO_TIME_TO_TRAVEL_TO_SCHOOL, fromFive,
                         Optional.empty()));
     }
@@ -357,7 +365,7 @@ class LockedLessonTest {
                         List.of(tue(16, 18)))),
                 new TravelMatrix(List.of()));
 
-        assertConflicts(problem.withLocked(List.of(quarterPast)),
+        assertConflicts(problem.withAdjustments(locking(quarterPast)),
                 new LockConflict(LockConflict.Kind.NO_LONGER_FITS, quarterPast,
                         Optional.empty()));
     }

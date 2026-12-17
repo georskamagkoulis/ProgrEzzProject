@@ -23,13 +23,12 @@ import java.util.Set;
  *               and the school's
  * @param school the tutoring school, part of the teacher's route; empty for a teacher without
  *               one
- * @param locked lessons the teacher locked: each takes place exactly so, with the same
- *               subject, time, host and students; see {@link LockedLessonsException}
- *               for locks that cannot all hold
+ * @param adjustments the teacher's locked lessons and forbidden times; {@link Adjustments#NONE}
+ *                    for none
  */
 public record ScheduleProblem(List<WeekWindow> offeredHours,
         List<Integer> lessonMinutesByGroupSize, List<Learner> learners, TravelMatrix travel,
-        Optional<School> school, List<PlacedLesson> locked) {
+        Optional<School> school, Adjustments adjustments) {
 
     /**
      * Checks the problem as it is created and keeps unmodifiable copies of the lists.
@@ -46,14 +45,14 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
         learners = List.copyOf(learners);
         Objects.requireNonNull(travel, "travel");
         Objects.requireNonNull(school, "school");
-        locked = List.copyOf(locked);
+        Objects.requireNonNull(adjustments, "adjustments");
         checkLessonLengths(lessonMinutesByGroupSize);
         checkLearners(learners, travel, school);
         checkSchoolOutsideOffered(offeredHours, school);
     }
 
     /**
-     * Creates a problem with no locked lessons.
+     * Creates a problem with no locked lessons and no forbidden times.
      *
      * @param offeredHours see the record
      * @param lessonMinutesByGroupSize see the record
@@ -65,7 +64,7 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
      */
     public ScheduleProblem(List<WeekWindow> offeredHours, List<Integer> lessonMinutesByGroupSize,
             List<Learner> learners, TravelMatrix travel, Optional<School> school) {
-        this(offeredHours, lessonMinutesByGroupSize, learners, travel, school, List.of());
+        this(offeredHours, lessonMinutesByGroupSize, learners, travel, school, Adjustments.NONE);
     }
 
     /**
@@ -84,15 +83,15 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
     }
 
     /**
-     * The same problem with these lessons locked, in place of any locked before.
+     * The same problem with these adjustments, in place of any before.
      *
-     * @param lessons the lessons to lock
+     * @param adjustments the locked lessons and forbidden times
      * @return a new problem
-     * @throws NullPointerException if {@code lessons} or one of them is {@code null}
+     * @throws NullPointerException if {@code adjustments} is {@code null}
      */
-    public ScheduleProblem withLocked(List<PlacedLesson> lessons) {
+    public ScheduleProblem withAdjustments(Adjustments adjustments) {
         return new ScheduleProblem(offeredHours, lessonMinutesByGroupSize, learners, travel,
-                school, lessons);
+                school, adjustments);
     }
 
     /**
