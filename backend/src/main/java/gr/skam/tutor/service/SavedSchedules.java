@@ -1,6 +1,5 @@
 package gr.skam.tutor.service;
 
-import java.time.Instant;
 import java.util.List;
 
 import gr.skam.tutor.engine.PlacedLesson;
@@ -9,6 +8,7 @@ import gr.skam.tutor.engine.Score;
 import gr.skam.tutor.engine.Seat;
 import gr.skam.tutor.engine.UnplacedLesson;
 import gr.skam.tutor.engine.WeekWindow;
+import gr.skam.tutor.entity.BuildStamp;
 import gr.skam.tutor.entity.LessonHome;
 import gr.skam.tutor.entity.SavedGap;
 import gr.skam.tutor.entity.SavedLesson;
@@ -34,10 +34,10 @@ final class SavedSchedules {
      * @param alternativeOf the id of the best timetable of the build; {@code null} for a best
      *                      timetable
      */
-    static SavedTimetable toSaved(Teacher teacher, Instant now, Schedule schedule,
+    static SavedTimetable toSaved(Teacher teacher, BuildStamp stamp, Schedule schedule,
             Long alternativeOf) {
         Score score = schedule.score();
-        SavedTimetable timetable = new SavedTimetable(teacher, now, schedule.provenBest(),
+        SavedTimetable timetable = new SavedTimetable(teacher, stamp, schedule.provenBest(),
                 new SavedScore(Math.toIntExact(score.placementCost()),
                         Math.toIntExact(score.groupingCost()),
                         Math.toIntExact(score.preferenceCost()),

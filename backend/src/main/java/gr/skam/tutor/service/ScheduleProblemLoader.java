@@ -44,13 +44,16 @@ class ScheduleProblemLoader {
     private final LessonDurationRepository durations;
     private final StudentRepository students;
     private final TravelTimeRepository travelTimes;
+    private final AdjustmentsLoader adjustments;
 
     ScheduleProblemLoader(WeekService weeks, LessonDurationRepository durations,
-            StudentRepository students, TravelTimeRepository travelTimes) {
+            StudentRepository students, TravelTimeRepository travelTimes,
+            AdjustmentsLoader adjustments) {
         this.weeks = weeks;
         this.durations = durations;
         this.students = students;
         this.travelTimes = travelTimes;
+        this.adjustments = adjustments;
     }
 
     /**
@@ -60,8 +63,8 @@ class ScheduleProblemLoader {
      * the engine's own checks refuse the data.
      *
      * @param teacherId the teacher; must not be {@code null}
-     * @return the problem, with students in ascending id order and each student's preferences
-     *         first choice first
+     * @return the problem, with students in ascending id order, each student's preferences
+     *         first choice first, and the teacher's locked lessons and forbidden times
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws IllegalArgumentException if the teacher has no lesson lengths or a travel time
      *         between two students' regions is missing
@@ -85,7 +88,8 @@ class ScheduleProblemLoader {
                 .map(trip -> new RegionTrip(trip.getFromRegionId(), trip.getToRegionId(),
                         trip.getMinutes()))
                 .toList());
-        return new ScheduleProblem(offered, minutesBySize, learners, travel, school(teacherId));
+        return new ScheduleProblem(offered, minutesBySize, learners, travel, school(teacherId),
+                adjustments.load(teacherId));
     }
 
     /** The school, when the teacher has school hours; the region is required with them. */
@@ -143,7 +147,8 @@ class ScheduleProblemLoader {
         return new Course(enrollment.getSubjectId(), enrollment.getLessonsPerWeek(), grouping);
     }
 
-    private static WeekWindow window(WeeklyInterval interval) {
+    /** The engine's form of a stored weekly time; shared with {@link AdjustmentsLoader}. */
+    static WeekWindow window(WeeklyInterval interval) {
         return new WeekWindow(interval.day(), interval.start(), interval.end());
     }
 }

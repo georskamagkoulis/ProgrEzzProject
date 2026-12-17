@@ -42,6 +42,10 @@ public class Teacher {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    // Counts the changes of the teacher's locked lessons and forbidden times; see V7.
+    @Column(name = "adjustments_version", nullable = false)
+    private int adjustmentsVersion;
+
     /** Required by JPA, which instantiates entities through reflection. */
     protected Teacher() {
     }
@@ -94,6 +98,32 @@ public class Teacher {
      */
     public void moveSchoolTo(Region region) {
         placeSchool(Optional.of(region));
+    }
+
+    /**
+     * Returns how many times the teacher's locked lessons and forbidden times have changed.
+     *
+     * @return 0 for a teacher who never changed them
+     */
+    public int getAdjustmentsVersion() {
+        return adjustmentsVersion;
+    }
+
+    /**
+     * Records a change of the teacher's locked lessons or forbidden times.
+     *
+     * <p>Call it in the same transaction as the change itself, so no reader ever sees the new
+     * adjustments with the old version (a build would be stamped as made without them), and
+     * with the teacher's row locked ({@code TeacherRepository#lockById}), so two changes at
+     * once never count as one.
+     *
+     * <p>Rows the database deletes by cascade need no call: a lock deleted with a student or
+     * subject was in the best timetable of every build, which then lost that lesson too and is
+     * refused as needing a rebuild; a forbidden time of a student or subject that is gone
+     * forbids nothing. A new cascade that does neither must count a change.
+     */
+    public void adjustmentsChanged() {
+        adjustmentsVersion++;
     }
 
     /** Records that the teacher no longer works at a tutoring school. */

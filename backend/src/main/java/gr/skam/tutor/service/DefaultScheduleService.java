@@ -14,6 +14,7 @@ import gr.skam.tutor.engine.Schedule;
 import gr.skam.tutor.engine.ScheduleProblem;
 import gr.skam.tutor.engine.Scheduler;
 import gr.skam.tutor.engine.Score;
+import gr.skam.tutor.exception.TimetablesChangedException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -51,7 +52,8 @@ class DefaultScheduleService implements ScheduleService {
 
     @Override
     public TimetableChoices generate(Long teacherId) {
-        ScheduleProblem problem = reader.read(teacherId);
+        ScheduleInputReader.Input input = reader.read(teacherId);
+        ScheduleProblem problem = input.problem();
         List<Schedule> built = new ArrayList<>(List.of(scheduler.schedule(problem)));
         for (int i = 0; i < ALTERNATIVES_SHOWN; i++) {
             Optional<Schedule> alternative = scheduler.alternative(problem, built);
@@ -62,7 +64,8 @@ class DefaultScheduleService implements ScheduleService {
             }
             built.add(alternative.get());
         }
-        List<Timetable> saved = drafts.replaceDrafts(teacherId, built);
+        List<Timetable> saved = drafts.replaceDrafts(teacherId, built,
+                input.adjustmentsVersion());
         Score best = built.getFirst().score();
         List<Alternative> alternatives = IntStream.range(1, built.size())
                 .mapToObj(i -> new Alternative(saved.get(i), pays(best, built.get(i).score())))
@@ -74,7 +77,12 @@ class DefaultScheduleService implements ScheduleService {
     @Override
     public Optional<Alternative> another(Long teacherId) {
         TimetableDrafts.Build build = drafts.latestBuild(teacherId);
-        return scheduler.alternative(reader.read(teacherId), build.schedules())
+        ScheduleInputReader.Input input = reader.read(teacherId);
+        if (input.adjustmentsVersion() != build.adjustmentsVersion()) {
+            // Before the solver, not only after it: no work for an answer that is refused.
+            throw new TimetablesChangedException("the locks or forbidden times changed");
+        }
+        return scheduler.alternative(input.problem(), build.schedules())
                 .map(alternative -> new Alternative(
                         drafts.addAlternative(teacherId, build, alternative),
                         pays(build.schedules().getFirst().score(), alternative.score())));

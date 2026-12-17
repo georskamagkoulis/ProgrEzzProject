@@ -5,6 +5,7 @@ import java.util.Optional;
 import gr.skam.tutor.dto.Alternative;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
+import gr.skam.tutor.engine.LockedLessonsException;
 import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
@@ -28,12 +29,16 @@ public interface ScheduleService {
      * presses at once run their saves one after the other; each gets its own drafts back, and
      * the drafts of the later one replace those of the earlier.
      *
+     * <p>The teacher's locked lessons stay exactly as locked and no student has a lesson at a
+     * time forbidden to them; see {@link gr.skam.tutor.engine.Scheduler#schedule}.
+     *
      * @param teacherId the teacher; must not be {@code null}
      * @return the saved drafts, with what did not fit listed in {@link Timetable#gaps()}
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ScheduleNotReadyException if the readiness report is not clean, including for
      *         an unknown teacher
      * @throws NoScheduleFoundException if the solver found nothing within its time limit
+     * @throws LockedLessonsException if the locked lessons cannot all be kept; nothing is saved
      * @throws ResourceNotFoundException if the teacher was deleted while the engine ran
      * @throws DataIntegrityViolationException if a student or subject
      *         of the new timetables was deleted while the engine ran; nothing is saved
@@ -56,8 +61,9 @@ public interface ScheduleService {
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ResourceNotFoundException if the teacher is unknown or never built a timetable
      * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
-     *         or, while the engine ran, a new build replaced the drafts or another request
-     *         added an alternative; nothing is saved
+     *         the teacher's locked lessons or forbidden times changed since the build, or,
+     *         while the engine ran, a new build replaced the drafts or another request added
+     *         an alternative; nothing is saved
      * @throws ScheduleNotReadyException if the readiness report is not clean
      * @throws DataIntegrityViolationException if a student or subject of the new timetable
      *         was deleted while the engine ran; nothing is saved

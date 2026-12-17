@@ -1,13 +1,13 @@
 package gr.skam.tutor.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.engine.Schedule;
+import gr.skam.tutor.entity.BuildStamp;
 import gr.skam.tutor.entity.SavedTimetable;
 import gr.skam.tutor.entity.Teacher;
 import gr.skam.tutor.exception.ResourceNotFoundException;
@@ -45,8 +45,9 @@ class TimetableDrafts {
      *
      * @param ids their ids, in the same order
      * @param schedules the timetables, minus what deletions took out of them
+     * @param adjustmentsVersion the teacher's adjustments version the build was made with
      */
-    record Build(List<Long> ids, List<Schedule> schedules) {
+    record Build(List<Long> ids, List<Schedule> schedules, int adjustmentsVersion) {
 
         Build {
             ids = List.copyOf(ids);
@@ -68,6 +69,7 @@ class TimetableDrafts {
      *
      * @param teacherId the teacher; must not be {@code null}
      * @param schedules the engine's timetables, the best first; not empty
+     * @param adjustmentsVersion the teacher's adjustments version read with the engine's input
      * @return the new drafts, in the order of {@code schedules}
      * @throws NullPointerException if an argument is {@code null}
      * @throws ResourceNotFoundException if the teacher was deleted while the solver ran
@@ -75,17 +77,18 @@ class TimetableDrafts {
      *         deleted while the solver ran; the transaction rolls back, so the earlier drafts
      *         stay as they were
      */
-    List<Timetable> replaceDrafts(Long teacherId, List<Schedule> schedules) {
+    List<Timetable> replaceDrafts(Long teacherId, List<Schedule> schedules,
+            int adjustmentsVersion) {
         Objects.requireNonNull(teacherId, "teacherId");
         lock(teacherId);
         timetables.deleteDrafts(teacherId);
         Teacher teacher = teachers.getReferenceById(teacherId);
-        Instant now = clock.instant();
-        Long bestId = timetables.save(SavedSchedules.toSaved(teacher, now,
+        BuildStamp stamp = new BuildStamp(clock.instant(), adjustmentsVersion);
+        Long bestId = timetables.save(SavedSchedules.toSaved(teacher, stamp,
                 schedules.getFirst(), null)).getId();
         List<Long> ids = new ArrayList<>(List.of(bestId));
         schedules.subList(1, schedules.size()).forEach(alternative -> ids.add(timetables
-                .save(SavedSchedules.toSaved(teacher, now, alternative, bestId)).getId()));
+                .save(SavedSchedules.toSaved(teacher, stamp, alternative, bestId)).getId()));
         // Inserts now, inside this transaction: a refused row fails here, not at commit.
         timetables.flush();
         return ids.stream()
@@ -108,7 +111,8 @@ class TimetableDrafts {
         List<SavedTimetable> build = savedBuild(teacherId);
         requireWholeBest(build);
         return new Build(build.stream().map(SavedTimetable::getId).toList(),
-                build.stream().map(SavedSchedules::toEngine).toList());
+                build.stream().map(SavedSchedules::toEngine).toList(),
+                build.getFirst().getAdjustmentsVersion());
     }
 
     /**
@@ -124,7 +128,7 @@ class TimetableDrafts {
      * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
      *         or the latest build is no longer {@code build}: a new
      *         build replaced it, or another request added an alternative first, while the
-     *         solver ran; nothing is saved
+     *         solver ran; or the teacher's locks or forbidden times changed; nothing is saved
      * @throws DataIntegrityViolationException if a student or subject of the timetable was
      *         deleted while the solver ran; nothing is saved
      */
@@ -132,15 +136,19 @@ class TimetableDrafts {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(build, "build");
         Objects.requireNonNull(alternative, "alternative");
-        lock(teacherId);
+        Teacher teacher = lock(teacherId);
         List<SavedTimetable> latest = savedBuild(teacherId);
         if (!latest.stream().map(SavedTimetable::getId).toList().equals(build.ids())) {
             throw new TimetablesChangedException("the latest build changed");
         }
+        if (teacher.getAdjustmentsVersion() != build.adjustmentsVersion()) {
+            throw new TimetablesChangedException("the locks or forbidden times changed");
+        }
         // Again, after the lock: a deletion may have come after latestBuild read the build.
         requireWholeBest(latest);
-        Long id = timetables.save(SavedSchedules.toSaved(teachers.getReferenceById(teacherId),
-                clock.instant(), alternative, build.ids().getFirst())).getId();
+        Long id = timetables.save(SavedSchedules.toSaved(teacher,
+                new BuildStamp(clock.instant(), build.adjustmentsVersion()), alternative,
+                build.ids().getFirst())).getId();
         timetables.flush();
         return readBack(teacherId, id);
     }
@@ -162,8 +170,8 @@ class TimetableDrafts {
         }
     }
 
-    private void lock(Long teacherId) {
-        teachers.lockById(teacherId)
+    private Teacher lock(Long teacherId) {
+        return teachers.lockById(teacherId)
                 .orElseThrow(() -> new ResourceNotFoundException("teacher " + teacherId));
     }
 

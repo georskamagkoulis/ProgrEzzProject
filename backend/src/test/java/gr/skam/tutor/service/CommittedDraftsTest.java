@@ -61,7 +61,7 @@ class CommittedDraftsTest {
     }
 
     private Timetable save(Schedule schedule) {
-        return drafts.replaceDrafts(teacherId, List.of(schedule)).getFirst();
+        return drafts.replaceDrafts(teacherId, List.of(schedule), 0).getFirst();
     }
 
     /**
@@ -96,7 +96,7 @@ class CommittedDraftsTest {
 
     @Test
     void aTeacherDeletedWhileTheSolverRanIsNotFound() {
-        assertThatThrownBy(() -> drafts.replaceDrafts(-1L, List.of(EMPTY)))
+        assertThatThrownBy(() -> drafts.replaceDrafts(-1L, List.of(EMPTY), 0))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }

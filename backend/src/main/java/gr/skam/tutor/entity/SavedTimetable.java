@@ -1,6 +1,5 @@
 package gr.skam.tutor.entity;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -40,8 +39,8 @@ public class SavedTimetable {
     @JoinColumn(name = "teacher_id", nullable = false)
     private Teacher teacher;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
+    @Embedded
+    private BuildStamp stamp;
 
     @Column(name = "proven_best", nullable = false)
     private boolean provenBest;
@@ -76,18 +75,18 @@ public class SavedTimetable {
      * gaps before saving it.
      *
      * @param teacher the teacher; must not be {@code null}
-     * @param createdAt when the engine built it; must not be {@code null}
+     * @param stamp when it was built, and under which adjustments; must not be {@code null}
      * @param provenBest whether the solver proved it the best of its kind
      * @param score its costs; must not be {@code null}
      * @param alternativeOf the id of the best timetable of its build; {@code null} for a best
      *                      timetable
      * @throws NullPointerException if a required argument is {@code null}
      */
-    public SavedTimetable(Teacher teacher, Instant createdAt, boolean provenBest,
+    public SavedTimetable(Teacher teacher, BuildStamp stamp, boolean provenBest,
             SavedScore score, Long alternativeOf) {
         this.alternativeOf = alternativeOf;
         this.teacher = Objects.requireNonNull(teacher, "teacher");
-        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.stamp = Objects.requireNonNull(stamp, "stamp");
         this.provenBest = provenBest;
         this.score = Objects.requireNonNull(score, "score");
         // Only here: for a timetable loaded from the database, Hibernate sets both lists.
@@ -124,6 +123,15 @@ public class SavedTimetable {
 
     public Long getId() {
         return id;
+    }
+
+    /**
+     * Returns which of the teacher's adjustments the timetable was built under.
+     *
+     * @return the teacher's adjustments version at the build
+     */
+    public int getAdjustmentsVersion() {
+        return stamp.adjustmentsVersion();
     }
 
     public boolean isProvenBest() {
