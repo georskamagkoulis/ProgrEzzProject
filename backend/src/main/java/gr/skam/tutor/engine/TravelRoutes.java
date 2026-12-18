@@ -17,9 +17,12 @@ import com.google.ortools.sat.Literal;
 
 /**
  * The teacher's route through each day: which stop comes right after which, the rule that
- * the trip between them fits in the gap, and the minutes spent travelling.
+ * the trip between them fits in the gap, the minutes spent travelling, and the minutes spent
+ * waiting between two stops (the gap less the trip; never before the first stop of a day or
+ * after the last).
  *
- * <p>A stop is a candidate lesson, skipped when it does not happen, or a window of the
+ * <p>A stop is a {@link Visit}, a lesson that may happen and is skipped when it does not (a
+ * candidate of a build, or a time a lesson may take in a rearranged week), or a window of the
  * tutoring school's hours, never skipped. One CP-SAT circuit per day ({@code AddCircuit}). Its
  * nodes are the teacher's home (node 0) and the day's stops; an arc {@code a -> b} that is
  * true means "b comes right after a". The circuit rule makes the true arcs one round trip from
@@ -51,34 +54,74 @@ final class TravelRoutes {
     private record Stop(int startSlot, int endSlot, long regionId, Optional<Literal> skipped) {
     }
 
+    /**
+     * A lesson that may happen, as a stop of the route.
+     *
+     * @param day the lesson's day
+     * @param startSlot its first slot
+     * @param endSlot the slot just after it
+     * @param regionId where it takes place
+     * @param happens true when the lesson takes place at this time
+     */
+    record Visit(DayOfWeek day, int startSlot, int endSlot, long regionId, Literal happens) {
+    }
+
     private final CpModel model;
     private final List<BoolVar> arcs = new ArrayList<>();
     private final LinearExpr weekMinutes;
+    private final LinearExpr weekIdleMinutes;
 
-    TravelRoutes(CpModel model, TimetableModel timetable, ScheduleProblem problem) {
+    /**
+     * Adds the routes of the week to the model.
+     *
+     * @param visits the lessons that may happen, each at one time
+     * @param school the tutoring school, whose windows are stops never skipped
+     * @param travel the trips between regions
+     */
+    TravelRoutes(CpModel model, List<Visit> visits, Optional<School> school,
+            TravelMatrix travel) {
         this.model = model;
         Map<DayOfWeek, List<Stop>> stopsByDay = new TreeMap<>();
-        timetable.options().forEach(option -> {
-            Candidate lesson = option.candidate();
-            stopsByDay.computeIfAbsent(lesson.day(), day -> new ArrayList<>())
-                    .add(new Stop(lesson.startSlot(), lesson.endSlot(), lesson.regionId(),
-                            Optional.of(option.happens().not())));
-        });
-        problem.school().ifPresent(school -> school.hours().forEach(window -> {
+        visits.forEach(visit -> stopsByDay.computeIfAbsent(visit.day(),
+                day -> new ArrayList<>()).add(new Stop(visit.startSlot(), visit.endSlot(),
+                        visit.regionId(), Optional.of(visit.happens().not()))));
+        school.ifPresent(found -> found.hours().forEach(window -> {
             List<Stop> sameDay = stopsByDay.get(window.day());
             if (sameDay != null) {
-                sameDay.add(new Stop(window.startSlot(), window.endSlot(), school.regionId(),
+                sameDay.add(new Stop(window.startSlot(), window.endSlot(), found.regionId(),
                         Optional.empty()));
             }
         }));
         LinearExprBuilder minutes = LinearExpr.newBuilder();
-        stopsByDay.forEach((day, stops) -> addDay(day, stops, problem.travel(), minutes));
+        LinearExprBuilder idle = LinearExpr.newBuilder();
+        stopsByDay.forEach((day, stops) -> addDay(day, stops, travel, minutes, idle));
         this.weekMinutes = minutes.build();
+        this.weekIdleMinutes = idle.build();
+    }
+
+    /** The routes of a timetable's candidate lessons. */
+    static TravelRoutes of(CpModel model, TimetableModel timetable, ScheduleProblem problem) {
+        List<Visit> visits = timetable.options().stream()
+                .map(option -> {
+                    Candidate lesson = option.candidate();
+                    return new Visit(lesson.day(), lesson.startSlot(), lesson.endSlot(),
+                            lesson.regionId(), option.happens());
+                })
+                .toList();
+        return new TravelRoutes(model, visits, problem.school(), problem.travel());
     }
 
     /** The minutes the teacher travels between stops in the week. */
     LinearExpr travelMinutes() {
         return weekMinutes;
+    }
+
+    /**
+     * The minutes the teacher waits between two stops in a row of a day, after the trip
+     * between them; the time before the first stop and after the last is not counted.
+     */
+    LinearExpr idleMinutes() {
+        return weekIdleMinutes;
     }
 
     /** Suggests the solver's current route as the starting point of the next solve. */
@@ -87,7 +130,7 @@ final class TravelRoutes {
     }
 
     private void addDay(DayOfWeek day, List<Stop> stops, TravelMatrix travel,
-            LinearExprBuilder minutes) {
+            LinearExprBuilder minutes, LinearExprBuilder idle) {
         CircuitConstraint circuit = model.addCircuit();
         circuit.addArc(HOME, HOME, newArc(day + "_free"));
         for (int a = 0; a < stops.size(); a++) {
@@ -103,6 +146,7 @@ final class TravelRoutes {
                     BoolVar arc = newArc(day + "_" + node + "_" + (b + 1));
                     circuit.addArc(node, b + 1, arc);
                     minutes.addTerm(arc, trip);
+                    idle.addTerm(arc, gapMinutes(from, next) - trip);
                 }
             }
         }
@@ -116,7 +160,10 @@ final class TravelRoutes {
 
     /** Whether {@code next} starts late enough after {@code first} for the trip between them. */
     private static boolean fitsAfter(Stop first, Stop next, int tripMinutes) {
-        int gapMinutes = (next.startSlot() - first.endSlot()) * WeekWindow.SLOT_MINUTES;
-        return gapMinutes >= tripMinutes;
+        return gapMinutes(first, next) >= tripMinutes;
+    }
+
+    private static int gapMinutes(Stop first, Stop next) {
+        return (next.startSlot() - first.endSlot()) * WeekWindow.SLOT_MINUTES;
     }
 }

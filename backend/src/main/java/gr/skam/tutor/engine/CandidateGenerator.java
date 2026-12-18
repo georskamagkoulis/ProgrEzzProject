@@ -25,10 +25,6 @@ import java.util.TreeSet;
  */
 final class CandidateGenerator {
 
-    // Two 15-minute slots: starts on :00 and :30 only. Slot 0 is Monday 00:00, so a start is on
-    // the hour or half hour exactly when its slot is a multiple of this.
-    private static final int SLOTS_PER_START = 2;
-
     private static final Comparator<Candidate> ORDER = Comparator
             .comparingLong(Candidate::subjectId)
             .thenComparing(Candidate::cohort)
@@ -121,9 +117,9 @@ final class CandidateGenerator {
         SortedSet<Integer> starts = new TreeSet<>();
         for (Learner learner : eligible) {
             for (WeekWindow window : learner.preferences()) {
-                int first = Math.ceilDiv(window.startSlot(), SLOTS_PER_START) * SLOTS_PER_START;
-                for (int start = first; start + length <= window.endSlot();
-                        start += SLOTS_PER_START) {
+                int step = WeekWindow.SLOTS_PER_START;
+                int first = Math.ceilDiv(window.startSlot(), step) * step;
+                for (int start = first; start + length <= window.endSlot(); start += step) {
                     // The first slot that is not offered must come at or after the lesson's end.
                     if (offered.nextClearBit(start) >= start + length) {
                         starts.add(start);

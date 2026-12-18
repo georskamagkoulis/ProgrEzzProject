@@ -62,8 +62,6 @@ public final class CpSatScheduler implements Scheduler {
     // answers of the weight before, and have not crashed. Starting from the hint, one worker
     // is enough.
     private static final int ALTERNATIVE_WORKERS = 1;
-    private static final int RANDOM_SEED = 42;
-    private static final int NO_PROBING_IN_PRESOLVE = 0;
 
     private final double workPerWeight;
     private final double alternativeWorkPerWeight;
@@ -171,17 +169,7 @@ public final class CpSatScheduler implements Scheduler {
     }
 
     private CpSolver newSolver(double work, int solverWorkers) {
-        CpSolver solver = new CpSolver();
-        solver.getParameters()
-                .setNumWorkers(solverWorkers)
-                .setInterleaveSearch(solverWorkers > 1)
-                .setRandomSeed(RANDOM_SEED)
-                // Probing in presolve costs most of the work budget on models with many alike
-                // students and leaves none for the search; the search finds the same answers.
-                .setCpModelProbingLevel(NO_PROBING_IN_PRESOLVE)
-                .setMaxDeterministicTime(work)
-                .setMaxTimeInSeconds(secondsPerWeight);
-        return solver;
+        return SolverSettings.newSolver(work, solverWorkers, secondsPerWeight);
     }
 
     private static Schedule withProvenBest(Schedule schedule, boolean provenBest) {
@@ -198,7 +186,7 @@ public final class CpSatScheduler implements Scheduler {
             TimetableModel timetable = new TimetableModel(problem, cp);
             LockedLessons.Outcome locks = LockedLessons.addTo(cp, timetable, problem);
             ForbiddenTimes.addTo(cp, timetable, problem.adjustments().forbidden());
-            TravelRoutes routes = new TravelRoutes(cp, timetable, problem);
+            TravelRoutes routes = TravelRoutes.of(cp, timetable, problem);
             return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes),
                     locks);
         }

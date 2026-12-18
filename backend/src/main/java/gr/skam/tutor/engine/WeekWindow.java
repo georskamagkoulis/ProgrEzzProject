@@ -28,6 +28,13 @@ public record WeekWindow(DayOfWeek day, LocalTime start, LocalTime end) {
     /** The number of slots in one day. */
     static final int SLOTS_PER_DAY = (int) (Duration.ofDays(1).toMinutes() / SLOT_MINUTES);
 
+    /**
+     * The step between two lesson starts: two slots, so lessons start on :00 and :30 only.
+     * Slot 0 is Monday 00:00, so a start is on the hour or half hour exactly when its slot is a
+     * multiple of this.
+     */
+    static final int SLOTS_PER_START = 2;
+
     private static final int SECONDS_PER_SLOT = (int) Duration.ofMinutes(SLOT_MINUTES)
             .toSeconds();
 
