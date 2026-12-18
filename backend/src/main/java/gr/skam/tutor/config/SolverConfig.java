@@ -1,6 +1,8 @@
 package gr.skam.tutor.config;
 
+import gr.skam.tutor.engine.CpSatRearranger;
 import gr.skam.tutor.engine.CpSatScheduler;
+import gr.skam.tutor.engine.Rearranger;
 import gr.skam.tutor.engine.Scheduler;
 import gr.skam.tutor.engine.SolverCheck;
 import gr.skam.tutor.engine.SolverProbe;
@@ -25,5 +27,11 @@ class SolverConfig {
     @Bean
     Scheduler scheduler() {
         return new CpSatScheduler();
+    }
+
+    /** Stateless as well. */
+    @Bean
+    Rearranger rearranger() {
+        return new CpSatRearranger();
     }
 }

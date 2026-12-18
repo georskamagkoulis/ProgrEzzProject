@@ -30,7 +30,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         DefaultScheduleService.class,
         TimetableDrafts.class, SavedTimetableReader.class, TeacherNames.class,
         DefaultTimetableService.class, DefaultAssistantService.class,
-        StudentFixtures.class, AdjustmentFixtures.class})
+        ActiveWeekReader.class, DefaultRearrangementService.class,
+        StudentFixtures.class, AdjustmentFixtures.class, ActiveTimetableFixtures.class})
 class ServiceTestConfig {
 
     static final Instant NOW = Instant.parse("2026-09-07T08:00:00Z");
@@ -44,6 +45,12 @@ class ServiceTestConfig {
     @Bean
     TransactionWatchingScheduler scheduler() {
         return new TransactionWatchingScheduler();
+    }
+
+    /** The real engine again, keeping what it was asked. */
+    @Bean
+    WatchingRearranger rearranger() {
+        return new WatchingRearranger();
     }
 
     /** Runs the call, which must fail with invalid data, and returns the problems found. */

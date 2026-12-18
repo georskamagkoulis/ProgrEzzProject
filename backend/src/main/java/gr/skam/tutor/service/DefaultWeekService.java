@@ -79,8 +79,13 @@ class DefaultWeekService implements WeekService {
     @Override
     @Transactional(readOnly = true)
     public List<WeeklyInterval> schoolHours(Long teacherId) {
-        Objects.requireNonNull(teacherId, "teacherId");
-        return ofKind(windows.findInWeekOrder(teacherId), WindowKind.BLOCKED);
+        return hours(teacherId, WindowKind.BLOCKED);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WeeklyInterval> spareHours(Long teacherId) {
+        return hours(teacherId, WindowKind.MAKEUP);
     }
 
     @Override
@@ -90,6 +95,11 @@ class DefaultWeekService implements WeekService {
         return teachers.findById(teacherId)
                 .flatMap(Teacher::getSchoolRegion)
                 .map(region -> new RegionOption(region.getId(), region.getName()));
+    }
+
+    private List<WeeklyInterval> hours(Long teacherId, WindowKind kind) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return ofKind(windows.findInWeekOrder(teacherId), kind);
     }
 
     /** The school's region, required and checked only when there are school hours. */

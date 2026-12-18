@@ -41,6 +41,15 @@ public interface WeekService {
     List<WeeklyInterval> schoolHours(Long teacherId);
 
     /**
+     * Returns the spare hours, kept only for lessons made up after a cancellation.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the spare hours, Monday first; empty for an unknown teacher or one without any
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    List<WeeklyInterval> spareHours(Long teacherId);
+
+    /**
      * Returns the tutoring school's region.
      *
      * @param teacherId the teacher; must not be {@code null}

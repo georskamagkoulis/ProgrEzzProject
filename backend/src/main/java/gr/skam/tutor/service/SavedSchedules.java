@@ -78,7 +78,8 @@ final class SavedSchedules {
                 new LessonHome(lesson.hostLearnerId(), lesson.regionId()), seats);
     }
 
-    private static PlacedLesson lesson(SavedLesson saved) {
+    /** A saved lesson as the engine returned it, minus the students erased since. */
+    static PlacedLesson lesson(SavedLesson saved) {
         WeeklyInterval interval = saved.getInterval();
         LessonHome home = saved.getHome();
         List<Seat> seats = saved.getSeats().stream()
