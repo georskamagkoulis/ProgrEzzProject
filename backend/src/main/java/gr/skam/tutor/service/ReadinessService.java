@@ -1,5 +1,7 @@
 package gr.skam.tutor.service;
 
+import java.util.Set;
+
 import gr.skam.tutor.dto.ReadinessReport;
 
 /**
@@ -18,4 +20,16 @@ public interface ReadinessService {
      * @throws NullPointerException if {@code teacherId} is {@code null}
      */
     ReadinessReport check(Long teacherId);
+
+    /**
+     * The same check, counting only some of the students, as if the teacher had no others: what
+     * a week of an existing timetable needs. A new student with gaps in their data does not
+     * appear in it.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @param studentIds the students that count; ids that are not the teacher's are ignored
+     * @return the report
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    ReadinessReport check(Long teacherId, Set<Long> studentIds);
 }

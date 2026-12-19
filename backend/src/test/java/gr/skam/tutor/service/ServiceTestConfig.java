@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         DefaultScheduleService.class,
         TimetableDrafts.class, SavedTimetableReader.class, TeacherNames.class,
         DefaultTimetableService.class, DefaultAssistantService.class,
-        ActiveWeekReader.class, DefaultRearrangementService.class,
+        MakeupHoursLoader.class, ActiveWeekReader.class, DefaultRearrangementService.class,
         StudentFixtures.class, AdjustmentFixtures.class, ActiveTimetableFixtures.class})
 class ServiceTestConfig {
 

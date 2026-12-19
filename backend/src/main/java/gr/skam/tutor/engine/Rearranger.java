@@ -10,8 +10,9 @@ public interface Rearranger {
      * another time of the same week inside the offered hours and one preference of each of
      * its students, starting on the hour or half hour, at or after the change's first free
      * slot, never at a time forbidden to one of them. A lesson made up goes to another day
-     * than its own, and may also take the spare hours. Any other lesson moves only on its own
-     * day, only if a lesson of that day is cancelled, and only to a time no student of it
+     * than its own, and may also take the teacher's spare hours, where each student needs a
+     * preference or a spare window of their own. Any other lesson moves only on its own day,
+     * only if a lesson of that day is cancelled, and only to a time no student of it
      * likes less: the days a cancellation does not touch stay as they are. The rules of every
      * timetable hold: no overlap, time for the trips (the tutoring school included), one
      * lesson of a subject a day for a student. Lessons that started already stay.

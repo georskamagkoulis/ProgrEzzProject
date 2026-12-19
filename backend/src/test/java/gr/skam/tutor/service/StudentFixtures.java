@@ -87,7 +87,7 @@ class StudentFixtures {
     StudentInput student(String fullName, String email, Long subjectId, String region) {
         return new StudentInput(fullName, email, Grade.LYK_C, regionId(region),
                 List.of(new EnrollmentInput(subjectId, 2, GroupPreference.EITHER)),
-                List.of(window(DayOfWeek.TUESDAY, "16:00", "18:00")));
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "18:00")), List.of());
     }
 
     /** Registers a student taking the subject, after making sure the teacher's week exists. */

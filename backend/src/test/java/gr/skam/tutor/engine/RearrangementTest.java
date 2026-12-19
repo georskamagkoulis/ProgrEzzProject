@@ -3,6 +3,7 @@ package gr.skam.tutor.engine;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -75,13 +76,13 @@ class RearrangementTest {
 
     private static WeekChange change(ScheduleProblem week, List<PlacedLesson> timetable,
             Cancellation... cancellations) {
-        return new WeekChange(week, timetable, List.of(cancellations), List.of(),
+        return new WeekChange(week, timetable, List.of(cancellations), MakeupHours.NONE,
                 Optional.empty());
     }
 
     private static WeekChange changeAt(WeekMoment now, ScheduleProblem week,
             List<PlacedLesson> timetable, Cancellation... cancellations) {
-        return new WeekChange(week, timetable, List.of(cancellations), List.of(),
+        return new WeekChange(week, timetable, List.of(cancellations), MakeupHours.NONE,
                 Optional.of(now));
     }
 
@@ -216,7 +217,7 @@ class RearrangementTest {
         assertThat(week.score()).isEqualTo(new WeekScore(1, 0, 0, 0));
     }
 
-    /** The only other time student 2 can make is Sunday 11:00, a spare hour. */
+    /** Student 2 prefers only Tuesday 17:00, and can make Sunday 11:00, a spare hour. */
     @Test
     void aMadeUpLessonMayTakeTheSpareHours() {
         PlacedLesson cancelled = lessonOf(2, tue(17, 18));
@@ -226,10 +227,94 @@ class RearrangementTest {
                 LocalTime.of(13, 0));
 
         Rearrangement week = rearranger.rearrange(new WeekChange(
-                week(student(2, tue(17, 18), sundayAtEleven)), List.of(cancelled),
-                List.of(withMakeUp(cancelled)), List.of(sundayMorning), Optional.empty()));
+                week(student(2, tue(17, 18))), List.of(cancelled),
+                List.of(withMakeUp(cancelled)), new MakeupHours(List.of(sundayMorning),
+                        Map.of(2L, List.of(sundayAtEleven))), Optional.empty()));
 
         assertThat(week.makeUps()).containsExactly(new LessonMove(cancelled, sundayAtEleven));
+        assertThat(week.lessons()).containsExactly(
+                lessonOf(2, GALATSI, sundayAtEleven, Seat.NOT_A_PREFERENCE));
+    }
+
+    /**
+     * A pair at Tuesday 17:00-18:30. The teacher keeps Wednesday 21:00-23:00 spare; student 1
+     * can make all of it, student 2 only from 21:30, so the pair goes to 21:30.
+     */
+    @Test
+    void aGroupIsMadeUpInTheSpareHoursEveryMemberCanMake() {
+        PlacedLesson pair = new PlacedLesson(ANCIENT_GREEK, tue(17, 0, 18, 30), 1, GALATSI,
+                List.of(new Seat(1, 1), new Seat(2, 1)));
+
+        Rearrangement week = rearranger.rearrange(new WeekChange(
+                week(student(1, tue(17, 19)), student(2, tue(17, 19))), List.of(pair),
+                List.of(withMakeUp(pair)), new MakeupHours(List.of(wed(21, 23)),
+                        Map.of(1L, List.of(wed(21, 23)), 2L, List.of(wed(21, 30, 23, 0)))),
+                Optional.empty()));
+
+        assertThat(week.makeUps()).containsExactly(new LessonMove(pair, wed(21, 30, 23, 0)));
+    }
+
+    /**
+     * Student 2 ticked Wednesday 21:00-22:00 and 22:00-23:00 apart. The lesson of 90 minutes
+     * fits only across the two, which is fine: spare windows have no rank to disagree on.
+     */
+    @Test
+    void touchingSpareWindowsOfAStudentCombine() {
+        PlacedLesson longLesson = lessonOf(2, tue(17, 0, 18, 30));
+
+        Rearrangement week = rearranger.rearrange(new WeekChange(week(student(2, tue(17, 19))),
+                List.of(longLesson), List.of(withMakeUp(longLesson)),
+                new MakeupHours(List.of(wed(21, 0, 22, 30)),
+                        Map.of(2L, List.of(wed(21, 22), wed(22, 23)))), Optional.empty()));
+
+        assertThat(week.makeUps()).containsExactly(
+                new LessonMove(longLesson, wed(21, 0, 22, 30)));
+    }
+
+    /**
+     * The only common time of the pair is Wednesday 19:00-20:30, an offered hour that was spare
+     * when student 2 answered: student 1's second choice, and a spare window of student 2.
+     */
+    @Test
+    void aGroupMayMixAPreferenceAndASpareWindow() {
+        WeekWindow evening = wed(19, 0, 20, 30);
+        PlacedLesson pair = new PlacedLesson(ANCIENT_GREEK, tue(17, 0, 18, 30), 1, GALATSI,
+                List.of(new Seat(1, 1), new Seat(2, 1)));
+
+        Rearrangement week = rearranger.rearrange(new WeekChange(
+                week(student(1, tue(17, 19), evening), student(2, tue(17, 19))), List.of(pair),
+                List.of(withMakeUp(pair)), new MakeupHours(List.of(),
+                        Map.of(2L, List.of(evening))), Optional.empty()));
+
+        assertThat(week.lessons()).containsExactly(new PlacedLesson(ANCIENT_GREEK, evening, 1,
+                GALATSI, List.of(new Seat(1, 2), new Seat(2, Seat.NOT_A_PREFERENCE))));
+    }
+
+    /** The teacher has spare hours, but student 2 did not say they can make them: listed. */
+    @Test
+    void spareHoursTheStudentCannotMakeAreNotUsed() {
+        PlacedLesson cancelled = lessonOf(2, tue(17, 18));
+
+        Rearrangement week = rearranger.rearrange(new WeekChange(week(student(2, tue(17, 18))),
+                List.of(cancelled), List.of(withMakeUp(cancelled)),
+                new MakeupHours(List.of(wed(21, 23)), Map.of()), Optional.empty()));
+
+        assertThat(week.noMakeUp()).containsExactly(cancelled);
+    }
+
+    /** Student 2 could make Sunday, but the teacher no longer keeps Sunday spare: listed. */
+    @Test
+    void aStudentsSpareWindowOutsideTheTeachersHoursIsNotUsed() {
+        PlacedLesson cancelled = lessonOf(2, tue(17, 18));
+        WeekWindow sunday = new WeekWindow(DayOfWeek.SUNDAY, LocalTime.of(11, 0),
+                LocalTime.of(12, 0));
+
+        Rearrangement week = rearranger.rearrange(new WeekChange(week(student(2, tue(17, 18))),
+                List.of(cancelled), List.of(withMakeUp(cancelled)),
+                new MakeupHours(List.of(wed(21, 23)), Map.of(2L, List.of(sunday))),
+                Optional.empty()));
+
+        assertThat(week.noMakeUp()).containsExactly(cancelled);
     }
 
     /**
@@ -248,7 +333,8 @@ class RearrangementTest {
 
         Rearrangement rearranged = rearranger.rearrange(new WeekChange(week,
                 List.of(first, cancelled, last), List.of(withoutMakeUp(cancelled)),
-                List.of(tue(17, 18)), Optional.empty()));
+                new MakeupHours(List.of(tue(17, 18)), Map.of(3L, List.of(tue(17, 18)))),
+                Optional.empty()));
 
         assertThat(rearranged.moves()).isEmpty();
         assertThat(rearranged.score()).isEqualTo(new WeekScore(0, 180, 0, 0));
@@ -498,7 +584,8 @@ class RearrangementTest {
                 NO_TRAVEL, Optional.of(school));
 
         Rearrangement rearranged = rearranger.rearrange(new WeekChange(week,
-                List.of(cancelled), List.of(withMakeUp(cancelled)), List.of(wed(17, 19)),
+                List.of(cancelled), List.of(withMakeUp(cancelled)),
+                new MakeupHours(List.of(wed(17, 19)), Map.of(2L, List.of(wed(17, 19)))),
                 Optional.empty()));
 
         assertThat(rearranged.makeUps()).containsExactly(new LessonMove(cancelled, wed(19, 20)));
@@ -559,7 +646,7 @@ class RearrangementTest {
         List<PlacedLesson> timetable = List.of(lessonOf(1, tue(16, 17)));
         List<Cancellation> elsewhere = List.of(withMakeUp(lessonOf(1, tue(17, 18))));
 
-        assertThatThrownBy(() -> new WeekChange(week, timetable, elsewhere, List.of(),
+        assertThatThrownBy(() -> new WeekChange(week, timetable, elsewhere, MakeupHours.NONE,
                 Optional.empty())).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -569,7 +656,7 @@ class RearrangementTest {
         ScheduleProblem week = week(student(1, tue(16, 17)));
         List<Cancellation> twice = List.of(withMakeUp(lesson), withoutMakeUp(lesson));
 
-        assertThatThrownBy(() -> new WeekChange(week, List.of(lesson), twice, List.of(),
+        assertThatThrownBy(() -> new WeekChange(week, List.of(lesson), twice, MakeupHours.NONE,
                 Optional.empty())).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -580,7 +667,7 @@ class RearrangementTest {
         List<Cancellation> cancelled = List.of(withMakeUp(lesson));
         Optional<WeekMoment> atFour = Optional.of(tuesdayAt(16, 0));
 
-        assertThatThrownBy(() -> new WeekChange(week, List.of(lesson), cancelled, List.of(),
-                atFour)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new WeekChange(week, List.of(lesson), cancelled,
+                MakeupHours.NONE, atFour)).isInstanceOf(IllegalArgumentException.class);
     }
 }

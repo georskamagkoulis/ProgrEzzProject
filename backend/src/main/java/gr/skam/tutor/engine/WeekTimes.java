@@ -20,8 +20,9 @@ import java.util.stream.Collectors;
  * slot, lies inside the offered hours and inside a preference of each of the lesson's
  * students, is forbidden to none of them and stays clear of the school's hours. Beyond that:
  * <ul>
- *   <li>a lesson made up may also take the spare hours, but only on another day than its own:
- *       a student who cannot come one day is not asked again that day;</li>
+ *   <li>a lesson made up may also take the spare hours, where each student needs a preference
+ *       or a spare window of their own ({@link MakeupHours}), but only on another day than its
+ *       own: a student who cannot come one day is not asked again that day;</li>
  *   <li>another lesson moves only on its own day, and only if a lesson of that day is
  *       cancelled: a cancellation changes nothing on the days it does not touch;</li>
  *   <li>and only to a time no student likes less: by today's preferences, each one's rank
@@ -45,7 +46,7 @@ final class WeekTimes {
                 cancellation.lesson().time().day()));
         this.offered = slotsOf(change.week().offeredHours());
         this.withSpare = (BitSet) offered.clone();
-        withSpare.or(slotsOf(change.makeupHours()));
+        withSpare.or(slotsOf(change.makeupHours().offered()));
         // Spare hours over the school would be a data error; they are left out as well.
         change.week().school().ifPresent(school -> school.hours().forEach(hour -> {
             offered.clear(hour.startSlot(), hour.endSlot());
@@ -89,24 +90,29 @@ final class WeekTimes {
     }
 
     /**
-     * The lesson at another time, if every student may take it and, unless {@code anyRank}
-     * (a make-up may take any preferred time), none of them likes it less than its own time.
-     * Both ranks come from today's preferences, not from the ranks stored with the timetable,
-     * which a student may have reordered since; a student whose own time is no longer in any
-     * preference likes every preferred time at least as much.
+     * The lesson at another time, if every student may take it and, unless it is made up
+     * (a make-up may take any preferred time, and the students' spare windows), none of them
+     * likes it less than its own time. Both ranks come from today's preferences, not from the
+     * ranks stored with the timetable, which a student may have reordered since; a student
+     * whose own time is no longer in any preference likes every preferred time at least as
+     * much.
      */
     private Optional<PlacedLesson> at(PlacedLesson lesson, int startSlot, int endSlot,
-            boolean anyRank) {
+            boolean makeUp) {
         List<Seat> seats = new ArrayList<>();
         WeekWindow own = lesson.time();
         for (Seat seat : lesson.seats()) {
             Optional<Learner> learner = Optional.ofNullable(learnersById.get(seat.learnerId()));
             OptionalInt rank = learner.map(it -> it.rankOf(startSlot, endSlot))
                     .orElse(OptionalInt.empty());
+            if (rank.isEmpty() && makeUp
+                    && change.makeupHours().suits(seat.learnerId(), startSlot, endSlot)) {
+                rank = OptionalInt.of(Seat.NOT_A_PREFERENCE);
+            }
             int ownRank = learner.map(it -> it.rankOf(own.startSlot(), own.endSlot()))
                     .orElse(OptionalInt.empty())
                     .orElse(Integer.MAX_VALUE);
-            if (rank.isEmpty() || (!anyRank && rank.getAsInt() > ownRank)) {
+            if (rank.isEmpty() || (!makeUp && rank.getAsInt() > ownRank)) {
                 return Optional.empty();
             }
             seats.add(new Seat(seat.learnerId(), rank.getAsInt()));

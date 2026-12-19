@@ -87,7 +87,7 @@ class DevData {
     /**
      * The students. Every preference lies inside the offered hours (working minus blocked)
      * and lasts at least 60 minutes, the shortest lesson. The order of preferences is their
-     * rank.
+     * rank. Three students could also come on Sunday for a lesson made up.
      */
     private static final List<Pupil> PUPILS = List.of(
             new Pupil("Ελένη Αντωνίου", Grade.LYK_C, GALATSI,
@@ -95,35 +95,38 @@ class DevData {
                             new Takes(LATIN, 1, GroupPreference.ALONE)),
                     List.of(window(DayOfWeek.TUESDAY, 15, 17),
                             window(DayOfWeek.THURSDAY, 15, 17),
-                            window(DayOfWeek.MONDAY, 19, 21))),
+                            window(DayOfWeek.MONDAY, 19, 21)),
+                    List.of(window(DayOfWeek.SUNDAY, 11, 13))),
             new Pupil("Νίκος Βασιλείου", Grade.LYK_C, PATISIA,
                     List.of(new Takes(ANCIENT_GREEK, 2, GroupPreference.GROUP),
                             new Takes(MODERN_GREEK, 1, GroupPreference.EITHER)),
                     List.of(window(DayOfWeek.TUESDAY, 17, 19),
                             window(DayOfWeek.THURSDAY, 17, 19),
-                            window(DayOfWeek.FRIDAY, 15, 17))),
+                            window(DayOfWeek.FRIDAY, 15, 17)),
+                    List.of(window(DayOfWeek.SUNDAY, 11, 13))),
             new Pupil("Κατερίνα Γεωργίου", Grade.LYK_C, KYPSELI,
                     List.of(new Takes(ANCIENT_GREEK, 2, GroupPreference.GROUP)),
                     List.of(window(DayOfWeek.TUESDAY, 17, 19),
                             window(DayOfWeek.THURSDAY, 17, 19),
-                            window(DayOfWeek.SATURDAY, 12, 14))),
+                            window(DayOfWeek.SATURDAY, 12, 14)),
+                    List.of(window(DayOfWeek.SUNDAY, 11, 13))),
             new Pupil("Γιάννης Δημητρίου", Grade.LYK_B, NEA_IONIA,
                     List.of(new Takes(ANCIENT_GREEK, 1, GroupPreference.EITHER),
                             new Takes(MODERN_GREEK, 1, GroupPreference.EITHER)),
                     List.of(window(DayOfWeek.WEDNESDAY, 15, 17),
-                            window(DayOfWeek.FRIDAY, 17, 19))),
+                            window(DayOfWeek.FRIDAY, 17, 19)), List.of()),
             new Pupil("Σοφία Ευαγγέλου", Grade.LYK_A, GALATSI,
                     List.of(new Takes(MODERN_GREEK, 1, GroupPreference.GROUP)),
                     List.of(window(DayOfWeek.MONDAY, 15, 17),
-                            window(DayOfWeek.WEDNESDAY, 20, 21))),
+                            window(DayOfWeek.WEDNESDAY, 20, 21)), List.of()),
             new Pupil("Δημήτρης Ζαχαρίου", Grade.GYM_C, NEO_IRAKLEIO,
                     List.of(new Takes(MODERN_GREEK, 1, GroupPreference.GROUP)),
                     List.of(window(DayOfWeek.MONDAY, 15, 17),
-                            window(DayOfWeek.THURSDAY, 19, 21))),
+                            window(DayOfWeek.THURSDAY, 19, 21)), List.of()),
             new Pupil("Μαρία Ηλιοπούλου", Grade.GYM_B, PATISIA,
                     List.of(new Takes(ANCIENT_GREEK, 1, GroupPreference.ALONE)),
                     List.of(window(DayOfWeek.FRIDAY, 17, 19),
-                            window(DayOfWeek.SATURDAY, 12, 14))),
+                            window(DayOfWeek.SATURDAY, 12, 14)), List.of()),
             new Pupil("Αλέξανδρος Θεοδώρου", Grade.LYK_C, NEO_IRAKLEIO,
                     List.of(new Takes(HISTORY, 1, GroupPreference.ALONE),
                             new Takes(LATIN, 1, GroupPreference.ALONE)),
@@ -131,7 +134,7 @@ class DevData {
                             window(DayOfWeek.TUESDAY, 19, 21),
                             // Ends on the half hour: windows need not be whole hours.
                             new WindowInput(DayOfWeek.MONDAY, LocalTime.of(19, 0),
-                                    LocalTime.of(20, 30)))));
+                                    LocalTime.of(20, 30))), List.of()));
 
     private final TeacherService teachers;
     private final WeekService weeks;
@@ -224,7 +227,7 @@ class DevData {
 
     /** A student, with subjects and region by name; ids are only known after loading. */
     private record Pupil(String fullName, Grade grade, String region, List<Takes> subjects,
-            List<WindowInput> preferences) {
+            List<WindowInput> preferences, List<WindowInput> makeup) {
 
         StudentInput toInput(String email, Map<String, Long> subjectIds,
                 Map<String, Long> regionIds) {
@@ -233,7 +236,7 @@ class DevData {
                             takes.lessonsPerWeek(), takes.group()))
                     .toList();
             return new StudentInput(fullName, email, grade, idOf(regionIds, region),
-                    enrollments, preferences);
+                    enrollments, preferences, makeup);
         }
     }
 }

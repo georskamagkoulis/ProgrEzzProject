@@ -44,21 +44,32 @@ class DefaultReadinessService implements ReadinessService {
     @Override
     public ReadinessReport check(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
+        return report(teacherId, students.findByTeacherIdOrderByContactFullNameAsc(teacherId));
+    }
+
+    @Override
+    public ReadinessReport check(Long teacherId, Set<Long> studentIds) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        Objects.requireNonNull(studentIds, "studentIds");
+        return report(teacherId, students.findByTeacherIdAndIdIn(teacherId, studentIds));
+    }
+
+    private ReadinessReport report(Long teacherId, List<Student> counted) {
         List<WeeklyInterval> offered = weeks.offeredHours(teacherId);
         OptionalInt shortest = lessons.shortestLessonMinutes(teacherId);
         boolean schoolRegionMissing = !weeks.schoolHours(teacherId).isEmpty()
                 && weeks.schoolRegion(teacherId).isEmpty();
         return new ReadinessReport(offered.isEmpty(), shortest.isEmpty(), schoolRegionMissing,
-                preferenceIssues(teacherId, offered, shortest),
-                missingTravelTimes(teacherId));
+                preferenceIssues(counted, offered, shortest),
+                missingTravelTimes(teacherId, counted));
     }
 
     // Students and their preferences are read in batches (hibernate.default_batch_fetch_size),
     // not one query per student.
-    private List<PreferenceIssue> preferenceIssues(Long teacherId,
+    private static List<PreferenceIssue> preferenceIssues(List<Student> counted,
             List<WeeklyInterval> offered, OptionalInt shortest) {
         List<PreferenceIssue> issues = new ArrayList<>();
-        for (Student student : students.findByTeacherIdOrderByContactFullNameAsc(teacherId)) {
+        for (Student student : counted) {
             for (TimePreference preference : student.getPreferences()) {
                 WeeklyInterval window = preference.getInterval();
                 if (!OfferedHours.covers(offered, window)) {
@@ -83,11 +94,11 @@ class DefaultReadinessService implements ReadinessService {
      * Every pair of regions on the teacher's routes (where students live, and the tutoring
      * school's), minus the pairs the teacher has timed.
      */
-    private List<RegionPair> missingTravelTimes(Long teacherId) {
+    private List<RegionPair> missingTravelTimes(Long teacherId, List<Student> counted) {
         Set<RegionOption> onRoutes = new HashSet<>();
-        students.findStudentRegions(teacherId)
-                .forEach(region -> onRoutes.add(
-                        new RegionOption(region.getId(), region.getName())));
+        // Lazy regions are read in batches too, each once however many students live there.
+        counted.forEach(student -> onRoutes.add(
+                new RegionOption(student.getRegionId(), student.getRegionName())));
         weeks.schoolRegion(teacherId).ifPresent(onRoutes::add);
         List<RegionOption> used = new ArrayList<>(onRoutes);
         used.sort(Comparator.comparing(RegionOption::name, GreekOrder.names()));

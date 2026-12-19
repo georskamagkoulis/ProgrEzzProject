@@ -15,12 +15,13 @@ import java.util.Set;
  *             ignored here, and so are the lesson lengths: each lesson keeps its own)
  * @param timetable the lessons of the active timetable
  * @param cancellations the cancelled lessons, each one of {@code timetable}, no lesson twice
- * @param makeupHours the spare hours, only for the lessons made up
+ * @param makeupHours the spare hours of the teacher and the students, only for the lessons
+ *                    made up
  * @param now the moment the week is changed, when it has already begun: nothing that starts
  *            at or before it moves; empty when the week has not begun
  */
 public record WeekChange(ScheduleProblem week, List<PlacedLesson> timetable,
-        List<Cancellation> cancellations, List<WeekWindow> makeupHours,
+        List<Cancellation> cancellations, MakeupHours makeupHours,
         Optional<WeekMoment> now) {
 
     /**
@@ -34,7 +35,7 @@ public record WeekChange(ScheduleProblem week, List<PlacedLesson> timetable,
         Objects.requireNonNull(week, "week");
         timetable = List.copyOf(timetable);
         cancellations = List.copyOf(cancellations);
-        makeupHours = List.copyOf(makeupHours);
+        Objects.requireNonNull(makeupHours, "makeupHours");
         Objects.requireNonNull(now, "now");
         checkCancellations(timetable, cancellations, now);
     }

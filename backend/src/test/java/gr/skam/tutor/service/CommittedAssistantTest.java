@@ -315,6 +315,6 @@ class CommittedAssistantTest {
         return new StudentInput(name, emailName + "@example.gr", Grade.LYK_B,
                 fixtures.regionId("Γαλάτσι"),
                 List.of(new EnrollmentInput(latin, 1, GroupPreference.GROUP)),
-                List.of(StudentFixtures.window(DayOfWeek.THURSDAY, "17:00", "19:00")));
+                List.of(StudentFixtures.window(DayOfWeek.THURSDAY, "17:00", "19:00")), List.of());
     }
 }

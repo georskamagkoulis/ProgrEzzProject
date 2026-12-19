@@ -62,7 +62,7 @@ class DefaultRearrangementService implements RearrangementService {
         List<Cancellation> cancellations = cancellations(input, active.lessons(), now);
         Rearrangement week = rearranger.rearrange(new WeekChange(active.problem(),
                 active.lessons().stream().map(ActiveLesson::lesson).toList(),
-                cancellations, active.spareHours(), momentOf(weekStart, now)));
+                cancellations, active.makeupHours(), momentOf(weekStart, now)));
         return RearrangedWeeks.of(weekStart, week, active.lessons(), active.names());
     }
 

@@ -3,6 +3,7 @@ package gr.skam.tutor.service;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
 import gr.skam.tutor.dto.DurationInput;
 import gr.skam.tutor.dto.DurationsInput;
@@ -127,6 +128,17 @@ class ReadinessServiceTest {
 
         assertThat(service.check(teacherId).missingTravelTimes()).containsExactly(
                 new RegionPair("Γαλάτσι", "Κυψέλη"), new RegionPair("Κυψέλη", "Πατήσια"));
+    }
+
+    /** Πέτρος lives in a region without travel times; Άννα, alone, is ready. */
+    @Test
+    void countsOnlyTheStudentsAskedFor() {
+        Long anna = fixtures.studentTaking(teacherId, maths, "anna@example.gr");
+        Long petros = fixtures.studentTaking(teacherId, maths, "petros@example.gr", "Πατήσια");
+
+        assertThat(service.check(teacherId, Set.of(anna)).isReady()).isTrue();
+        assertThat(service.check(teacherId, Set.of(anna, petros)).missingTravelTimes())
+                .containsExactly(new RegionPair("Γαλάτσι", "Πατήσια"));
     }
 
     @Test

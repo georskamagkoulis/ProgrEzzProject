@@ -41,7 +41,8 @@ public interface WeekService {
     List<WeeklyInterval> schoolHours(Long teacherId);
 
     /**
-     * Returns the spare hours, kept only for lessons made up after a cancellation.
+     * Returns the spare hours, kept only for lessons made up after a cancellation. The student
+     * form asks which of them the student could make, apart from the offered hours.
      *
      * @param teacherId the teacher; must not be {@code null}
      * @return the spare hours, Monday first; empty for an unknown teacher or one without any

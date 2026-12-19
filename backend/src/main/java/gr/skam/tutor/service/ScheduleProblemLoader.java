@@ -4,20 +4,17 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import gr.skam.tutor.dto.RegionOption;
-import gr.skam.tutor.engine.Course;
-import gr.skam.tutor.engine.GroupChoice;
 import gr.skam.tutor.engine.Learner;
 import gr.skam.tutor.engine.RegionTrip;
 import gr.skam.tutor.engine.ScheduleProblem;
 import gr.skam.tutor.engine.School;
 import gr.skam.tutor.engine.TravelMatrix;
 import gr.skam.tutor.engine.WeekWindow;
-import gr.skam.tutor.entity.Enrollment;
 import gr.skam.tutor.entity.LessonDuration;
 import gr.skam.tutor.entity.Student;
-import gr.skam.tutor.entity.TimePreference;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.repository.LessonDurationRepository;
 import gr.skam.tutor.repository.StudentRepository;
@@ -73,15 +70,36 @@ class ScheduleProblemLoader {
      */
     ScheduleProblem load(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
+        return problem(teacherId, students.findByTeacherIdOrderByContactFullNameAsc(teacherId));
+    }
+
+    /**
+     * The same input with only some of the students, as if the teacher had no others.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @param studentIds the students to include; ids that are not the teacher's are ignored
+     * @return the problem, as {@link #load(Long)} builds it; the adjustments still name the
+     *         students left out, so it is for a rearranged week, which ignores locks, and not
+     *         for a build
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException as {@link #load(Long)}
+     * @throws IllegalStateException as {@link #load(Long)}
+     */
+    ScheduleProblem load(Long teacherId, Set<Long> studentIds) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        Objects.requireNonNull(studentIds, "studentIds");
+        return problem(teacherId, students.findByTeacherIdAndIdIn(teacherId, studentIds));
+    }
+
+    private ScheduleProblem problem(Long teacherId, List<Student> included) {
         List<WeekWindow> offered = weeks.offeredHours(teacherId).stream()
                 .map(ScheduleProblemLoader::window)
                 .toList();
         List<Integer> minutesBySize = minutesBySize(
                 durations.findByTeacherIdOrderByGroupSizeAsc(teacherId));
-        // The repository sorts by name for lists the teacher reads; the engine wants ids.
-        List<Learner> learners = students.findByTeacherIdOrderByContactFullNameAsc(teacherId)
-                .stream()
-                .map(ScheduleProblemLoader::learner)
+        // The repository sorts by name, or not at all; the engine wants ids.
+        List<Learner> learners = included.stream()
+                .map(Learners::of)
                 .sorted(Comparator.comparingLong(Learner::id))
                 .toList();
         TravelMatrix travel = new TravelMatrix(travelTimes.findByTeacherId(teacherId).stream()
@@ -107,19 +125,6 @@ class ScheduleProblemLoader {
         return Optional.of(new School(regionId, hours));
     }
 
-    private static Learner learner(Student student) {
-        List<Course> courses = student.getEnrollments().stream()
-                .map(ScheduleProblemLoader::course)
-                .toList();
-        // The entity keeps preferences ordered by priority (@OrderBy), first choice first.
-        List<WeekWindow> preferences = student.getPreferences().stream()
-                .map(TimePreference::getInterval)
-                .map(ScheduleProblemLoader::window)
-                .toList();
-        return new Learner(student.getId(), student.getGrade().name(),
-                student.getGrade().isExamYear(), student.getRegionId(), courses, preferences);
-    }
-
     /**
      * The engine reads a lesson's length by position: element 0 for one student, 1 for two.
      * The lesson setup service only stores sizes 1, 2, 3... without gaps; this guards against
@@ -136,18 +141,7 @@ class ScheduleProblemLoader {
         return rules.stream().map(LessonDuration::getMinutes).toList();
     }
 
-    private static Course course(Enrollment enrollment) {
-        // A switch over every constant: a new kind of preference fails to compile until the
-        // engine is told what it means.
-        GroupChoice grouping = switch (enrollment.getGroupPreference()) {
-            case ALONE -> GroupChoice.ALONE;
-            case GROUP -> GroupChoice.GROUP;
-            case EITHER -> GroupChoice.EITHER;
-        };
-        return new Course(enrollment.getSubjectId(), enrollment.getLessonsPerWeek(), grouping);
-    }
-
-    /** The engine's form of a stored weekly time; shared with {@link AdjustmentsLoader}. */
+    /** The engine's form of a stored weekly time; shared with the other loaders. */
     static WeekWindow window(WeeklyInterval interval) {
         return new WeekWindow(interval.day(), interval.start(), interval.end());
     }

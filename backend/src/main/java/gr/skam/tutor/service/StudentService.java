@@ -8,7 +8,7 @@ import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 
 /**
- * A teacher's students, their subjects and their time preferences.
+ * A teacher's students, their subjects, their time preferences and their spare hours.
  *
  * <p>Every argument must be non-null; a {@code null} is a programming error and throws
  * {@link NullPointerException}.
@@ -16,7 +16,7 @@ import gr.skam.tutor.exception.ResourceNotFoundException;
 public interface StudentService {
 
     /**
-     * Adds a student with their subjects and ranked preferences.
+     * Adds a student with their subjects, ranked preferences and hours for lessons made up.
      *
      * <p>The email check runs before the insert, so two identical requests at the same moment
      * (a double tap on "Submit") can both pass it. The database's unique constraint then
@@ -31,7 +31,8 @@ public interface StudentService {
      * @throws InvalidScheduleDataException listing every problem: invalid fields, email
      *         already used by another of the teacher's students, unknown region, unknown or
      *         repeated subject, preferences that overlap each other, fall outside the offered
-     *         hours or are shorter than the shortest lesson
+     *         hours or are shorter than the shortest lesson, and the same for the windows
+     *         for lessons made up, which must lie inside the teacher's spare hours
      */
     Long register(Long teacherId, StudentInput input);
 

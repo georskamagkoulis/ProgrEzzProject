@@ -51,7 +51,7 @@ final class FourChoiceStudents {
             Long regionId, WindowInput... choices) {
         return new StudentInput(name, emailName + "@example.gr", Grade.LYK_B, regionId,
                 List.of(new EnrollmentInput(subjectId, 1, GroupPreference.ALONE)),
-                List.of(choices));
+                List.of(choices), List.of());
     }
 
     private static WindowInput tue(int hour) {

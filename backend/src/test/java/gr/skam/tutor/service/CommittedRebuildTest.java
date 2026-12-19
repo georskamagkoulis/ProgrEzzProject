@@ -81,7 +81,7 @@ class CommittedRebuildTest {
         students.register(teacherId, new StudentInput("Μαθητής " + email, email, Grade.LYK_C,
                 fixtures.regionId("Γαλάτσι"),
                 List.of(new EnrollmentInput(subjectId, 1, GroupPreference.GROUP)),
-                List.of(window(DayOfWeek.TUESDAY, "16:00", "18:00"))));
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "18:00")), List.of()));
     }
 
     private Long hostId() {

@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Objects;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -69,6 +71,12 @@ public class Student {
     @OrderBy("priority")
     private List<TimePreference> preferences = new ArrayList<>();
 
+    @ElementCollection
+    @CollectionTable(name = "student_makeup_window",
+            joinColumns = @JoinColumn(name = "student_id"))
+    @OrderBy("day, start")
+    private List<WeeklyInterval> makeupWindows = new ArrayList<>();
+
     /** Required by JPA, which instantiates entities through reflection. */
     protected Student() {
     }
@@ -125,6 +133,17 @@ public class Student {
      */
     public void prefer(int priority, WeeklyInterval interval) {
         preferences.add(new TimePreference(this, priority, interval));
+    }
+
+    /**
+     * Replaces the times the student could come for a lesson made up after a cancellation.
+     * Saved when the student is saved. Not ranked, and never used for the normal timetable.
+     *
+     * @param windows the windows, in any order; copied
+     * @throws NullPointerException if {@code windows} or an element is {@code null}
+     */
+    public void canMakeUpAt(List<WeeklyInterval> windows) {
+        makeupWindows = new ArrayList<>(List.copyOf(windows));
     }
 
     public Long getId() {
@@ -190,5 +209,14 @@ public class Student {
      */
     public List<TimePreference> getPreferences() {
         return List.copyOf(preferences);
+    }
+
+    /**
+     * Returns the times the student could come for a lesson made up after a cancellation.
+     *
+     * @return an unmodifiable copy, in week order when loaded from the database; empty if none
+     */
+    public List<WeeklyInterval> getMakeupWindows() {
+        return List.copyOf(makeupWindows);
     }
 }

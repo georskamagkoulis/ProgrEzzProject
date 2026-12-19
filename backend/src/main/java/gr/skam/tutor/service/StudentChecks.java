@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Checks a student's data against what is already stored: the teacher's other students,
- * subjects, offered hours and lesson lengths, and the region list.
+ * subjects, offered and spare hours and lesson lengths, and the region list.
  *
  * <p>Kept apart from {@link DefaultStudentService} so that the service only orchestrates:
  * validate, check, save. Runs inside the caller's transaction.
@@ -55,8 +55,10 @@ class StudentChecks {
      * @param region the student's region
      * @param subjects one subject per enrollment, in the same order as the enrollments
      * @param preferences the preferred windows, first choice first
+     * @param makeup the windows for lessons made up, in the order given
      */
-    record Resolved(Region region, List<Subject> subjects, List<WeeklyInterval> preferences) {
+    record Resolved(Region region, List<Subject> subjects, List<WeeklyInterval> preferences,
+            List<WeeklyInterval> makeup) {
     }
 
     /**
@@ -74,9 +76,16 @@ class StudentChecks {
         Map<Integer, WeeklyInterval> preferences =
                 problems.intervals("preferences", input.preferences());
         problems.flagOverlaps("preferences", preferences);
-        checkFit(problems, teacherId, preferences);
+        Map<Integer, WeeklyInterval> makeup = problems.intervals("makeup", input.makeup());
+        problems.flagOverlaps("makeup", makeup);
+        OptionalInt shortest = lessons.shortestLessonMinutes(teacherId);
+        checkFit(problems, preferences, shortest, new Allowed("preferences",
+                weeks.offeredHours(teacherId), ProblemCode.OUTSIDE_OFFERED_HOURS));
+        checkFit(problems, makeup, shortest, new Allowed("makeup",
+                weeks.spareHours(teacherId), ProblemCode.OUTSIDE_SPARE_HOURS));
         problems.throwIfAny();
-        return new Resolved(region.orElseThrow(), resolved, List.copyOf(preferences.values()));
+        return new Resolved(region.orElseThrow(), resolved, List.copyOf(preferences.values()),
+                List.copyOf(makeup.values()));
     }
 
     private void checkEmail(Problems problems, Long teacherId, String email) {
@@ -124,23 +133,25 @@ class StudentChecks {
         return resolved;
     }
 
+    /** The teacher's hours a list of windows must lie in, and the problem when one does not. */
+    private record Allowed(String listName, List<WeeklyInterval> hours, ProblemCode outside) {
+    }
+
     /**
-     * Each preference must lie inside the offered hours and fit the shortest lesson. Before the
+     * Each window must lie inside the allowed hours and fit the shortest lesson. Before the
      * teacher sets lesson lengths only the hours are checked; {@link ReadinessService} reports
      * the missing lengths, and later any preference that turns out too short.
      */
-    private void checkFit(Problems problems, Long teacherId,
-            Map<Integer, WeeklyInterval> preferences) {
-        if (preferences.isEmpty()) {
-            return;
-        }
-        List<WeeklyInterval> offered = weeks.offeredHours(teacherId);
-        OptionalInt shortest = lessons.shortestLessonMinutes(teacherId);
-        preferences.forEach((index, preference) -> {
-            String field = "preferences[" + index + "]";
-            if (!OfferedHours.covers(offered, preference)) {
-                problems.add(field, ProblemCode.OUTSIDE_OFFERED_HOURS);
-            } else if (shortest.isPresent() && preference.minutes() < shortest.getAsInt()) {
+    private static void checkFit(Problems problems, Map<Integer, WeeklyInterval> windows,
+            OptionalInt shortest, Allowed allowed) {
+        // Spare hours are stored as the teacher typed them, so two may touch; compute joins
+        // them, as covers expects.
+        List<WeeklyInterval> joined = OfferedHours.compute(allowed.hours(), List.of());
+        windows.forEach((index, window) -> {
+            String field = allowed.listName() + "[" + index + "]";
+            if (!OfferedHours.covers(joined, window)) {
+                problems.add(field, allowed.outside());
+            } else if (shortest.isPresent() && window.minutes() < shortest.getAsInt()) {
                 problems.add(field, ProblemCode.SHORTER_THAN_LESSON);
             }
         });

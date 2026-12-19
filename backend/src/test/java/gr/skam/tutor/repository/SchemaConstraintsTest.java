@@ -386,6 +386,47 @@ class SchemaConstraintsTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    // ---- windows for lessons made up ----
+
+    private void insertMakeupWindow(long student, int day, String start, String end) {
+        jdbc.sql("""
+                insert into student_makeup_window
+                        (student_id, day_of_week, start_time, end_time)
+                values (:student, :day, cast(:start as time), cast(:end as time))
+                """)
+                .param("student", student).param("day", day)
+                .param("start", start).param("end", end)
+                .update();
+    }
+
+    @Test
+    void acceptsMakeupWindowsAndDeletesThemWithTheStudent() {
+        long student = insertStudent();
+        long before = count("student_makeup_window");
+        insertMakeupWindow(student, 7, "11:00", "12:30");
+        insertMakeupWindow(student, 7, "18:00", "19:00");
+        assertThat(count("student_makeup_window")).isEqualTo(before + 2);
+
+        jdbc.sql("delete from student where id = :id").param("id", student).update();
+
+        assertThat(count("student_makeup_window")).isEqualTo(before);
+    }
+
+    @ParameterizedTest(name = "{3}")
+    @CsvSource({
+        "7, 12:30, 11:00, ends before it starts",
+        "7, 11:10, 12:30, starts off the quarter hour",
+        "7, 11:00, 12:20, ends off the quarter hour",
+        "8, 11:00, 12:30, day 8 does not exist"
+    })
+    void rejectsInvalidMakeupWindow(int day, String start, String end, String reason) {
+        long student = insertStudent();
+
+        assertThatThrownBy(() -> insertMakeupWindow(student, day, start, end))
+                .as(reason)
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     // ---- GDPR ----
 
     /**

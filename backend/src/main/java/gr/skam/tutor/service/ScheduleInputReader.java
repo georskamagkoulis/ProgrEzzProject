@@ -2,6 +2,7 @@ package gr.skam.tutor.service;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import gr.skam.tutor.dto.LockedLessonView;
 import gr.skam.tutor.engine.ScheduleProblem;
@@ -73,5 +74,22 @@ class ScheduleInputReader {
                 Teachers.require(teachers, teacherId).getAdjustmentsVersion(),
                 AdjustmentViews.locks(names.of(teacherId),
                         locks.findByTeacherIdOrderById(teacherId)));
+    }
+
+    /**
+     * Reads a teacher's data with only some of the students, as if there were no others; for a
+     * rearranged week, not for a build.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @param studentIds the students to include; must not be {@code null}
+     * @return the engine's input
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws ScheduleNotReadyException if the readiness report for these students is not clean
+     */
+    ScheduleProblem readFor(Long teacherId, Set<Long> studentIds) {
+        if (!readiness.check(teacherId, studentIds).isReady()) {
+            throw new ScheduleNotReadyException(teacherId);
+        }
+        return loader.load(teacherId, studentIds);
     }
 }

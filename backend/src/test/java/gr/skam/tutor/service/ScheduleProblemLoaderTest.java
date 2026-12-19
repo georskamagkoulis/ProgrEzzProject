@@ -3,6 +3,7 @@ package gr.skam.tutor.service;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
 import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
@@ -113,6 +114,17 @@ class ScheduleProblemLoaderTest {
                 new RegionTrip(galatsi, heraklion, 20))));
     }
 
+    /** Without the student of Νέο Ηράκλειο, the missing travel time there does not matter. */
+    @Test
+    void onlyTheStudentsAskedForReachTheEngine() {
+        Long nikos = fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr", "Γαλάτσι");
+        fixtures.studentTaking(teacherId, subjectId, "eleni@example.gr", "Νέο Ηράκλειο");
+
+        assertThat(loader.load(teacherId, Set.of(nikos)).learners())
+                .extracting(Learner::id)
+                .containsExactly(nikos);
+    }
+
     @Test
     void aMissingTravelTimeIsRefusedByTheEngine() {
         fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr", "Γαλάτσι");
@@ -132,7 +144,7 @@ class ScheduleProblemLoaderTest {
                         new EnrollmentInput(subjectId, 1, GroupPreference.ALONE),
                         new EnrollmentInput(latin, 1, GroupPreference.GROUP),
                         new EnrollmentInput(history, 1, GroupPreference.EITHER)),
-                anyStudent.preferences()));
+                anyStudent.preferences(), List.of()));
 
         assertThat(loader.load(teacherId).learners().getFirst().courses())
                 .extracting(Course::grouping)

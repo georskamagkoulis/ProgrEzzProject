@@ -9,6 +9,7 @@ import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
 import gr.skam.tutor.dto.SubjectInput;
 import gr.skam.tutor.dto.WeekInput;
+import gr.skam.tutor.dto.WindowInput;
 import gr.skam.tutor.entity.Enrollment;
 import gr.skam.tutor.entity.Grade;
 import gr.skam.tutor.entity.GroupPreference;
@@ -73,7 +74,7 @@ class StudentServiceTest {
                 List.of(new EnrollmentInput(maths, 2, GroupPreference.ALONE),
                         new EnrollmentInput(ancientGreek, 1, GroupPreference.GROUP)),
                 List.of(window(DayOfWeek.THURSDAY, "17:00", "18:00"),
-                        window(DayOfWeek.TUESDAY, "19:00", "21:00")));
+                        window(DayOfWeek.TUESDAY, "19:00", "21:00")), List.of());
 
         Student saved = repository.findById(service.register(teacherId, input)).orElseThrow();
 
@@ -104,7 +105,7 @@ class StudentServiceTest {
                 List.of(window(DayOfWeek.TUESDAY, "17:00", "19:00"),
                         window(DayOfWeek.THURSDAY, "17:00", "17:30"),
                         window(DayOfWeek.THURSDAY, "17:15", "18:15"),
-                        window(DayOfWeek.FRIDAY, "17:00", "17:20")));
+                        window(DayOfWeek.FRIDAY, "17:00", "17:20")), List.of());
 
         assertThat(problemsOf(() -> service.register(teacherId, input))).containsExactly(
                 new DataProblem("enrollments[2].lessonsPerWeek", ProblemCode.OUT_OF_RANGE),
@@ -150,7 +151,7 @@ class StudentServiceTest {
                 fixtures.regionId("Γαλάτσι"),
                 List.of(new EnrollmentInput(physics, 1, GroupPreference.EITHER)),
                 List.of(window(DayOfWeek.MONDAY, "17:00", "18:00"),
-                        window(DayOfWeek.FRIDAY, "17:00", "18:00")));
+                        window(DayOfWeek.FRIDAY, "17:00", "18:00")), List.of());
 
         assertThat(problemsOf(() -> service.register(newTeacher, input))).containsExactly(
                 new DataProblem("preferences[0]", ProblemCode.OUTSIDE_OFFERED_HOURS),
@@ -167,7 +168,7 @@ class StudentServiceTest {
         Long anna = service.register(newTeacher, new StudentInput("Άννα", "anna@example.gr",
                 Grade.LYK_A, fixtures.regionId("Γαλάτσι"),
                 List.of(new EnrollmentInput(physics, 1, GroupPreference.EITHER)),
-                List.of(window(DayOfWeek.MONDAY, "17:00", "17:15"))));
+                List.of(window(DayOfWeek.MONDAY, "17:00", "17:15")), List.of()));
 
         assertThat(anna).isNotNull();
     }
@@ -183,9 +184,66 @@ class StudentServiceTest {
                 fixtures.regionId("Γαλάτσι"),
                 List.of(new EnrollmentInput(maths, 1, GroupPreference.EITHER)),
                 List.of(window(DayOfWeek.MONDAY, "17:00", "19:00"),
-                        window(DayOfWeek.SUNDAY, "22:45", "23:45")));
+                        window(DayOfWeek.SUNDAY, "22:45", "23:45")), List.of());
 
         assertThat(service.register(teacherId, input)).isNotNull();
+    }
+
+    /** The spare hours touch at Sunday 12:00, so a window may cross the join. */
+    @Test
+    void savesWhenTheStudentCouldComeForALessonMadeUp() {
+        offerSpareHoursOnSunday();
+
+        Long anna = service.register(teacherId, withMakeup(
+                window(DayOfWeek.SUNDAY, "18:00", "19:00"),
+                window(DayOfWeek.SUNDAY, "11:00", "13:00")));
+
+        assertThat(repository.findById(anna).orElseThrow().getMakeupWindows())
+                .containsExactlyInAnyOrder(interval(DayOfWeek.SUNDAY, "11:00", "13:00"),
+                        interval(DayOfWeek.SUNDAY, "18:00", "19:00"));
+    }
+
+    /** Tuesday 16:00 is offered for normal lessons, which does not make it a spare hour. */
+    @Test
+    void reportsWindowsForLessonsMadeUpThatDoNotFit() {
+        offerSpareHoursOnSunday();
+
+        assertThat(problemsOf(() -> service.register(teacherId, withMakeup(
+                window(DayOfWeek.TUESDAY, "16:00", "17:00"),
+                window(DayOfWeek.SUNDAY, "11:00", "11:30"),
+                window(DayOfWeek.SUNDAY, "11:15", "12:15"),
+                window(DayOfWeek.SUNDAY, "18:00", "18:20"))))).containsExactly(
+                        new DataProblem("makeup[3]", ProblemCode.NOT_ON_QUARTER_HOUR),
+                        new DataProblem("makeup[2]", ProblemCode.OVERLAPPING),
+                        new DataProblem("makeup[0]", ProblemCode.OUTSIDE_SPARE_HOURS),
+                        new DataProblem("makeup[1]", ProblemCode.SHORTER_THAN_LESSON));
+    }
+
+    /** A spare hour is not offered for normal lessons, so it cannot be a preference. */
+    @Test
+    void aSpareHourIsNotAPreference() {
+        offerSpareHoursOnSunday();
+        StudentInput input = new StudentInput("Άννα", "anna@example.gr", Grade.LYK_A,
+                fixtures.regionId("Γαλάτσι"),
+                List.of(new EnrollmentInput(maths, 1, GroupPreference.EITHER)),
+                List.of(window(DayOfWeek.SUNDAY, "11:00", "12:00")), List.of());
+
+        assertThat(problemsOf(() -> service.register(teacherId, input))).containsExactly(
+                new DataProblem("preferences[0]", ProblemCode.OUTSIDE_OFFERED_HOURS));
+    }
+
+    private void offerSpareHoursOnSunday() {
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.TUESDAY, "16:00", "21:00")), List.of(),
+                List.of(window(DayOfWeek.SUNDAY, "11:00", "12:00"),
+                        window(DayOfWeek.SUNDAY, "12:00", "13:00"),
+                        window(DayOfWeek.SUNDAY, "18:00", "19:00"))));
+    }
+
+    private StudentInput withMakeup(WindowInput... makeup) {
+        StudentInput anna = fixtures.student("Άννα", "anna@example.gr", maths);
+        return new StudentInput(anna.fullName(), anna.email(), anna.grade(), anna.regionId(),
+                anna.enrollments(), anna.preferences(), List.of(makeup));
     }
 
     @Test

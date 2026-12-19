@@ -13,7 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * A new student with their subjects and ranked time preferences.
+ * A new student with their subjects, ranked time preferences and spare hours.
  *
  * <p>The rank of each preference is its position in the list: the first is the first
  * choice. This makes gaps or repeated ranks impossible instead of something to check.
@@ -24,6 +24,9 @@ import jakarta.validation.constraints.Size;
  * @param regionId where the student lives, as a region only (GDPR)
  * @param enrollments the subjects taken, 1 to 5, each subject once
  * @param preferences 1 to 10 windows inside the teacher's offered hours, best first
+ * @param makeup up to 10 windows inside the teacher's spare hours, in any order, when the
+ *               student could come for a lesson made up after a cancellation; never used for
+ *               the normal timetable; may be empty
  */
 public record StudentInput(
         @NotBlank @Size(max = 100) String fullName,
@@ -31,7 +34,8 @@ public record StudentInput(
         @NotNull Grade grade,
         @NotNull Long regionId,
         @NotEmpty @Size(max = 5) List<@NotNull @Valid EnrollmentInput> enrollments,
-        @NotEmpty @Size(max = 10) List<@NotNull @Valid WindowInput> preferences) {
+        @NotEmpty @Size(max = 10) List<@NotNull @Valid WindowInput> preferences,
+        @Size(max = 10) List<@NotNull @Valid WindowInput> makeup) {
 
     /** Copies the lists (missing becomes empty, {@code null} elements kept); trims the texts. */
     public StudentInput {
@@ -39,5 +43,6 @@ public record StudentInput(
         email = Inputs.strip(email);
         enrollments = Collections.unmodifiableList(new ArrayList<>(Inputs.orEmpty(enrollments)));
         preferences = Collections.unmodifiableList(new ArrayList<>(Inputs.orEmpty(preferences)));
+        makeup = Collections.unmodifiableList(new ArrayList<>(Inputs.orEmpty(makeup)));
     }
 }

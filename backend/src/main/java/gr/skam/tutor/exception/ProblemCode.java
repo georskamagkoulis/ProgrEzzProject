@@ -41,6 +41,8 @@ public enum ProblemCode {
     SAME_REGION,
     /** A preferred window is not inside the hours the teacher offers. */
     OUTSIDE_OFFERED_HOURS,
+    /** A window for lessons made up is not inside the teacher's spare hours. */
+    OUTSIDE_SPARE_HOURS,
     /** A lesson that has already started cannot be cancelled. */
     ALREADY_BEGUN,
     /** A preferred window is shorter than the teacher's shortest lesson. */

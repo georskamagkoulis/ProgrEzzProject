@@ -126,13 +126,29 @@ class CommittedRearrangementTest {
         assertThat(week.lessons()).containsExactly(active.lessonOfEleni());
     }
 
+    /** Μάνος prefers only Tuesday 16:00 and could come on Sunday 12:00, a spare hour: no rank. */
+    @Test
+    void aLessonIsMadeUpInTheSpareHoursTheStudentCanMake() {
+        deleteTeacher();
+        active = timetables.activateOneWithSpareHours(EMAIL);
+        TimetableLesson usual = active.built().best().lessons().getFirst();
+
+        RearrangedWeek week = rearrange(THIS_WEEK, withMakeUp(usual));
+
+        assertThat(week.makeUps()).containsExactly(new LessonChange(usual, DayOfWeek.SUNDAY,
+                LocalTime.NOON, LocalTime.of(13, 0)));
+        assertThat(week.lessons().getFirst().students())
+                .extracting(TimetableSeat::preferenceRank)
+                .containsExactly(0);
+    }
+
     @Test
     void theEngineGetsTheSpareHoursAndNowOnlyInTheCurrentWeek() {
         timetables.addSpareHoursOnSunday(active.teacherId());
 
         rearrange(THIS_WEEK, withMakeUp(active.lessonOfAnna()));
 
-        assertThat(engine.lastChange().makeupHours()).containsExactly(new WeekWindow(
+        assertThat(engine.lastChange().makeupHours().offered()).containsExactly(new WeekWindow(
                 DayOfWeek.SUNDAY, LocalTime.of(11, 0), LocalTime.of(13, 0)));
         assertThat(engine.lastChange().now())
                 .contains(new WeekMoment(DayOfWeek.MONDAY, LocalTime.of(11, 0)));

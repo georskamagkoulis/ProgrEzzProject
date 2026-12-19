@@ -55,6 +55,7 @@ class StudentRegistration {
         for (int i = 0; i < resolved.preferences().size(); i++) {
             student.prefer(i + 1, resolved.preferences().get(i));
         }
+        student.canMakeUpAt(resolved.makeup());
         return students.save(student).getId();
     }
 }

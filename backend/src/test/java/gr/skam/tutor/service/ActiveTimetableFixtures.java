@@ -4,10 +4,14 @@ import java.time.DayOfWeek;
 import java.util.List;
 
 import gr.skam.tutor.dto.CancellationInput;
+import gr.skam.tutor.dto.EnrollmentInput;
+import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.WeekInput;
+import gr.skam.tutor.entity.Grade;
+import gr.skam.tutor.entity.GroupPreference;
 import org.springframework.boot.test.context.TestComponent;
 
 /**
@@ -92,6 +96,33 @@ class ActiveTimetableFixtures {
                         StudentFixtures.window(DayOfWeek.THURSDAY, "17:00", "20:00")),
                 List.of(),
                 List.of(StudentFixtures.window(DayOfWeek.SUNDAY, "11:00", "13:00"))));
+    }
+
+    /** The teacher no longer works on Tuesdays: the students' Tuesday preferences are stale. */
+    void stopTuesdays(Long teacherId) {
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(StudentFixtures.window(DayOfWeek.THURSDAY, "17:00", "20:00")),
+                List.of(), List.of()));
+    }
+
+    /**
+     * Another teacher, with the Sunday hours of {@link #addSpareHoursOnSunday} and one active
+     * lesson: Μάνος alone, who prefers only Tuesday 16:00 to 17:00 and could come on Sunday
+     * 12:00 to 13:00 for a lesson made up.
+     */
+    Active activateOneWithSpareHours(String email) {
+        Long teacherId = fixtures.teacher(email);
+        fixtures.standardSetup(teacherId);
+        addSpareHoursOnSunday(teacherId);
+        Long subjectId = fixtures.subject(teacherId, "Αρχαία");
+        Long manos = students.register(teacherId, new StudentInput("Μάνος", "manos@example.gr",
+                Grade.LYK_B, fixtures.regionId("Γαλάτσι"),
+                List.of(new EnrollmentInput(subjectId, 1, GroupPreference.ALONE)),
+                List.of(StudentFixtures.window(DayOfWeek.TUESDAY, "16:00", "17:00")),
+                List.of(StudentFixtures.window(DayOfWeek.SUNDAY, "12:00", "13:00"))));
+        TimetableChoices built = schedules.generate(teacherId);
+        timetables.activate(teacherId, built.best().id());
+        return new Active(teacherId, subjectId, List.of(manos), built);
     }
 
     static CancellationInput withMakeUp(TimetableLesson lesson) {

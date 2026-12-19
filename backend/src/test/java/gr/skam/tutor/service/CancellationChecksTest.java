@@ -153,11 +153,20 @@ class CancellationChecksTest {
                 .hasMessageContaining("active timetable");
     }
 
-    /** A new student from a region without travel times: the data is not ready. */
+    /** A new student from a region without travel times is in no lesson of the week. */
     @Test
-    void dataThatIsNotReadyIsRefused() {
+    void aNewStudentWithGapsInTheirDataDoesNotStopACancellation() {
         fixtures.studentTaking(active.teacherId(), active.subjectId(), "new@example.gr",
                 "Νέο Ηράκλειο");
+
+        assertThat(rearrangements.rearrange(active.teacherId(),
+                week(THIS_WEEK, withoutMakeUp(active.lessonOfAnna()))).lessons())
+                .containsExactly(active.lessonOfNikos(), active.lessonOfEleni());
+    }
+
+    @Test
+    void staleDataOfTheStudentsInTheTimetableIsRefused() {
+        timetables.stopTuesdays(active.teacherId());
         CancellationsInput input = week(THIS_WEEK, withoutMakeUp(active.lessonOfAnna()));
 
         assertThatThrownBy(() -> rearrangements.rearrange(active.teacherId(), input))
