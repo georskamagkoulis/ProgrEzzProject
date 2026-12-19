@@ -23,7 +23,7 @@
 ### Τα στρώματα (layers)
 
 ```
-  βάση (SQL, Flyway)          db/migration/V1..V7
+  βάση (SQL, Flyway)          db/migration/V1..V8
         │
   entity + repository         tutor/entity, tutor/repository     (JPA)
         │
@@ -47,7 +47,7 @@
 | Διάβασε | Τι να προσέξεις |
 |---|---|
 | `resources/db/migration/V1__schema.sql` | Οι πίνακες και οι **constraints** (`check`, `unique`, FK με `on delete cascade`). Πολλοί κανόνες ελέγχονται εδώ, όχι μόνο στη Java. |
-| `V2` έως `V7` | Πώς μεγάλωσε το schema. Μια migration που έχει τρέξει **δεν αλλάζει ποτέ**· κάθε αλλαγή μπαίνει σε νέο αρχείο. |
+| `V2` έως `V8` | Πώς μεγάλωσε το schema. Μια migration που έχει τρέξει **δεν αλλάζει ποτέ**· κάθε αλλαγή μπαίνει σε νέο αρχείο. |
 | `tutor/entity/Teacher`, `Student`, `Enrollment`, `TimePreference`, `TeacherTimeWindow`, `TravelTime`, `Region` | Πώς οι πίνακες γίνονται κλάσεις. Δες τον `protected` κενό constructor (τον θέλει η JPA) και ότι δεν υπάρχουν public setters. |
 | `entity/WeeklyInterval`, `OfferedHours` | «Ώρες που προσφέρονται» = ώρες εργασίας μείον δεσμευμένες ώρες. |
 | `entity/Region`, `StudentContact` | GDPR στην πράξη: μόνο **περιοχή**, ποτέ διεύθυνση· ελάχιστα στοιχεία επικοινωνίας. |
@@ -116,6 +116,7 @@
 |---|---|
 | **`Rearranger`** | **Το συμβόλαιο:** τι μπορεί να μετακινηθεί, πού, και με ποια σειρά βαρυτήτων. Ξεκίνα από εδώ. |
 | `WeekChange`, `Cancellation`, `WeekMoment` | Η είσοδος: το ενεργό πρόγραμμα, τα ακυρωμένα μαθήματα (με ή χωρίς αναπλήρωση) και το «τώρα». |
+| `MakeupHours` | Οι ώρες αναπλήρωσης, του καθηγητή και κάθε μαθητή. Υπάρχουν μόνο στο `WeekChange`, ποτέ στο `ScheduleProblem`: έτσι το κανονικό πρόγραμμα δεν μπορεί να τις χρησιμοποιήσει. |
 | `WeekTimes` | Σε ποιες άλλες ώρες μπορεί να πάει κάθε μάθημα. Απλή Java, πριν από τον solver, όπως ο `CandidateGenerator`. |
 | `WeekModel`, `WeekCosts`, `CpSatRearranger` | Το μοντέλο και οι βαρύτητες, μία τη φορά: αναπλήρωση, χαμένος χρόνος, μαθητές που αλλάζουν ώρα, μετακίνηση. |
 | `Rearrangement`, `LessonMove`, `WeekScore` | Η έξοδος: ποιος αλλάζει και πότε. |
@@ -168,6 +169,7 @@ ScheduleService.generate(teacherId)                 DefaultScheduleService
 RearrangementService.rearrange(teacherId, input)    DefaultRearrangementService
   ├─ checkForm                     Δευτέρα; 1–2 ακυρώσεις; όχι δύο φορές το ίδιο μάθημα
   ├─ ActiveWeekReader.read         σύντομη read-only συναλλαγή: ενεργό πρόγραμμα + σημερινά δεδομένα
+  │                                μόνο των μαθητών του (και οι ώρες αναπλήρωσης: MakeupHoursLoader)
   ├─ cancellations                 id → μάθημα· ό,τι έχει ξεκινήσει απορρίπτεται (ALREADY_BEGUN)
   ├─ Rearranger.rearrange          ΕΚΤΟΣ συναλλαγής (κάτω από 1 δευτερόλεπτο στους 40 μαθητές)
   └─ RearrangedWeeks.of            ids και ονόματα πίσω → dto.RearrangedWeek
