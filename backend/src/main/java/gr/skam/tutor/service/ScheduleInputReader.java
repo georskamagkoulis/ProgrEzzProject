@@ -84,10 +84,11 @@ class ScheduleInputReader {
      * @param studentIds the students to include; must not be {@code null}
      * @return the engine's input
      * @throws NullPointerException if an argument is {@code null}
-     * @throws ScheduleNotReadyException if the readiness report for these students is not clean
+     * @throws ScheduleNotReadyException if data a week needs is missing for these students;
+     *         preferences that no longer fit are not an obstacle
      */
     ScheduleProblem readFor(Long teacherId, Set<Long> studentIds) {
-        if (!readiness.check(teacherId, studentIds).isReady()) {
+        if (!readiness.check(teacherId, studentIds).isReadyForAWeek()) {
             throw new ScheduleNotReadyException(teacherId);
         }
         return loader.load(teacherId, studentIds);

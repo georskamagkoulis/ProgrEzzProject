@@ -32,8 +32,10 @@ public interface RearrangementService {
      *         already started (as every lesson of a past week has)
      * @throws ResourceNotFoundException if the teacher is unknown or has no active timetable,
      *         or a cancelled lesson is not in it
-     * @throws ScheduleNotReadyException if the readiness report, counting only the students
-     *         of the active timetable, is not clean; a new student never causes it
+     * @throws ScheduleNotReadyException if the teacher's hours, the lesson lengths, the
+     *         school's region or a travel time between the regions of the active timetable's
+     *         students and the school is missing; neither a new student nor a preference that
+     *         no longer fits causes it
      * @throws NoScheduleFoundException if the active timetable itself no longer obeys the
      *         rules with today's data (the school's hours or a travel time changed), or the
      *         engine found no week within its work limit

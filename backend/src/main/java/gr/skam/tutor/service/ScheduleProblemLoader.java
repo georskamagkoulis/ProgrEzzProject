@@ -76,6 +76,9 @@ class ScheduleProblemLoader {
     /**
      * The same input with only some of the students, as if the teacher had no others.
      *
+     * <p>Needs only {@code ReadinessReport.isReadyForAWeek()}: preferences that no longer fit
+     * are passed on as they are, and the engine moves nothing outside the teacher's hours.
+     *
      * @param teacherId the teacher; must not be {@code null}
      * @param studentIds the students to include; ids that are not the teacher's are ignored
      * @return the problem, as {@link #load(Long)} builds it; the adjustments still name the

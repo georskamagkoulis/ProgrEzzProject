@@ -30,7 +30,18 @@ public record ReadinessReport(boolean weekMissing, boolean durationsMissing,
      * @return {@code true} if the teacher can build a timetable now
      */
     public boolean isReady() {
-        return !weekMissing && !durationsMissing && !schoolRegionMissing && preferences.isEmpty()
+        return isReadyForAWeek() && preferences.isEmpty();
+    }
+
+    /**
+     * Tells whether one week of an existing timetable can be rearranged. Preferences that no
+     * longer fit do not stop it: a preference only narrows the teacher's hours, the spare ones
+     * included, and never opens others, so no lesson moves outside them because of it.
+     *
+     * @return {@code true} if nothing the rearrangement needs is missing
+     */
+    public boolean isReadyForAWeek() {
+        return !weekMissing && !durationsMissing && !schoolRegionMissing
                 && missingTravelTimes.isEmpty();
     }
 }

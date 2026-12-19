@@ -24,8 +24,9 @@ public interface Rearranger {
      * @param change the week and its cancellations
      * @return the rearranged week; the same change always gives the same week
      * @throws NoScheduleFoundException if not even the week as it stands obeys the rules with
-     *         today's data (a trip grew longer since the timetable was built), or the solver
-     *         found no week within its work limit
+     *         today's data (since the timetable was built a trip grew longer, or the tutoring
+     *         school took the time of a lesson), or the solver found no week within its
+     *         work limit
      */
     Rearrangement rearrange(WeekChange change);
 }

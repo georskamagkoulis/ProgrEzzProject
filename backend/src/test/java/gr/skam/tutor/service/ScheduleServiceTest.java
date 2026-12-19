@@ -132,6 +132,17 @@ class ScheduleServiceTest {
                 .isInstanceOf(ScheduleNotReadyException.class);
     }
 
+    /** The student's only preference is on Tuesday, which the teacher no longer offers. */
+    @Test
+    void aPreferenceThatNoLongerFitsStopsTheBuild() {
+        fixtures.studentTaking(teacherId, subjectId, "nikos@example.gr");
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(window(DayOfWeek.FRIDAY, "16:00", "20:00")), List.of(), List.of()));
+
+        assertThatThrownBy(() -> service.generate(teacherId))
+                .isInstanceOf(ScheduleNotReadyException.class);
+    }
+
     @Test
     void aTeacherWithNoStudentsGetsAnEmptyTimetable() {
         Timetable timetable = service.generate(teacherId).best();

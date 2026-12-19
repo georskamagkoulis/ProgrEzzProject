@@ -86,6 +86,8 @@ class ReadinessServiceTest {
         weeks.replaceWeek(teacherId, new WeekInput(
                 List.of(window(DayOfWeek.THURSDAY, "17:00", "20:00")), List.of(), List.of()));
 
+        assertThat(service.check(teacherId).isReady()).isFalse();
+        assertThat(service.check(teacherId).isReadyForAWeek()).isTrue();
         assertThat(service.check(teacherId).preferences()).containsExactly(
                 new PreferenceIssue(anna, "Μαθητής anna@example.gr", 1,
                         interval(DayOfWeek.TUESDAY, "16:00", "18:00"),

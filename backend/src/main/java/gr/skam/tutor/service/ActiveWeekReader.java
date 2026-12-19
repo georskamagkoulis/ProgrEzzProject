@@ -79,8 +79,8 @@ class ActiveWeekReader {
      * @return the active timetable, minus what deletions took out of it, and today's data
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ResourceNotFoundException if the teacher is unknown or has no active timetable
-     * @throws ScheduleNotReadyException if the readiness report for the students of the
-     *         active timetable is not clean
+     * @throws ScheduleNotReadyException if data a week needs is missing for the students
+     *         of the active timetable
      */
     ActiveWeek read(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");

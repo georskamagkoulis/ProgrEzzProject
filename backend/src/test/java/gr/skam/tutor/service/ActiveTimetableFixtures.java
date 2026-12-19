@@ -10,6 +10,7 @@ import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.WeekInput;
+import gr.skam.tutor.dto.WindowInput;
 import gr.skam.tutor.entity.Grade;
 import gr.skam.tutor.entity.GroupPreference;
 import org.springframework.boot.test.context.TestComponent;
@@ -20,6 +21,11 @@ import org.springframework.boot.test.context.TestComponent;
  */
 @TestComponent
 class ActiveTimetableFixtures {
+
+    private static final WindowInput TUESDAY = StudentFixtures.window(
+            DayOfWeek.TUESDAY, "16:00", "21:00");
+    private static final WindowInput THURSDAY = StudentFixtures.window(
+            DayOfWeek.THURSDAY, "17:00", "20:00");
 
     private final ScheduleService schedules;
     private final TimetableService timetables;
@@ -92,8 +98,7 @@ class ActiveTimetableFixtures {
     /** Keeps the working hours, drops the school, and adds Sunday 11:00 to 13:00 as spare. */
     void addSpareHoursOnSunday(Long teacherId) {
         weeks.replaceWeek(teacherId, new WeekInput(
-                List.of(StudentFixtures.window(DayOfWeek.TUESDAY, "16:00", "21:00"),
-                        StudentFixtures.window(DayOfWeek.THURSDAY, "17:00", "20:00")),
+                List.of(TUESDAY, THURSDAY),
                 List.of(),
                 List.of(StudentFixtures.window(DayOfWeek.SUNDAY, "11:00", "13:00"))));
     }
@@ -101,8 +106,16 @@ class ActiveTimetableFixtures {
     /** The teacher no longer works on Tuesdays: the students' Tuesday preferences are stale. */
     void stopTuesdays(Long teacherId) {
         weeks.replaceWeek(teacherId, new WeekInput(
-                List.of(StudentFixtures.window(DayOfWeek.THURSDAY, "17:00", "20:00")),
+                List.of(THURSDAY),
                 List.of(), List.of()));
+    }
+
+    /** The tutoring school moves to a region without travel times: the routes are unknown. */
+    void moveTheSchoolFarAway(Long teacherId) {
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(TUESDAY, THURSDAY),
+                List.of(StudentFixtures.window(DayOfWeek.FRIDAY, "18:00", "19:00")), List.of(),
+                fixtures.regionId("Νέο Ηράκλειο")));
     }
 
     /**

@@ -9,6 +9,7 @@ import java.util.List;
 
 import gr.skam.tutor.dto.CancellationInput;
 import gr.skam.tutor.dto.CancellationsInput;
+import gr.skam.tutor.dto.RearrangedWeek;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.exception.ResourceNotFoundException;
@@ -164,9 +165,25 @@ class CancellationChecksTest {
                 .containsExactly(active.lessonOfNikos(), active.lessonOfEleni());
     }
 
+    /**
+     * Without Tuesdays every student has preferences that no longer fit. Ελένη's lesson of
+     * Thursday could be made up only on a Tuesday: it finds no time, but is not refused.
+     */
     @Test
-    void staleDataOfTheStudentsInTheTimetableIsRefused() {
+    void preferencesThatNoLongerFitDoNotStopACancellation() {
         timetables.stopTuesdays(active.teacherId());
+
+        RearrangedWeek rearranged = rearrangements.rearrange(active.teacherId(),
+                week(THIS_WEEK, withoutMakeUp(active.lessonOfAnna()),
+                        withMakeUp(active.lessonOfEleni())));
+
+        assertThat(rearranged.lessons()).containsExactly(active.lessonOfNikos());
+        assertThat(rearranged.noMakeUp()).containsExactly(active.lessonOfEleni());
+    }
+
+    @Test
+    void aMissingTravelTimeOfTheWeekIsRefused() {
+        timetables.moveTheSchoolFarAway(active.teacherId());
         CancellationsInput input = week(THIS_WEEK, withoutMakeUp(active.lessonOfAnna()));
 
         assertThatThrownBy(() -> rearrangements.rearrange(active.teacherId(), input))
