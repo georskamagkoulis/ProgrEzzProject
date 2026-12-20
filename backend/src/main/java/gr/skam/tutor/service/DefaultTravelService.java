@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -29,14 +30,14 @@ import org.springframework.transaction.annotation.Transactional;
 class DefaultTravelService implements TravelService {
 
     private final TeacherRepository teachers;
-    private final TravelTimeRepository travelTimes;
+    private final TravelTimeRepository storedTimes;
     private final RegionRepository regionRepository;
     private final Validator validator;
 
-    DefaultTravelService(TeacherRepository teachers, TravelTimeRepository travelTimes,
+    DefaultTravelService(TeacherRepository teachers, TravelTimeRepository storedTimes,
             RegionRepository regionRepository, Validator validator) {
         this.teachers = teachers;
-        this.travelTimes = travelTimes;
+        this.storedTimes = storedTimes;
         this.regionRepository = regionRepository;
         this.validator = validator;
     }
@@ -52,16 +53,29 @@ class DefaultTravelService implements TravelService {
 
     @Override
     public void replaceTravelTimes(Long teacherId, TravelTimesInput input) {
-        Teachers.require(teachers, teacherId);
+        // Two saves at once (a double tap) run one after the other.
+        Teachers.lock(teachers, teacherId);
         Problems problems = new Problems();
         problems.validate(validator, input);
         List<RegionPairInput> pairs = resolve(input, problems);
         problems.throwIfAny();
 
-        travelTimes.deleteByTeacherId(teacherId);
+        storedTimes.deleteByTeacherId(teacherId);
         Teacher teacher = teachers.getReferenceById(teacherId);
-        travelTimes.saveAll(pairs.stream()
+        storedTimes.saveAll(pairs.stream()
                 .map(pair -> new TravelTime(teacher, pair.one(), pair.other(), pair.minutes()))
+                .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TravelTimesInput travelTimes(Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return new TravelTimesInput(storedTimes.findByTeacherId(teacherId).stream()
+                .map(time -> new TravelTimeInput(time.getFromRegionId(), time.getToRegionId(),
+                        time.getMinutes()))
+                .sorted(Comparator.comparing(TravelTimeInput::regionId)
+                        .thenComparing(TravelTimeInput::otherRegionId))
                 .toList());
     }
 

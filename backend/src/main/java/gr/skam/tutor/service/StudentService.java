@@ -18,11 +18,8 @@ public interface StudentService {
     /**
      * Adds a student with their subjects, ranked preferences and hours for lessons made up.
      *
-     * <p>The email check runs before the insert, so two identical requests at the same moment
-     * (a double tap on "Submit") can both pass it. The database's unique constraint then
-     * refuses the second insert with a {@code DataIntegrityViolationException}, which the API
-     * must turn into a DUPLICATE answer outside the transaction: in PostgreSQL a failed
-     * statement aborts the whole transaction, so it cannot be handled in here.
+     * <p>Students of one teacher are added one after the other: of two identical requests at
+     * the same moment (a double tap on "Submit"), the second finds the email taken.
      *
      * @param teacherId the teacher
      * @param input the student's data; the order of preferences is their rank
@@ -48,6 +45,16 @@ public interface StudentService {
      * @throws ResourceNotFoundException if the student does not exist or is another teacher's
      */
     void delete(Long teacherId, Long studentId);
+
+    /**
+     * Returns everything stored about a student, as {@link #register} takes it.
+     *
+     * @param teacherId the teacher
+     * @param studentId the student
+     * @return the student's data, first choice first
+     * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     */
+    StudentInput details(Long teacherId, Long studentId);
 
     /**
      * Lists the teacher's students.

@@ -4,8 +4,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
+import gr.skam.tutor.dto.WindowInput;
+import gr.skam.tutor.entity.Student;
+import gr.skam.tutor.entity.StudentContact;
+import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +40,30 @@ class DefaultStudentService implements StudentService {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(studentId, "studentId");
         erasure.erase(teacherId, studentId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StudentInput details(Long teacherId, Long studentId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        Objects.requireNonNull(studentId, "studentId");
+        return students.findByIdAndTeacherId(studentId, teacherId)
+                .map(DefaultStudentService::asSubmitted)
+                .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
+    }
+
+    private static StudentInput asSubmitted(Student student) {
+        StudentContact contact = student.getContact();
+        return new StudentInput(contact.fullName(), contact.email(), student.getGrade(),
+                student.getRegionId(),
+                student.getEnrollments().stream()
+                        .map(taken -> new EnrollmentInput(taken.getSubjectId(),
+                                taken.getLessonsPerWeek(), taken.getGroupPreference()))
+                        .toList(),
+                student.getPreferences().stream()
+                        .map(preference -> WindowInput.of(preference.getInterval()))
+                        .toList(),
+                student.getMakeupWindows().stream().map(WindowInput::of).toList());
     }
 
     @Override

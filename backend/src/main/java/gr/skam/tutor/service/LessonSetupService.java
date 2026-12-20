@@ -1,9 +1,11 @@
 package gr.skam.tutor.service;
 
+import java.util.List;
 import java.util.OptionalInt;
 
 import gr.skam.tutor.dto.DurationsInput;
 import gr.skam.tutor.dto.SubjectInput;
+import gr.skam.tutor.dto.SubjectOption;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.SubjectInUseException;
@@ -31,6 +33,23 @@ public interface LessonSetupService {
     void replaceDurations(Long teacherId, DurationsInput input);
 
     /**
+     * Returns the teacher's lesson length rules, as {@link #replaceDurations} takes them.
+     *
+     * @param teacherId the teacher
+     * @return the rules, smallest group first; none before they are first set
+     * @throws ResourceNotFoundException if the teacher does not exist
+     */
+    DurationsInput durations(Long teacherId);
+
+    /**
+     * Lists the teacher's subjects.
+     *
+     * @param teacherId the teacher
+     * @return the subjects in Greek alphabetical order; empty for an unknown teacher
+     */
+    List<SubjectOption> subjects(Long teacherId);
+
+    /**
      * Returns the length of the teacher's shortest lesson, the least time a student's
      * preferred window must give.
      *
@@ -53,8 +72,8 @@ public interface LessonSetupService {
     /**
      * Deletes a subject that no student takes.
      *
-     * <p>Locks the subject first, so a student enrolled at the same moment is either counted
-     * or refused by the database; never silently removed.
+     * <p>Waits for a student being added at the same moment, who is then counted; one added
+     * later finds the subject gone. An enrollment is never silently removed.
      *
      * @param teacherId the teacher
      * @param subjectId the subject

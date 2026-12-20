@@ -1,6 +1,5 @@
 package gr.skam.tutor.service;
 
-import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -15,15 +14,7 @@ import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ProblemCode;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 /**
  * Collects every problem in one submission, so the caller learns about all of them at once.
@@ -32,9 +23,6 @@ import jakarta.validation.constraints.Size;
  * and calls {@link #throwIfAny()} before writing anything. Not thread-safe; never shared.
  */
 final class Problems {
-
-    // Hibernate Validator names the element of a list "<list element>" in the path.
-    private static final String LIST_ELEMENT = ".<list element>";
 
     private static final Pattern INDEX = Pattern.compile("\\[(\\d+)]");
 
@@ -55,7 +43,7 @@ final class Problems {
     void validate(Validator validator, Object input) {
         Objects.requireNonNull(input, "input");
         validator.validate(input).stream()
-                .map(violation -> new DataProblem(field(violation), codeOf(violation)))
+                .map(DataProblem::of)
                 .sorted(Comparator.comparing((DataProblem problem) -> sortKey(problem.field()))
                         .thenComparing(DataProblem::code))
                 .forEach(found::add);
@@ -120,31 +108,9 @@ final class Problems {
         }
     }
 
-    private static String field(ConstraintViolation<?> violation) {
-        return violation.getPropertyPath().toString().replace(LIST_ELEMENT, "");
-    }
-
     // Pads each list index to six digits, so plain text order is numeric order.
     private static String sortKey(String field) {
         return INDEX.matcher(field)
                 .replaceAll(match -> "[%06d]".formatted(Integer.parseInt(match.group(1))));
-    }
-
-    private static ProblemCode codeOf(ConstraintViolation<?> violation) {
-        Annotation constraint = violation.getConstraintDescriptor().getAnnotation();
-        if (constraint instanceof NotNull || constraint instanceof NotBlank
-                || constraint instanceof NotEmpty) {
-            return ProblemCode.REQUIRED;
-        }
-        if (constraint instanceof Min || constraint instanceof Max) {
-            return ProblemCode.OUT_OF_RANGE;
-        }
-        if (constraint instanceof Size) {
-            return ProblemCode.TOO_LONG;
-        }
-        if (constraint instanceof Email) {
-            return ProblemCode.INVALID_EMAIL;
-        }
-        return ProblemCode.INVALID;
     }
 }

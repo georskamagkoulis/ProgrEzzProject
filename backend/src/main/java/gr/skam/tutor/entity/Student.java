@@ -64,6 +64,7 @@ public class Student {
     // when it loads a student. Agreed with Skam (stage 1); applies to these two fields only.
     @SuppressWarnings("PMD.ImmutableField")
     @OneToMany(mappedBy = "student", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
     private List<Enrollment> enrollments = new ArrayList<>();
 
     @SuppressWarnings("PMD.ImmutableField")

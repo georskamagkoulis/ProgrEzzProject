@@ -4,7 +4,7 @@ package gr.skam.tutor.exception;
  * Thrown when a teacher tries to delete a subject that students still take.
  *
  * <p>The teacher must first remove the subject from those students, so no student loses a
- * subject by accident. Will be mapped to HTTP 409.
+ * subject by accident. Mapped to HTTP 409.
  */
 public class SubjectInUseException extends RuntimeException {
 

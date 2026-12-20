@@ -30,8 +30,8 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     boolean existsByEmail(String email);
 
     /**
-     * Finds a teacher and locks their row until the transaction ends ({@code SELECT ... FOR
-     * UPDATE}), so that changes to the teacher's timetables run one after the other: a second
+     * Finds a teacher and locks their row until the transaction ends, so that
+     * changes to the teacher's timetables run one after the other: a second
      * transaction asking for the same lock waits for the first to commit.
      *
      * @param id the teacher's id

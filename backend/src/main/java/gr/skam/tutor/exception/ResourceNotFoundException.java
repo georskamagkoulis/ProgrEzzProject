@@ -4,7 +4,7 @@ package gr.skam.tutor.exception;
  * Thrown when a record does not exist or belongs to another teacher.
  *
  * <p>Both cases give the same exception on purpose: telling them apart would let a teacher
- * learn which ids other teachers use. Will be mapped to HTTP 404.
+ * learn which ids other teachers use. Mapped to HTTP 404.
  */
 public class ResourceNotFoundException extends RuntimeException {
 

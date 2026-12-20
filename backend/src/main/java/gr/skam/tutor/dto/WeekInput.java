@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -11,7 +12,10 @@ import jakarta.validation.constraints.Size;
 /**
  * A teacher's whole week, replacing the previous one.
  *
- * <p>A missing list counts as empty.
+ * <p>In JSON all three lists must be there, even if empty: a list left out by mistake would
+ * otherwise delete those hours. From Java, {@code null} counts as empty.
+ *
+ * <p>Read back in the same form, so the app changes what it got and sends it all again.
  *
  * @param work hours the teacher wants to teach; may be empty while setting up
  * @param blocked hours taken by the tutoring school, subtracted from {@code work}
@@ -21,8 +25,11 @@ import jakarta.validation.constraints.Size;
  *                       otherwise
  */
 public record WeekInput(
+        @JsonProperty(required = true)
         @Size(max = 50) List<@NotNull @Valid WindowInput> work,
+        @JsonProperty(required = true)
         @Size(max = 50) List<@NotNull @Valid WindowInput> blocked,
+        @JsonProperty(required = true)
         @Size(max = 50) List<@NotNull @Valid WindowInput> makeup,
         Long schoolRegionId) {
 

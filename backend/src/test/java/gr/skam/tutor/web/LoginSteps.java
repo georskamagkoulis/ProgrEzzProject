@@ -84,6 +84,6 @@ class LoginSteps {
 
     /** Another code than this one. */
     static String wrong(String code) {
-        return "%06d".formatted((Integer.parseInt(code) + 1) % 1_000_000);
+        return "%08d".formatted((Integer.parseInt(code) + 1) % 100_000_000);
     }
 }

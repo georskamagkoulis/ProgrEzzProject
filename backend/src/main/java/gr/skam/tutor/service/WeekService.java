@@ -31,6 +31,17 @@ public interface WeekService {
     void replaceWeek(Long teacherId, WeekInput input);
 
     /**
+     * Returns the teacher's whole week, as {@link #replaceWeek} takes it.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return every window, Monday first in each list; empty lists before the first
+     *         {@link #replaceWeek}
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     * @throws ResourceNotFoundException if the teacher does not exist
+     */
+    WeekInput week(Long teacherId);
+
+    /**
      * Returns the tutoring school's hours, the teacher's blocked windows.
      *
      * @param teacherId the teacher; must not be {@code null}

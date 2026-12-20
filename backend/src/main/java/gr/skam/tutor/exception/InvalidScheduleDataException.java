@@ -6,7 +6,7 @@ import java.util.List;
  * Thrown when submitted data breaks one or more rules; lists every problem found, not only
  * the first, so a form can mark all wrong fields at once.
  *
- * <p>Will be mapped to HTTP 400 when the API is added. Nothing has been saved when it is
+ * <p>Mapped to HTTP 400. Nothing has been saved when it is
  * thrown: the service checks everything before writing.
  */
 public class InvalidScheduleDataException extends RuntimeException {

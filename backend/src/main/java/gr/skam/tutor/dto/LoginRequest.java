@@ -10,11 +10,11 @@ import jakarta.validation.constraints.Size;
  * A teacher signing in with the code they received.
  *
  * @param email the address the code was sent to
- * @param code the six digits
+ * @param code the eight digits
  */
 public record LoginRequest(
         @NotBlank @Email @Size(max = 254) String email,
-        @NotNull @Pattern(regexp = "[0-9]{6}") String code) {
+        @NotNull @Pattern(regexp = "[0-9]{8}") String code) {
 
     /** Removes surrounding spaces, which come along when the code is pasted. */
     public LoginRequest {

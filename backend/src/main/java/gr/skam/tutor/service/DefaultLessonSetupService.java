@@ -1,5 +1,6 @@
 package gr.skam.tutor.service;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -9,6 +10,7 @@ import java.util.Set;
 import gr.skam.tutor.dto.DurationInput;
 import gr.skam.tutor.dto.DurationsInput;
 import gr.skam.tutor.dto.SubjectInput;
+import gr.skam.tutor.dto.SubjectOption;
 import gr.skam.tutor.entity.LessonDuration;
 import gr.skam.tutor.entity.Subject;
 import gr.skam.tutor.entity.Teacher;
@@ -28,21 +30,22 @@ import org.springframework.transaction.annotation.Transactional;
 class DefaultLessonSetupService implements LessonSetupService {
 
     private final TeacherRepository teachers;
-    private final LessonDurationRepository durations;
-    private final SubjectRepository subjects;
+    private final LessonDurationRepository durationRules;
+    private final SubjectRepository subjectRepository;
     private final Validator validator;
 
-    DefaultLessonSetupService(TeacherRepository teachers, LessonDurationRepository durations,
-            SubjectRepository subjects, Validator validator) {
+    DefaultLessonSetupService(TeacherRepository teachers, LessonDurationRepository durationRules,
+            SubjectRepository subjectRepository, Validator validator) {
         this.teachers = teachers;
-        this.durations = durations;
-        this.subjects = subjects;
+        this.durationRules = durationRules;
+        this.subjectRepository = subjectRepository;
         this.validator = validator;
     }
 
     @Override
     public void replaceDurations(Long teacherId, DurationsInput input) {
-        Teachers.require(teachers, teacherId);
+        // Two saves at once (a double tap) run one after the other.
+        Teachers.lock(teachers, teacherId);
         Problems problems = new Problems();
         problems.validate(validator, input);
         List<DurationInput> rules = input.durations();
@@ -65,18 +68,38 @@ class DefaultLessonSetupService implements LessonSetupService {
         }
         problems.throwIfAny();
 
-        durations.deleteByTeacherId(teacherId);
+        durationRules.deleteByTeacherId(teacherId);
         Teacher teacher = teachers.getReferenceById(teacherId);
-        durations.saveAll(rules.stream()
+        durationRules.saveAll(rules.stream()
                 .map(rule -> new LessonDuration(teacher, rule.groupSize(), rule.minutes()))
                 .toList());
     }
 
     @Override
     @Transactional(readOnly = true)
+    public DurationsInput durations(Long teacherId) {
+        Teachers.require(teachers, teacherId);
+        return new DurationsInput(
+                durationRules.findByTeacherIdOrderByGroupSizeAsc(teacherId).stream()
+                        .map(rule -> new DurationInput(rule.getGroupSize(), rule.getMinutes()))
+                        .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SubjectOption> subjects(Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return subjectRepository.findByTeacherIdOrderByNameAsc(teacherId).stream()
+                .map(subject -> new SubjectOption(subject.getId(), subject.getName()))
+                .sorted(Comparator.comparing(SubjectOption::name, GreekOrder.names()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public OptionalInt shortestLessonMinutes(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
-        return durations.findByTeacherIdOrderByGroupSizeAsc(teacherId).stream()
+        return durationRules.findByTeacherIdOrderByGroupSizeAsc(teacherId).stream()
                 .mapToInt(LessonDuration::getMinutes)
                 .min();
     }
@@ -88,25 +111,27 @@ class DefaultLessonSetupService implements LessonSetupService {
         problems.validate(validator, input);
         String name = input.name();
         if (name != null && !name.isEmpty()
-                && subjects.existsByTeacherIdAndName(teacherId, name)) {
+                && subjectRepository.existsByTeacherIdAndName(teacherId, name)) {
             problems.add("name", ProblemCode.DUPLICATE);
         }
         problems.throwIfAny();
 
-        return subjects.save(new Subject(teacher, name)).getId();
+        return subjectRepository.save(new Subject(teacher, name)).getId();
     }
 
     @Override
     public void deleteSubject(Long teacherId, Long subjectId) {
-        Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(subjectId, "subjectId");
-        Subject subject = subjects.findForDeletion(subjectId, teacherId)
+        // Adding a student takes the same lock. Locking the subject alone would not do: in
+        // PostgreSQL an enrollment can still refer to a row locked by Hibernate.
+        Teachers.lock(teachers, teacherId);
+        Subject subject = subjectRepository.findByIdAndTeacherId(subjectId, teacherId)
                 .orElseThrow(() -> new ResourceNotFoundException("subject " + subjectId));
-        long students = subjects.countEnrollments(subjectId);
+        long students = subjectRepository.countEnrollments(subjectId);
         if (students > 0) {
             throw new SubjectInUseException(students);
         }
-        subjects.delete(subject);
+        subjectRepository.delete(subject);
     }
 
     // True for {1}, {1, 2}, {1, 2, 3}...: no duplicates in a set, so size == max means no gap.

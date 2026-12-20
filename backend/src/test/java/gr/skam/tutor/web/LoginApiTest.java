@@ -4,10 +4,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
@@ -90,7 +86,7 @@ class LoginApiTest {
             attempts.add(() -> api.login(EMAIL, code).getResponse().getStatus());
         }
 
-        assertThat(inParallel(attempts)).containsExactlyInAnyOrder(200, 401, 401, 401);
+        assertThat(AtOnce.run(attempts)).containsExactlyInAnyOrder(200, 401, 401, 401);
     }
 
     /** Without the lock, each of these could find that no code was sent yet. */
@@ -101,20 +97,9 @@ class LoginApiTest {
             requests.add(() -> api.requestCode(EMAIL).getResponse().getStatus());
         }
 
-        assertThat(inParallel(requests)).containsOnly(202);
+        assertThat(AtOnce.run(requests)).containsOnly(202);
         assertThat(api.storedCodes()).isEqualTo(1);
         assertThat(api.login(EMAIL, inbox.next(EMAIL))).hasStatus(HttpStatus.OK);
-    }
-
-    private static List<Integer> inParallel(List<Callable<Integer>> calls)
-            throws InterruptedException, ExecutionException {
-        try (ExecutorService threads = Executors.newFixedThreadPool(calls.size())) {
-            List<Integer> results = new ArrayList<>();
-            for (Future<Integer> result : threads.invokeAll(calls)) {
-                results.add(result.get());
-            }
-            return results;
-        }
     }
 
     @Test
@@ -159,7 +144,7 @@ class LoginApiTest {
 
         assertThat(unknown).hasStatus(HttpStatus.ACCEPTED);
         assertThat(unknown).bodyText().isEmpty();
-        assertThat(api.login("login-api-nobody@example.gr", "123456"))
+        assertThat(api.login("login-api-nobody@example.gr", "12345678"))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
@@ -179,7 +164,7 @@ class LoginApiTest {
         clock.advance(Duration.ofMinutes(1));
         String second = api.receiveCode(EMAIL);
 
-        // Two random codes are equal once in a million; then there is nothing to check.
+        // Two random codes are equal once in a hundred million; then there is nothing to check.
         assumeThat(first).isNotEqualTo(second);
         assertThat(api.login(EMAIL, first)).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(api.login(EMAIL, second)).hasStatus(HttpStatus.OK);
@@ -212,8 +197,8 @@ class LoginApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"12345", "1234567", "12a456", "١٢٣٤٥٦"})
-    void aCodeThatIsNotSixDigitsIsABadRequest(String code) {
+    @ValueSource(strings = {"1234567", "123456789", "12a45678", "١٢٣٤٥٦٧٨"})
+    void aCodeThatIsNotEightDigitsIsABadRequest(String code) {
         assertThat(api.login(EMAIL, code)).hasStatus(HttpStatus.BAD_REQUEST);
     }
 

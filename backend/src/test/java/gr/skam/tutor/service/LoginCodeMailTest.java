@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 class LoginCodeMailTest {
 
     private static final String TEACHER = "maria@example.gr";
-    private static final String CODE = "012345";
+    private static final String CODE = "01234567";
 
     /** Keeps the last message instead of sending it. */
     private static final class KeepingMailSender implements MailSender {

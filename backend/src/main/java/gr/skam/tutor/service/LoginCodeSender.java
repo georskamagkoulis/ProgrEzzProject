@@ -9,7 +9,7 @@ public interface LoginCodeSender {
      * Sends a code.
      *
      * @param email the teacher's address
-     * @param code the six digits
+     * @param code the eight digits
      * @throws MailException if it cannot be handed over
      */
     void send(String email, String code);

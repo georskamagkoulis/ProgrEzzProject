@@ -39,7 +39,9 @@ class StudentRegistration {
     }
 
     Long register(Long teacherId, StudentInput input) {
-        Teacher teacher = Teachers.require(teachers, teacherId);
+        // So that no subject is deleted between the check and the insert, and a double tap is
+        // reported as a duplicate email.
+        Teacher teacher = Teachers.lock(teachers, teacherId);
         Problems problems = new Problems();
         problems.validate(validator, input);
         StudentChecks.Resolved resolved = checks.resolve(problems, teacherId, input);

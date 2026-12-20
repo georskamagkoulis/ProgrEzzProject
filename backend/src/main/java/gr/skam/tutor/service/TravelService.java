@@ -29,4 +29,13 @@ public interface TravelService {
      *         entry goes from a region to itself, a pair repeats, or minutes are out of range
      */
     void replaceTravelTimes(Long teacherId, TravelTimesInput input);
+
+    /**
+     * Returns the teacher's travel times, as {@link #replaceTravelTimes} takes them.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return one entry per known pair, by region id; none for an unknown teacher
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    TravelTimesInput travelTimes(Long teacherId);
 }

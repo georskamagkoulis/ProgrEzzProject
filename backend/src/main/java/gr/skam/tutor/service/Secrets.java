@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 class Secrets {
 
-    private static final int CODES = 1_000_000;
+    private static final int CODES = 100_000_000;
     private static final int TOKEN_BYTES = 32;
 
     // Thread-safe, as a singleton's field must be.
@@ -28,9 +28,9 @@ class Secrets {
         this.unusableHash = encoder.encode(newToken());
     }
 
-    /** Six random digits, zeros in front included. */
+    /** Eight random digits, zeros in front included. */
     String newCode() {
-        return String.format(Locale.ROOT, "%06d", random.nextInt(CODES));
+        return String.format(Locale.ROOT, "%08d", random.nextInt(CODES));
     }
 
     /** 256 random bits, in characters that are safe in a header. */

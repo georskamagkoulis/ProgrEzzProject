@@ -15,6 +15,8 @@ import jakarta.validation.constraints.Size;
 /**
  * A new student with their subjects, ranked time preferences and spare hours.
  *
+ * <p>Read back in the same form.
+ *
  * <p>The rank of each preference is its position in the list: the first is the first
  * choice. This makes gaps or repeated ranks impossible instead of something to check.
  *

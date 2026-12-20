@@ -9,6 +9,7 @@ import java.util.Optional;
 import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.entity.OfferedHours;
+import gr.skam.tutor.entity.Region;
 import gr.skam.tutor.entity.Teacher;
 import gr.skam.tutor.entity.TeacherTimeWindow;
 import gr.skam.tutor.entity.WeeklyInterval;
@@ -40,7 +41,8 @@ class DefaultWeekService implements WeekService {
 
     @Override
     public void replaceWeek(Long teacherId, WeekInput input) {
-        Teachers.require(teachers, teacherId);
+        // Two saves at once (a double tap) would each delete the old week and both add theirs.
+        Teachers.lock(teachers, teacherId);
         Problems problems = new Problems();
         problems.validate(validator, input);
         Map<Integer, WeeklyInterval> work = problems.intervals("work", input.work());
@@ -69,11 +71,21 @@ class DefaultWeekService implements WeekService {
 
     @Override
     @Transactional(readOnly = true)
+    public WeekInput week(Long teacherId) {
+        Teacher teacher = Teachers.require(teachers, teacherId);
+        WindowsByKind week = new WindowsByKind(windows.findInWeekOrder(teacherId));
+        return new WeekInput(week.inputs(WindowKind.WORK), week.inputs(WindowKind.BLOCKED),
+                week.inputs(WindowKind.MAKEUP),
+                teacher.getSchoolRegion().map(Region::getId).orElse(null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<WeeklyInterval> offeredHours(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
-        List<TeacherTimeWindow> week = windows.findInWeekOrder(teacherId);
-        return OfferedHours.compute(ofKind(week, WindowKind.WORK),
-                ofKind(week, WindowKind.BLOCKED));
+        WindowsByKind week = new WindowsByKind(windows.findInWeekOrder(teacherId));
+        return OfferedHours.compute(week.intervals(WindowKind.WORK),
+                week.intervals(WindowKind.BLOCKED));
     }
 
     @Override
@@ -99,7 +111,7 @@ class DefaultWeekService implements WeekService {
 
     private List<WeeklyInterval> hours(Long teacherId, WindowKind kind) {
         Objects.requireNonNull(teacherId, "teacherId");
-        return ofKind(windows.findInWeekOrder(teacherId), kind);
+        return new WindowsByKind(windows.findInWeekOrder(teacherId)).intervals(kind);
     }
 
     /** The school's region, required and checked only when there are school hours. */
@@ -129,12 +141,5 @@ class DefaultWeekService implements WeekService {
         windows.saveAll(intervals.stream()
                 .map(interval -> new TeacherTimeWindow(teacher, kind, interval))
                 .toList());
-    }
-
-    private static List<WeeklyInterval> ofKind(List<TeacherTimeWindow> week, WindowKind kind) {
-        return week.stream()
-                .filter(window -> window.getKind() == kind)
-                .map(TeacherTimeWindow::getInterval)
-                .toList();
     }
 }

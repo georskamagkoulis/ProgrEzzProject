@@ -1,0 +1,57 @@
+package gr.skam.tutor.web;
+
+import java.util.List;
+
+import gr.skam.tutor.dto.CreatedId;
+import gr.skam.tutor.dto.SignedInTeacher;
+import gr.skam.tutor.dto.StudentInput;
+import gr.skam.tutor.dto.StudentSummary;
+import gr.skam.tutor.service.StudentService;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** A teacher's students. Another teacher's student answers 404, like one that never was. */
+@RestController
+@RequestMapping("/api/students")
+class StudentController {
+
+    private final StudentService students;
+
+    StudentController(StudentService students) {
+        this.students = students;
+    }
+
+    @GetMapping
+    List<StudentSummary> list(@AuthenticationPrincipal SignedInTeacher teacher) {
+        return students.list(teacher.teacherId());
+    }
+
+    @GetMapping("/{studentId}")
+    StudentInput details(@AuthenticationPrincipal SignedInTeacher teacher,
+            @PathVariable Long studentId) {
+        return students.details(teacher.teacherId(), studentId);
+    }
+
+    /** For a student who cannot fill in the form themselves. */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    CreatedId add(@AuthenticationPrincipal SignedInTeacher teacher,
+            @RequestBody StudentInput input) {
+        return new CreatedId(students.register(teacher.teacherId(), input));
+    }
+
+    /** Deletes everything stored about the student (GDPR). */
+    @DeleteMapping("/{studentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal SignedInTeacher teacher, @PathVariable Long studentId) {
+        students.delete(teacher.teacherId(), studentId);
+    }
+}

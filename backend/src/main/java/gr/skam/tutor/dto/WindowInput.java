@@ -3,6 +3,7 @@ package gr.skam.tutor.dto;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
+import gr.skam.tutor.entity.WeeklyInterval;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -17,4 +18,14 @@ import jakarta.validation.constraints.NotNull;
  */
 public record WindowInput(@NotNull DayOfWeek day, @NotNull LocalTime start,
         @NotNull LocalTime end) {
+
+    /**
+     * Returns a stored window in the form it is submitted in.
+     *
+     * @param interval the stored window; must not be {@code null}
+     * @return the same day and times
+     */
+    public static WindowInput of(WeeklyInterval interval) {
+        return new WindowInput(interval.day(), interval.start(), interval.end());
+    }
 }

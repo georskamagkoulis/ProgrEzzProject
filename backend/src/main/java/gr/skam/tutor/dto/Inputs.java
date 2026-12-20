@@ -1,9 +1,12 @@
 package gr.skam.tutor.dto;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Helpers shared by the input records. */
 final class Inputs {
+
+    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private Inputs() {
         // Static helper only.
@@ -23,11 +26,13 @@ final class Inputs {
     }
 
     /**
-     * Removes surrounding spaces, which phone keyboards often add after a word.
+     * Removes surrounding spaces, which phone keyboards often add after a word, and control
+     * characters, which nobody types: PostgreSQL refuses a text with the character 0, and a
+     * line break has no place in a name or an email's header.
      *
      * <p>Keeps {@code null} for Bean Validation to report as REQUIRED.
      */
     static String strip(String text) {
-        return text == null ? null : text.strip();
+        return text == null ? null : CONTROL.matcher(text).replaceAll("").strip();
     }
 }
