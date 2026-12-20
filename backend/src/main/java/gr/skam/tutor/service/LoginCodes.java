@@ -22,7 +22,9 @@ class LoginCodes {
 
     private static final Duration BETWEEN_CODES = Duration.ofMinutes(1);
     private static final Duration LIMIT_PERIOD = Duration.ofHours(24);
-    private static final int MAX_IN_PERIOD = 10;
+    // Three times what one address may ask for (RequestLimits), so that a stranger at one
+    // address cannot use up the codes of a teacher.
+    private static final int MAX_IN_PERIOD = 30;
 
     private final TeacherRepository teachers;
     private final LoginCodeRepository codes;

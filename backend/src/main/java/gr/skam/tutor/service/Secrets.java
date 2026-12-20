@@ -11,7 +11,7 @@ import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Makes the secrets of signing in, and the hashes they are stored as. */
+/** Makes the secrets of signing in and of the student form, and the hashes to store. */
 @Component
 class Secrets {
 

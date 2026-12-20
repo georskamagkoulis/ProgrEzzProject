@@ -1,0 +1,120 @@
+package gr.skam.tutor.web;
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** What anyone can send without signing in, and how much of it. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(LoginTestConfig.class)
+class RequestLimitsApiTest {
+
+    private static final String LOGIN = "/api/login";
+    private static final String CODE = "/api/login/code";
+    private static final String NOBODY = "{\"email\": \"limits-nobody@example.gr\"}";
+    private static final String NOBODY_LOGS_IN =
+            "{\"email\": \"limits-nobody@example.gr\", \"code\": \"12345678\"}";
+
+    private final MockMvcTester mvc;
+    private final MovableClock clock;
+
+    RequestLimitsApiTest(MockMvcTester mvc, MovableClock clock) {
+        this.mvc = mvc;
+        this.clock = clock;
+    }
+
+    private MvcTestResult post(String address, String path, String json) {
+        return mvc.post().uri(path).remoteAddress(address)
+                .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    /** An address reserved for examples. */
+    private static String ipv4(int host) {
+        return "192.0.2.%d".formatted(host);
+    }
+
+    private static String ipv6(int network, int host) {
+        return "2001:db8:0:%d:0:0:0:%x".formatted(network, host);
+    }
+
+    private static void assertRefused(MvcTestResult result, HttpStatus status, ErrorCode code) {
+        assertThat(result).hasStatus(status);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code.name());
+    }
+
+    @Test
+    void anAddressAsksForTenCodesADayAndAnotherIsNotAffected() {
+        for (int i = 0; i < 10; i++) {
+            assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.ACCEPTED);
+        }
+
+        MvcTestResult eleventh = post(ipv4(1), CODE, NOBODY);
+        assertRefused(eleventh, HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(eleventh).hasHeader(HttpHeaders.RETRY_AFTER, "86401");
+        assertThat(post(ipv4(2), CODE, NOBODY)).hasStatus(HttpStatus.ACCEPTED);
+        assertThat(post(ipv4(1), LOGIN, NOBODY_LOGS_IN))
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+
+        clock.advance(Duration.ofHours(24));
+        assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.ACCEPTED);
+    }
+
+    /** Whoever has an IPv6 network could otherwise use a new address for every request. */
+    @Test
+    void theAddressesOfAnIpv6NetworkCountTogether() {
+        for (int i = 0; i < 30; i++) {
+            post(ipv6(1, i), LOGIN, NOBODY_LOGS_IN);
+        }
+
+        assertRefused(post(ipv6(1, 30), LOGIN, NOBODY_LOGS_IN),
+                HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(post(ipv6(2, 1), LOGIN, NOBODY_LOGS_IN))
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** The same phone, however its address is written. */
+    @Test
+    void anIpv4AddressWrittenAsIpv6CountsAsItself() {
+        for (int i = 0; i < 30; i++) {
+            post("::ffff:" + ipv4(5), LOGIN, NOBODY_LOGS_IN);
+        }
+
+        assertThat(post(ipv4(5), LOGIN, NOBODY_LOGS_IN))
+                .hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(post("::ffff:" + ipv4(6), LOGIN, NOBODY_LOGS_IN))
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void submittedAnswersAreLimitedWhateverTheLink() {
+        for (int i = 0; i < 60; i++) {
+            post(ipv4(3), "/api/form/guess" + i, "{}");
+        }
+
+        assertRefused(post(ipv4(3), "/api/form/another", "{}"),
+                HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void aRequestLargerThanAnyRealOneIsRefused() {
+        assertRefused(post(ipv4(4), LOGIN, " ".repeat(64 * 1024 + 1)),
+                HttpStatus.CONTENT_TOO_LARGE, ErrorCode.TOO_LARGE);
+    }
+
+    @Test
+    void aRequestThatDoesNotSayItsSizeIsRefused() {
+        assertRefused(mvc.post().uri(LOGIN).header(HttpHeaders.TRANSFER_ENCODING, "chunked")
+                .exchange(), HttpStatus.LENGTH_REQUIRED, ErrorCode.BAD_REQUEST);
+    }
+}

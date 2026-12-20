@@ -3,7 +3,9 @@ package gr.skam.tutor.repository;
 import java.util.Optional;
 
 import gr.skam.tutor.entity.ActiveTimetable;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 /** Stores which saved timetable each teacher uses. */
 public interface ActiveTimetableRepository extends Repository<ActiveTimetable, Long> {
@@ -26,4 +28,15 @@ public interface ActiveTimetableRepository extends Repository<ActiveTimetable, L
      * @return the saved choice
      */
     ActiveTimetable save(ActiveTimetable active);
+
+    /**
+     * Finds which answers of the students a teacher's active timetable knows.
+     *
+     * @param teacherId the teacher's id
+     * @return the teacher's answers version it was built with; empty without an active
+     *         timetable
+     */
+    @Query("select t.stamp.answersVersion from SavedTimetable t, ActiveTimetable a "
+            + "where a.teacherId = :teacherId and t.id = a.timetableId")
+    Optional<Integer> findAnswersVersion(@Param("teacherId") Long teacherId);
 }

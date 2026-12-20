@@ -2,6 +2,7 @@ package gr.skam.tutor.web;
 
 import java.io.UnsupportedEncodingException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.jayway.jsonpath.JsonPath;
 import gr.skam.tutor.dto.TeacherInput;
@@ -22,6 +23,8 @@ class LoginSteps {
     static final String OTHER_EMAIL = "login-api-other@example.gr";
 
     private static final List<String> EMAILS = List.of(EMAIL, OTHER_EMAIL);
+
+    private static final AtomicInteger ADDRESSES = new AtomicInteger();
 
     private final MockMvcTester mvc;
     private final CodeInbox inbox;
@@ -45,9 +48,13 @@ class LoginSteps {
                 .param("emails", EMAILS).update();
     }
 
+    /** From a new address each time, so that the limits per address never get in the way. */
     MvcTestResult post(String path, String json) {
-        return mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON).content(json)
-                .exchange();
+        int number = ADDRESSES.incrementAndGet();
+        return mvc.post().uri(path)
+                .remoteAddress("10.0.%d.%d".formatted(number / 256, number % 256))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json).exchange();
     }
 
     MvcTestResult requestCode(String email) {

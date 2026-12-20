@@ -28,10 +28,11 @@ final class Teachers {
     /**
      * Loads a teacher and locks their row until the transaction ends. Every change that must
      * not run at the same time as another of the same teacher (a build saving its drafts, an
-     * activation, a change of the adjustments, a student added or erased, a subject deleted,
-     * hours, lesson lengths or travel times replaced, a week confirmed or undone, a sign-in
-     * code made or tried) takes this lock first, and nothing else before it, so two of them always
-     * wait in the same order and never deadlock.
+     * activation, a change of the adjustments, a student added or erased, a student's answer
+     * or link changed, the form opened or closed, a subject deleted, hours, lesson lengths or
+     * travel times replaced, a week confirmed or undone, a sign-in code made or tried) takes
+     * this lock first, and nothing else before it, so two of them always wait in the same
+     * order and never deadlock.
      *
      * @throws NullPointerException if {@code teacherId} is {@code null}, a programming error
      * @throws ResourceNotFoundException if there is no teacher with this id

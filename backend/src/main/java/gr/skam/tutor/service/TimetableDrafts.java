@@ -45,13 +45,18 @@ class TimetableDrafts {
      *
      * @param ids their ids, in the same order
      * @param schedules the timetables, minus what deletions took out of them
-     * @param adjustmentsVersion the teacher's adjustments version the build was made with
+     * @param next the stamp of one more alternative: read now, with the adjustments version the
+     *             build was made with
      */
-    record Build(List<Long> ids, List<Schedule> schedules, int adjustmentsVersion) {
+    record Build(List<Long> ids, List<Schedule> schedules, BuildStamp next) {
 
         Build {
             ids = List.copyOf(ids);
             schedules = List.copyOf(schedules);
+        }
+
+        int adjustmentsVersion() {
+            return next.adjustmentsVersion();
         }
     }
 
@@ -69,7 +74,7 @@ class TimetableDrafts {
      *
      * @param teacherId the teacher; must not be {@code null}
      * @param schedules the engine's timetables, the best first; not empty
-     * @param adjustmentsVersion the teacher's adjustments version read with the engine's input
+     * @param stamp when the engine's input was read, and the adjustments version in it
      * @return the new drafts, in the order of {@code schedules}
      * @throws NullPointerException if an argument is {@code null}
      * @throws ResourceNotFoundException if the teacher was deleted while the solver ran
@@ -78,12 +83,11 @@ class TimetableDrafts {
      *         stay as they were
      */
     List<Timetable> replaceDrafts(Long teacherId, List<Schedule> schedules,
-            int adjustmentsVersion) {
+            BuildStamp stamp) {
         Objects.requireNonNull(teacherId, "teacherId");
         lock(teacherId);
         timetables.deleteDrafts(teacherId);
         Teacher teacher = teachers.getReferenceById(teacherId);
-        BuildStamp stamp = new BuildStamp(clock.instant(), adjustmentsVersion);
         Long bestId = timetables.save(SavedSchedules.toSaved(teacher, stamp,
                 schedules.getFirst(), null)).getId();
         List<Long> ids = new ArrayList<>(List.of(bestId));
@@ -112,7 +116,8 @@ class TimetableDrafts {
         requireWholeBest(build);
         return new Build(build.stream().map(SavedTimetable::getId).toList(),
                 build.stream().map(SavedSchedules::toEngine).toList(),
-                build.getFirst().getAdjustmentsVersion());
+                new BuildStamp(clock.instant(), build.getFirst().getAdjustmentsVersion(),
+                        Teachers.require(teachers, teacherId).getAnswersVersion()));
     }
 
     /**
@@ -147,8 +152,7 @@ class TimetableDrafts {
         // Again, after the lock: a deletion may have come after latestBuild read the build.
         requireWholeBest(latest);
         Long id = timetables.save(SavedSchedules.toSaved(teacher,
-                new BuildStamp(clock.instant(), build.adjustmentsVersion()), alternative,
-                build.ids().getFirst())).getId();
+                build.next(), alternative, build.ids().getFirst())).getId();
         timetables.flush();
         return readBack(teacherId, id);
     }

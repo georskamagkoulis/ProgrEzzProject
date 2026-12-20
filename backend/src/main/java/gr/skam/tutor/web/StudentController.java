@@ -2,10 +2,12 @@ package gr.skam.tutor.web;
 
 import java.util.List;
 
+import gr.skam.tutor.dto.AnswerLink;
 import gr.skam.tutor.dto.CreatedId;
 import gr.skam.tutor.dto.SignedInTeacher;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
+import gr.skam.tutor.service.StudentFormService;
 import gr.skam.tutor.service.StudentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 class StudentController {
 
     private final StudentService students;
+    private final StudentFormService forms;
 
-    StudentController(StudentService students) {
+    StudentController(StudentService students, StudentFormService forms) {
         this.students = students;
+        this.forms = forms;
     }
 
     @GetMapping
@@ -46,6 +50,13 @@ class StudentController {
     CreatedId add(@AuthenticationPrincipal SignedInTeacher teacher,
             @RequestBody StudentInput input) {
         return new CreatedId(students.register(teacher.teacherId(), input));
+    }
+
+    /** A new personal link for a student who lost theirs; the old one stops working. */
+    @PostMapping("/{studentId}/answer-link")
+    AnswerLink renewAnswerLink(@AuthenticationPrincipal SignedInTeacher teacher,
+            @PathVariable Long studentId) {
+        return forms.renewAnswerLink(teacher.teacherId(), studentId);
     }
 
     /** Deletes everything stored about the student (GDPR). */

@@ -10,7 +10,7 @@ public interface LoginService {
 
     /**
      * Sends a new code to a teacher, which replaces the one before. At most one a minute and
-     * ten in 24 hours.
+     * thirty in 24 hours.
      *
      * <p>Says nothing when no code was sent, because the address has no account or had too
      * many codes: the answer must not reveal who uses the app. The slow parts, hashing and

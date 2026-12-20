@@ -6,6 +6,7 @@ import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.engine.Schedule;
 import gr.skam.tutor.engine.Score;
 import gr.skam.tutor.engine.UnplacedLesson;
+import gr.skam.tutor.entity.BuildStamp;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.repository.TeacherRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CommittedDraftsTest {
 
+    private static final BuildStamp STAMP = new BuildStamp(ServiceTestConfig.NOW, 0, 0);
     private static final String EMAIL = "committed-drafts@example.gr";
     private static final Score NO_COSTS = new Score(0, 0, 0, 0);
     private static final Schedule EMPTY = new Schedule(List.of(), List.of(), NO_COSTS, true,
@@ -62,7 +64,7 @@ class CommittedDraftsTest {
     }
 
     private Timetable save(Schedule schedule) {
-        return drafts.replaceDrafts(teacherId, List.of(schedule), 0).getFirst();
+        return drafts.replaceDrafts(teacherId, List.of(schedule), STAMP).getFirst();
     }
 
     /**
@@ -97,7 +99,7 @@ class CommittedDraftsTest {
 
     @Test
     void aTeacherDeletedWhileTheSolverRanIsNotFound() {
-        assertThatThrownBy(() -> drafts.replaceDrafts(-1L, List.of(EMPTY), 0))
+        assertThatThrownBy(() -> drafts.replaceDrafts(-1L, List.of(EMPTY), STAMP))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }

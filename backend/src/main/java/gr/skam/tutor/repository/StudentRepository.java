@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import gr.skam.tutor.entity.Student;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Stores students together with their enrollments and time preferences (cascade). */
 public interface StudentRepository extends JpaRepository<Student, Long> {
@@ -47,4 +49,41 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
      * @return {@code true} if the email is taken among this teacher's students
      */
     boolean existsByTeacherIdAndContactEmail(Long teacherId, String email);
+
+    /**
+     * The same, not counting one student: the one who is changing their own answer.
+     *
+     * @param teacherId the teacher's id
+     * @param email the email in the form of {@link gr.skam.tutor.entity.Emails#normalize}
+     * @param studentId the student who may have it
+     * @return {@code true} if the email is taken by another of this teacher's students
+     */
+    boolean existsByTeacherIdAndContactEmailAndIdNot(Long teacherId, String email,
+            Long studentId);
+
+    /**
+     * Counts one teacher's students.
+     *
+     * @param teacherId the teacher's id
+     * @return how many there are
+     */
+    long countByTeacherId(Long teacherId);
+
+    /**
+     * Finds the student of a personal link.
+     *
+     * @param tokenHash the hash of the secret part of the link
+     * @return the student; empty if the link is unknown or was replaced
+     */
+    Optional<Student> findByAnswerTokenHash(String tokenHash);
+
+    /**
+     * Finds the teacher of the student of a personal link, without loading either, so the
+     * student can be read after the teacher's row is locked.
+     *
+     * @param tokenHash the hash of the secret part of the link
+     * @return the teacher's id; empty if the link is unknown or was replaced
+     */
+    @Query("select s.teacher.id from Student s where s.answerTokenHash = :tokenHash")
+    Optional<Long> findTeacherByAnswerTokenHash(@Param("tokenHash") String tokenHash);
 }

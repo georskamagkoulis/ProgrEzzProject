@@ -68,7 +68,7 @@ class DefaultScheduleService implements ScheduleService {
             built.add(alternative.get());
         }
         List<Timetable> saved = drafts.replaceDrafts(teacherId, built,
-                input.adjustmentsVersion());
+                input.stamp());
         Score best = built.getFirst().score();
         List<Alternative> alternatives = IntStream.range(1, built.size())
                 .mapToObj(i -> new Alternative(saved.get(i), pays(best, built.get(i).score())))

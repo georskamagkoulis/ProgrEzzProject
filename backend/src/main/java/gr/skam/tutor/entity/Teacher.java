@@ -46,6 +46,10 @@ public class Teacher {
     @Column(name = "adjustments_version", nullable = false)
     private int adjustmentsVersion;
 
+    // Counts the changes students made to their answers; see V11.
+    @Column(name = "answers_version", nullable = false)
+    private int answersVersion;
+
     /** Required by JPA, which instantiates entities through reflection. */
     protected Teacher() {
     }
@@ -124,6 +128,26 @@ public class Teacher {
      */
     public void adjustmentsChanged() {
         adjustmentsVersion++;
+    }
+
+    /**
+     * Returns how many times the teacher's students have changed their answers.
+     *
+     * @return 0 if none ever did
+     */
+    public int getAnswersVersion() {
+        return answersVersion;
+    }
+
+    /**
+     * Records that a student changed their answer. The teacher's row must be locked, as for
+     * {@link #adjustmentsChanged}.
+     *
+     * @return the new version, for the student to keep
+     */
+    public int answerChanged() {
+        answersVersion++;
+        return answersVersion;
     }
 
     /** Records that the teacher no longer works at a tutoring school. */

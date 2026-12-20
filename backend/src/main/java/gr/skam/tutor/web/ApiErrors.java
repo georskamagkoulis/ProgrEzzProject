@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import gr.skam.tutor.exception.DataProblem;
+import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.SubjectInUseException;
@@ -16,7 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -56,6 +56,12 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
+    ProblemDetail formFull(FormFullException full) {
+        LOG.warn("Refused: {}", full.getMessage());
+        return problem(HttpStatus.CONFLICT, ErrorCode.FORM_FULL);
+    }
+
+    @ExceptionHandler
     ProblemDetail refusedByTheDatabase(DataIntegrityViolationException refused) {
         Optional<DataProblem> duplicate = ConstraintConflict.duplicate(refused);
         if (duplicate.isPresent()) {
@@ -84,7 +90,7 @@ class ApiErrors extends ResponseEntityExceptionHandler {
             MethodArgumentNotValidException invalid, HttpHeaders headers, HttpStatusCode status,
             WebRequest request) {
         List<DataProblem> problems = invalid.getFieldErrors().stream()
-                .map(ApiErrors::asProblem)
+                .map(error -> DataProblem.of(error.unwrap(ConstraintViolation.class)))
                 .toList();
         return new ResponseEntity<>(invalidData(problems), headers, status);
     }
@@ -94,10 +100,6 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> createResponseEntity(Object body, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
         return new ResponseEntity<>(problem(status, ErrorCode.of(status)), headers, status);
-    }
-
-    private static DataProblem asProblem(FieldError error) {
-        return DataProblem.of(error.unwrap(ConstraintViolation.class));
     }
 
     private static ProblemDetail invalidData(List<DataProblem> problems) {

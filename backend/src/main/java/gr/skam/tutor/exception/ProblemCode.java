@@ -33,6 +33,8 @@ public enum ProblemCode {
     DUPLICATE,
     /** Lesson durations must cover group sizes 1, 2, 3... without gaps. */
     NOT_CONSECUTIVE_FROM_ONE,
+    /** This value cannot be changed here; the teacher must do it. */
+    CANNOT_CHANGE,
     /** The region does not exist. */
     UNKNOWN_REGION,
     /** The subject does not exist or belongs to another teacher. */

@@ -171,13 +171,13 @@ class LoginApiTest {
     }
 
     @Test
-    void atMostTenCodesAreSentInTwentyFourHours() throws Exception {
-        for (int i = 0; i < 10; i++) {
+    void atMostThirtyCodesAreSentInTwentyFourHours() throws Exception {
+        for (int i = 0; i < 30; i++) {
             api.receiveCode(EMAIL);
             clock.advance(Duration.ofMinutes(1));
         }
         api.requestCode(EMAIL);
-        assertThat(api.storedCodes()).isEqualTo(10);
+        assertThat(api.storedCodes()).isEqualTo(30);
 
         clock.advance(Duration.ofHours(24));
         api.receiveCode(EMAIL);

@@ -13,6 +13,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
@@ -25,8 +27,11 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 @Import({DefaultTeacherService.class, DefaultWeekService.class,
         DefaultLessonSetupService.class, DefaultTravelService.class,
         DefaultStudentService.class, StudentRegistration.class, StudentErasure.class,
-        StudentChecks.class, DefaultReadinessService.class,
+        StudentChecks.class, DefaultStudentFormService.class, OpenForms.class,
+        StudentFormReader.class, AnswerLinks.class, Secrets.class, DefaultFormLinkService.class,
+        DefaultReadinessService.class,
         AdjustmentsLoader.class, ScheduleProblemLoader.class, ScheduleInputReader.class,
+        BuildStamps.class,
         DefaultScheduleService.class,
         TimetableDrafts.class, SavedTimetableReader.class, TeacherNames.class,
         DefaultTimetableService.class, DefaultAssistantService.class,
@@ -41,6 +46,12 @@ class ServiceTestConfig {
     @Bean
     Clock clock() {
         return Clock.fixed(NOW, ZoneId.of("Europe/Athens"));
+    }
+
+    /** Fast hashing; these tests make only links, which are hashed without it. */
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(4);
     }
 
     /** The real engine, fast on the small data of these tests, watching for transactions. */

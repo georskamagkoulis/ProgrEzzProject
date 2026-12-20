@@ -78,6 +78,17 @@ public class Student {
     @OrderBy("day, start")
     private List<WeeklyInterval> makeupWindows = new ArrayList<>();
 
+    // The personal link with which the student changes their answer; see V11.
+    @Column(name = "answer_token_hash", length = 64, unique = true)
+    private String answerTokenHash;
+
+    @Column(name = "confirmed_at")
+    private Instant confirmedAt;
+
+    // The teacher's answers version of the student's last change; 0 if none.
+    @Column(name = "answer_version", nullable = false)
+    private int answerVersion;
+
     /** Required by JPA, which instantiates entities through reflection. */
     protected Student() {
     }
@@ -145,6 +156,55 @@ public class Student {
      */
     public void canMakeUpAt(List<WeeklyInterval> windows) {
         makeupWindows = new ArrayList<>(List.copyOf(windows));
+    }
+
+    /**
+     * Records that the student filled in the form themselves.
+     *
+     * @param moment when they confirmed being 15 or older, or that a parent knows
+     * @throws NullPointerException if {@code moment} is {@code null}
+     */
+    public void confirm(Instant moment) {
+        this.confirmedAt = Objects.requireNonNull(moment, "moment");
+    }
+
+    /**
+     * Gives the student a personal link; an earlier one stops working.
+     *
+     * @param tokenHash the hash of the link's secret part, never the part itself
+     * @throws NullPointerException if {@code tokenHash} is {@code null}
+     */
+    public void answerLink(String tokenHash) {
+        this.answerTokenHash = Objects.requireNonNull(tokenHash, "tokenHash");
+    }
+
+    /**
+     * Starts a change of the student's answer: sets the new details and removes every subject,
+     * preference and make-up window. Flush before adding the new ones: Hibernate inserts before
+     * it deletes, and the new rows would collide with the old.
+     *
+     * @param newContact the name and email from now on
+     * @param newGrade the grade from now on
+     * @param version the teacher's answers version of this change
+     * @throws NullPointerException if {@code newContact} or {@code newGrade} is {@code null}
+     */
+    public void startOver(StudentContact newContact, Grade newGrade, int version) {
+        this.contact = Objects.requireNonNull(newContact, "newContact");
+        this.grade = Objects.requireNonNull(newGrade, "newGrade");
+        this.answerVersion = version;
+        enrollments.clear();
+        preferences.clear();
+        makeupWindows.clear();
+    }
+
+    /**
+     * Tells whether the student changed their answer after some data was read.
+     *
+     * @param answersVersion the teacher's answers version in that data
+     * @return {@code true} if the data does not have the student's last change
+     */
+    public boolean changedAfter(int answersVersion) {
+        return answerVersion > answersVersion;
     }
 
     public Long getId() {

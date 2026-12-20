@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 
 import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
-import gr.skam.tutor.entity.Emails;
 import gr.skam.tutor.entity.OfferedHours;
 import gr.skam.tutor.entity.Region;
 import gr.skam.tutor.entity.Subject;
@@ -20,13 +19,12 @@ import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.repository.RegionRepository;
-import gr.skam.tutor.repository.StudentRepository;
 import gr.skam.tutor.repository.SubjectRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * Checks a student's data against what is already stored: the teacher's other students,
- * subjects, offered and spare hours and lesson lengths, and the region list.
+ * Checks a student's data against what is already stored: the teacher's subjects, offered and
+ * spare hours and lesson lengths, and the region list.
  *
  * <p>Kept apart from {@link DefaultStudentService} so that the service only orchestrates:
  * validate, check, save. Runs inside the caller's transaction.
@@ -34,15 +32,13 @@ import org.springframework.stereotype.Component;
 @Component
 class StudentChecks {
 
-    private final StudentRepository students;
     private final SubjectRepository subjects;
     private final RegionRepository regions;
     private final WeekService weeks;
     private final LessonSetupService lessons;
 
-    StudentChecks(StudentRepository students, SubjectRepository subjects,
-            RegionRepository regions, WeekService weeks, LessonSetupService lessons) {
-        this.students = students;
+    StudentChecks(SubjectRepository subjects, RegionRepository regions, WeekService weeks,
+            LessonSetupService lessons) {
         this.subjects = subjects;
         this.regions = regions;
         this.weeks = weeks;
@@ -70,7 +66,6 @@ class StudentChecks {
      * @throws InvalidScheduleDataException with every problem found, including earlier ones
      */
     Resolved resolve(Problems problems, Long teacherId, StudentInput input) {
-        checkEmail(problems, teacherId, input.email());
         Optional<Region> region = checkRegion(problems, input.regionId());
         List<Subject> resolved = checkSubjects(problems, teacherId, input.enrollments());
         Map<Integer, WeeklyInterval> preferences =
@@ -86,13 +81,6 @@ class StudentChecks {
         problems.throwIfAny();
         return new Resolved(region.orElseThrow(), resolved, List.copyOf(preferences.values()),
                 List.copyOf(makeup.values()));
-    }
-
-    private void checkEmail(Problems problems, Long teacherId, String email) {
-        if (email != null && !email.isBlank()
-                && students.existsByTeacherIdAndContactEmail(teacherId, Emails.normalize(email))) {
-            problems.add("email", ProblemCode.DUPLICATE);
-        }
     }
 
     private Optional<Region> checkRegion(Problems problems, Long regionId) {

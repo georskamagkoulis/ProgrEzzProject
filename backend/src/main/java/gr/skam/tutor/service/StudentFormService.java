@@ -1,0 +1,73 @@
+package gr.skam.tutor.service;
+
+import gr.skam.tutor.dto.AnswerLink;
+import gr.skam.tutor.dto.FormAnswer;
+import gr.skam.tutor.dto.StudentAnswer;
+import gr.skam.tutor.dto.StudentFormView;
+import gr.skam.tutor.dto.StudentInput;
+import gr.skam.tutor.exception.FormFullException;
+import gr.skam.tutor.exception.InvalidScheduleDataException;
+import gr.skam.tutor.exception.ResourceNotFoundException;
+
+/**
+ * What students do without an account, with a link only: fill in their teacher's form, and later
+ * change their own answer.
+ *
+ * <p>Every argument must be non-null; a {@code null} is a programming error and throws
+ * {@link NullPointerException}.
+ */
+public interface StudentFormService {
+
+    /**
+     * Returns the form of a teacher's link.
+     *
+     * @param formToken the secret part of the teacher's link
+     * @return the teacher's name and the choices
+     * @throws ResourceNotFoundException if the link is unknown, replaced or closed, all alike
+     */
+    StudentFormView form(String formToken);
+
+    /**
+     * Adds the student who filled in the form.
+     *
+     * @param formToken the secret part of the teacher's link
+     * @param answer the answer; its student must not be {@code null}
+     * @return the student's personal link
+     * @throws ResourceNotFoundException if the link is unknown, replaced or closed
+     * @throws FormFullException if the teacher has as many students as the form accepts
+     * @throws InvalidScheduleDataException listing every problem, as
+     *         {@link StudentService#register} does, and {@code confirmed} if it is not true
+     */
+    AnswerLink submit(String formToken, FormAnswer answer);
+
+    /**
+     * Returns a student's stored answer. Works also while the form is closed.
+     *
+     * @param answerToken the secret part of the student's personal link
+     * @return the answer and the choices as they are now
+     * @throws ResourceNotFoundException if the link is unknown or was replaced
+     */
+    StudentAnswer answer(String answerToken);
+
+    /**
+     * Replaces a student's answer. The timetable stays as it is; the teacher sees that the
+     * student changed something since. Sending the same answer again changes nothing, but is
+     * checked all the same: the teacher's hours may have changed in the meantime.
+     *
+     * @param answerToken the secret part of the student's personal link
+     * @param input the whole new answer, with the same region
+     * @throws ResourceNotFoundException if the link is unknown or was replaced
+     * @throws InvalidScheduleDataException listing every problem; the region cannot change
+     */
+    void change(String answerToken, StudentInput input);
+
+    /**
+     * Makes a new personal link for a student who lost theirs; the old one stops working.
+     *
+     * @param teacherId the teacher who asks
+     * @param studentId the student
+     * @return the new link
+     * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     */
+    AnswerLink renewAnswerLink(Long teacherId, Long studentId);
+}

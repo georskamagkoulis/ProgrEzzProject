@@ -3,14 +3,12 @@ package gr.skam.tutor.service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
-import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
-import gr.skam.tutor.dto.WindowInput;
-import gr.skam.tutor.entity.Student;
-import gr.skam.tutor.entity.StudentContact;
 import gr.skam.tutor.exception.ResourceNotFoundException;
+import gr.skam.tutor.repository.ActiveTimetableRepository;
 import gr.skam.tutor.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,17 +20,19 @@ class DefaultStudentService implements StudentService {
     private final StudentRegistration registration;
     private final StudentErasure erasure;
     private final StudentRepository students;
+    private final ActiveTimetableRepository activeTimetables;
 
     DefaultStudentService(StudentRegistration registration, StudentErasure erasure,
-            StudentRepository students) {
+            StudentRepository students, ActiveTimetableRepository activeTimetables) {
         this.registration = registration;
         this.erasure = erasure;
         this.students = students;
+        this.activeTimetables = activeTimetables;
     }
 
     @Override
     public Long register(Long teacherId, StudentInput input) {
-        return registration.register(teacherId, input);
+        return registration.register(teacherId, input, new Problems()).getId();
     }
 
     @Override
@@ -48,31 +48,19 @@ class DefaultStudentService implements StudentService {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(studentId, "studentId");
         return students.findByIdAndTeacherId(studentId, teacherId)
-                .map(DefaultStudentService::asSubmitted)
+                .map(StudentInputs::of)
                 .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
-    }
-
-    private static StudentInput asSubmitted(Student student) {
-        StudentContact contact = student.getContact();
-        return new StudentInput(contact.fullName(), contact.email(), student.getGrade(),
-                student.getRegionId(),
-                student.getEnrollments().stream()
-                        .map(taken -> new EnrollmentInput(taken.getSubjectId(),
-                                taken.getLessonsPerWeek(), taken.getGroupPreference()))
-                        .toList(),
-                student.getPreferences().stream()
-                        .map(preference -> WindowInput.of(preference.getInterval()))
-                        .toList(),
-                student.getMakeupWindows().stream().map(WindowInput::of).toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<StudentSummary> list(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
+        Optional<Integer> known = activeTimetables.findAnswersVersion(teacherId);
         return students.findByTeacherIdOrderByContactFullNameAsc(teacherId).stream()
                 .map(student -> new StudentSummary(student.getId(), student.getFullName(),
-                        student.getGrade(), student.getRegionName()))
+                        student.getGrade(), student.getRegionName(),
+                        known.filter(student::changedAfter).isPresent()))
                 .sorted(Comparator.comparing(StudentSummary::fullName, GreekOrder.names()))
                 .toList();
     }

@@ -7,7 +7,7 @@ import org.springframework.http.HttpStatusCode;
  * Why a request failed, in the {@code code} property of every error answer. Codes, not
  * sentences: the app and the student form show their own Greek message for each.
  */
-enum ErrorCode {
+public enum ErrorCode {
 
     /** Some fields are wrong; the {@code problems} property lists them. */
     INVALID_DATA,
@@ -19,6 +19,12 @@ enum ErrorCode {
     SUBJECT_IN_USE,
     /** Something the request relies on changed at the same moment; load it and try again. */
     CHANGED_MEANWHILE,
+    /** The teacher has as many students as the form accepts. */
+    FORM_FULL,
+    /** Too many requests from this address; the {@code Retry-After} header says when to retry. */
+    TOO_MANY_REQUESTS,
+    /** The request is larger than any real one. */
+    TOO_LARGE,
     /** A fault of the server. */
     SERVER_ERROR;
 

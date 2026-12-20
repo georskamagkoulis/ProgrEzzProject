@@ -87,7 +87,7 @@ class CommittedReadsTest {
     @Test
     void theListLoadsEachStudentsRegionBeforeItsTransactionEnds() {
         assertThat(students.list(teacherId)).containsExactly(new StudentSummary(studentId,
-                "Μαθητής nikos@example.gr", Grade.LYK_C, "Γαλάτσι"));
+                "Μαθητής nikos@example.gr", Grade.LYK_C, "Γαλάτσι", false));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package gr.skam.tutor.config;
 
+import java.time.Clock;
+
 import gr.skam.tutor.service.SessionService;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
@@ -23,7 +25,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, SessionService sessions) {
+    SecurityFilterChain api(HttpSecurity http, SessionService sessions, Clock clock) {
         return http
                 // Safe without a CSRF token: the app sends its token in a header. There is no
                 // cookie that a browser would add by itself to a request of another site.
@@ -38,9 +40,16 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/login", "/api/login/code")
                         .permitAll()
+                        // Students have no account: the secret is in the link. Anything opened
+                        // here needs a limit in RequestLimits.
+                        .requestMatchers(HttpMethod.GET, "/api/form/*", "/api/answer").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/form/*").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/answer").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
-                // Not a bean: Spring Boot would also register it outside this chain.
+                // Not beans: Spring Boot would also register them outside this chain. The
+                // limits come first, before anything reads the database.
+                .addFilterBefore(new RequestLimits(clock), AuthorizationFilter.class)
                 .addFilterBefore(new BearerTokenFilter(sessions), AuthorizationFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(
