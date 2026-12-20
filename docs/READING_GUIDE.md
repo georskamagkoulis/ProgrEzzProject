@@ -23,7 +23,7 @@
 ### Τα στρώματα (layers)
 
 ```
-  βάση (SQL, Flyway)          db/migration/V1..V9
+  βάση (SQL, Flyway)          db/migration/V1..V10
         │
   entity + repository         tutor/entity, tutor/repository     (JPA)
         │
@@ -47,7 +47,7 @@
 | Διάβασε | Τι να προσέξεις |
 |---|---|
 | `resources/db/migration/V1__schema.sql` | Οι πίνακες και οι **constraints** (`check`, `unique`, FK με `on delete cascade`). Πολλοί κανόνες ελέγχονται εδώ, όχι μόνο στη Java. |
-| `V2` έως `V9` | Πώς μεγάλωσε το schema. Μια migration που έχει τρέξει **δεν αλλάζει ποτέ**· κάθε αλλαγή μπαίνει σε νέο αρχείο. |
+| `V2` έως `V10` | Πώς μεγάλωσε το schema. Μια migration που έχει τρέξει **δεν αλλάζει ποτέ**· κάθε αλλαγή μπαίνει σε νέο αρχείο. |
 | `tutor/entity/Teacher`, `Student`, `Enrollment`, `TimePreference`, `TeacherTimeWindow`, `TravelTime`, `Region` | Πώς οι πίνακες γίνονται κλάσεις. Δες τον `protected` κενό constructor (τον θέλει η JPA) και ότι δεν υπάρχουν public setters. |
 | `entity/WeeklyInterval`, `OfferedHours` | «Ώρες που προσφέρονται» = ώρες εργασίας μείον δεσμευμένες ώρες. |
 | `entity/Region`, `StudentContact` | GDPR στην πράξη: μόνο **περιοχή**, ποτέ διεύθυνση· ελάχιστα στοιχεία επικοινωνίας. |
@@ -199,6 +199,13 @@ RearrangementService.confirm(teacherId, input, seen)
 **Έλεγχος:** Ένα μάθημα παίρνει την ώρα ενός ακυρωμένου **στο ίδιο σπίτι**. Ποιο id πρέπει να έχει, και ποια γραμμή του `RearrangedWeeks` το εξασφαλίζει; Η απάντηση είναι στο `RearrangedWeeksTest`.
 
 ---
+
+### 5γ. Το login (στάδιο 4α)
+1. `config/SecurityConfig`: ποιος καλεί τι. Ό,τι δεν ανοίγει εδώ είναι κλειστό.
+2. `config/BearerTokenFilter`: από το token στον καθηγητή, πριν από κάθε controller. Το `teacherId` έρχεται μόνο από εδώ.
+3. `web/LoginController` → `DefaultLoginService` → `LoginCodes`: η προσπάθεια μετριέται και γίνεται commit, **μετά** συγκρίνεται ο κωδικός (αργό BCrypt, χωρίς ανοιχτή συναλλαγή), και μια δεύτερη μικρή συναλλαγή τον σβήνει.
+4. `LoginCodeMailer`: το email φεύγει μόνο μετά το commit και σε άλλο thread.
+5. Τρέξε το `LoginApiTest`, ειδικά το `aCodeSentByFourDevicesAtOnceOpensOneSession`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 
