@@ -1,0 +1,89 @@
+package gr.skam.tutor.web;
+
+import java.io.UnsupportedEncodingException;
+import java.util.List;
+
+import com.jayway.jsonpath.JsonPath;
+import gr.skam.tutor.dto.TeacherInput;
+import gr.skam.tutor.service.TeacherService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** The requests of signing in, and two teachers to send them. */
+class LoginSteps {
+
+    static final String EMAIL = "login-api@example.gr";
+    static final String OTHER_EMAIL = "login-api-other@example.gr";
+
+    private static final List<String> EMAILS = List.of(EMAIL, OTHER_EMAIL);
+
+    private final MockMvcTester mvc;
+    private final CodeInbox inbox;
+    private final TeacherService teachers;
+    private final JdbcClient jdbc;
+
+    LoginSteps(MockMvcTester mvc, CodeInbox inbox, TeacherService teachers, JdbcClient jdbc) {
+        this.mvc = mvc;
+        this.inbox = inbox;
+        this.teachers = teachers;
+        this.jdbc = jdbc;
+    }
+
+    void registerTeachers() {
+        teachers.register(new TeacherInput("Μαρία", EMAIL));
+        teachers.register(new TeacherInput("Νίκος", OTHER_EMAIL));
+    }
+
+    void deleteTeachers() {
+        jdbc.sql("delete from teacher where email in (:emails)")
+                .param("emails", EMAILS).update();
+    }
+
+    MvcTestResult post(String path, String json) {
+        return mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON).content(json)
+                .exchange();
+    }
+
+    MvcTestResult requestCode(String email) {
+        return post("/api/login/code", "{\"email\": \"%s\"}".formatted(email));
+    }
+
+    String receiveCode(String email) throws InterruptedException {
+        assertThat(requestCode(email)).hasStatus(HttpStatus.ACCEPTED);
+        return inbox.next(email);
+    }
+
+    MvcTestResult login(String email, String code) {
+        return post("/api/login",
+                "{\"email\": \"%s\", \"code\": \"%s\"}".formatted(email, code));
+    }
+
+    String signIn(String email) throws InterruptedException, UnsupportedEncodingException {
+        MvcTestResult result = login(email, receiveCode(email));
+        assertThat(result).hasStatus(HttpStatus.OK);
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+    }
+
+    MvcTestResult me(String token) {
+        return mvc.get().uri("/api/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
+    }
+
+    int storedCodes() {
+        return jdbc.sql("""
+                select count(*) from login_code c join teacher t on t.id = c.teacher_id
+                where t.email in (:emails)
+                """).param("emails", EMAILS).query(Integer.class).single();
+    }
+
+    /** Another code than this one. */
+    static String wrong(String code) {
+        return "%06d".formatted((Integer.parseInt(code) + 1) % 1_000_000);
+    }
+}

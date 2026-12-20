@@ -48,6 +48,17 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- Who may call the API: the filter chain, the signed-in teacher and the BCrypt hash. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- Sign-in codes by email (and, in stage 6, the lesson times). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Entities and repositories. Hibernate only validates the schema; Flyway creates it. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -100,6 +111,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Runs MockMvc requests through the security filters. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- @DataJpaTest: repositories and the schema, without the web layer. -->

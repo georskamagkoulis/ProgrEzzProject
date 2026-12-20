@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 
 import gr.skam.tutor.dto.TeacherInput;
+import gr.skam.tutor.dto.TeacherProfile;
 import gr.skam.tutor.entity.Emails;
 import gr.skam.tutor.entity.Teacher;
 import gr.skam.tutor.exception.ProblemCode;
@@ -38,5 +39,12 @@ class DefaultTeacherService implements TeacherService {
         Teacher teacher = new Teacher(input.displayName(), input.email(),
                 Instant.now(clock));
         return teachers.save(teacher).getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TeacherProfile profile(Long teacherId) {
+        Teacher teacher = Teachers.require(teachers, teacherId);
+        return new TeacherProfile(teacher.getDisplayName(), teacher.getEmail());
     }
 }
