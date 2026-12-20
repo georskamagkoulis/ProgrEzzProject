@@ -207,6 +207,13 @@ RearrangementService.confirm(teacherId, input, seen)
 4. `LoginCodeMailer`: το email φεύγει μόνο μετά το commit και σε άλλο thread.
 5. Τρέξε το `LoginApiTest`, ειδικά το `aCodeSentByFourDevicesAtOnceOpensOneSession`.
 
+### 5δ. Το API του καθηγητή και τα σφάλματα (στάδιο 4β)
+1. `web/SetupController`, `SubjectController`, `StudentController`: μόνο HTTP. Οι έλεγχοι μένουν στα services.
+2. `web/ApiErrors`: κάθε exception γίνεται απάντηση με `code`. Τρέχει αφού τελειώσει η συναλλαγή.
+3. `web/ConstraintConflict`: τι σημαίνει όταν αρνείται η ίδια η βάση.
+4. `service/Teachers.lock`: γιατί το ζητούν και η εγγραφή μαθητή και η διαγραφή αντικειμένου.
+5. Tests: `TeacherApiTest`, ειδικά το `anotherTeachersIdsDoNotExist` και όσα χρησιμοποιούν το `AtOnce`.
+
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 
 - `backend/pom.xml`: τι τρέχει στο `mvn verify` (Checkstyle, PMD, CPD, SpotBugs, JaCoCo 60%).
