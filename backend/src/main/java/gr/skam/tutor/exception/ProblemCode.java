@@ -43,8 +43,10 @@ public enum ProblemCode {
     OUTSIDE_OFFERED_HOURS,
     /** A window for lessons made up is not inside the teacher's spare hours. */
     OUTSIDE_SPARE_HOURS,
-    /** A lesson that has already started cannot be cancelled. */
+    /** A lesson that has already started cannot be cancelled, nor its change undone. */
     ALREADY_BEGUN,
+    /** A lesson that no longer takes place this week cannot be cancelled again. */
+    ALREADY_CANCELLED,
     /** A preferred window is shorter than the teacher's shortest lesson. */
     SHORTER_THAN_LESSON
 }

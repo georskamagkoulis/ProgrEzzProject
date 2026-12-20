@@ -35,7 +35,7 @@ final class WeekModel {
      *
      * @param there the lesson at that time, each seat with its preference rank there
      * @param chosen true when the lesson takes this time
-     * @param own whether it is the lesson's time in the timetable
+     * @param own whether it is the lesson's time in the week as it stands
      */
     record Option(PlacedLesson there, BoolVar chosen, boolean own) {
 
@@ -48,7 +48,7 @@ final class WeekModel {
         }
     }
 
-    /** A lesson of the week, as in the timetable, and the times it may take. */
+    /** A lesson of the week as it stands, and the times it may take. */
     record Entry(PlacedLesson lesson, boolean makeUp, List<Option> options) {
 
         Entry {

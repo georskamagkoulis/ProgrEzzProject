@@ -31,7 +31,9 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         TimetableDrafts.class, SavedTimetableReader.class, TeacherNames.class,
         DefaultTimetableService.class, DefaultAssistantService.class,
         MakeupHoursLoader.class, ActiveWeekReader.class, DefaultRearrangementService.class,
-        StudentFixtures.class, AdjustmentFixtures.class, ActiveTimetableFixtures.class})
+        WeekLessonsReader.class, WeekChangeStore.class, DefaultTeachingWeekService.class,
+        StudentFixtures.class, AdjustmentFixtures.class, ActiveTimetableFixtures.class,
+        LaterRearrangements.class, LaterTeachingWeeks.class})
 class ServiceTestConfig {
 
     static final Instant NOW = Instant.parse("2026-09-07T08:00:00Z");

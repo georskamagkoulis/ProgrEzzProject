@@ -1,21 +1,18 @@
 package gr.skam.tutor.service;
 
-import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
 
 import gr.skam.tutor.dto.CancellationInput;
 import gr.skam.tutor.dto.CancellationsInput;
 import gr.skam.tutor.dto.RearrangedWeek;
+import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
 import gr.skam.tutor.service.ActiveTimetableFixtures.Active;
-import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -35,21 +32,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CancellationChecksTest {
 
     private static final LocalDate THIS_WEEK = LocalDate.of(2026, 9, 7);
-    private static final ZoneId ATHENS = ZoneId.of("Europe/Athens");
 
     private final RearrangementService rearrangements;
-    private final ActiveWeekReader reader;
-    private final Validator validator;
+    private final LaterRearrangements later;
     private final ActiveTimetableFixtures timetables;
     private final StudentFixtures fixtures;
 
     private Active active;
 
-    CancellationChecksTest(RearrangementService rearrangements, ActiveWeekReader reader,
-            Validator validator, ActiveTimetableFixtures timetables, StudentFixtures fixtures) {
+    CancellationChecksTest(RearrangementService rearrangements, LaterRearrangements later,
+            ActiveTimetableFixtures timetables, StudentFixtures fixtures) {
         this.rearrangements = rearrangements;
-        this.reader = reader;
-        this.validator = validator;
+        this.later = later;
         this.timetables = timetables;
         this.fixtures = fixtures;
     }
@@ -106,15 +100,12 @@ class CancellationChecksTest {
     /** At Tuesday 16:00 sharp Άννα's lesson has begun; that of Νίκος, at 17:00, has not. */
     @Test
     void aLessonThatHasBegunCannotBeCancelled() {
-        Clock tuesdayAtFour = Clock.fixed(
-                ZonedDateTime.of(2026, 9, 8, 16, 0, 0, 0, ATHENS).toInstant(), ATHENS);
-        RearrangementService later = new DefaultRearrangementService(reader,
-                new WatchingRearranger(), validator, tuesdayAtFour);
+        RearrangementService atFour = later.at(Tuesday.at(16, 0));
 
-        assertThat(problemsOf(later, week(THIS_WEEK, withoutMakeUp(active.lessonOfNikos()),
+        assertThat(problemsOf(atFour, week(THIS_WEEK, withoutMakeUp(active.lessonOfNikos()),
                 withoutMakeUp(active.lessonOfAnna())))).containsExactly(
                         new DataProblem("cancellations[1]", ProblemCode.ALREADY_BEGUN));
-        assertThat(later.rearrange(active.teacherId(),
+        assertThat(atFour.rearrange(active.teacherId(),
                 week(THIS_WEEK, withoutMakeUp(active.lessonOfNikos()))).lessons())
                 .containsExactly(active.lessonOfAnna(), active.lessonOfEleni());
     }
@@ -179,6 +170,16 @@ class CancellationChecksTest {
 
         assertThat(rearranged.lessons()).containsExactly(active.lessonOfNikos());
         assertThat(rearranged.noMakeUp()).containsExactly(active.lessonOfEleni());
+    }
+
+    /** The tutoring school now takes the hour of Ελένη's lesson: even the week as is breaks. */
+    @Test
+    void aWeekThatBreaksTheRulesAsItStandsHasNoAnswer() {
+        timetables.moveTheSchoolOntoThursdayAtSeven(active.teacherId());
+        CancellationsInput input = week(THIS_WEEK, withoutMakeUp(active.lessonOfAnna()));
+
+        assertThatThrownBy(() -> rearrangements.rearrange(active.teacherId(), input))
+                .isInstanceOf(NoScheduleFoundException.class);
     }
 
     @Test

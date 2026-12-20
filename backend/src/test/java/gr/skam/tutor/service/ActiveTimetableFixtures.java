@@ -2,6 +2,7 @@ package gr.skam.tutor.service;
 
 import java.time.DayOfWeek;
 import java.util.List;
+import java.util.stream.Stream;
 
 import gr.skam.tutor.dto.CancellationInput;
 import gr.skam.tutor.dto.EnrollmentInput;
@@ -21,6 +22,8 @@ import org.springframework.boot.test.context.TestComponent;
  */
 @TestComponent
 class ActiveTimetableFixtures {
+
+    private static final String REGION = "Γαλάτσι";
 
     private static final WindowInput TUESDAY = StudentFixtures.window(
             DayOfWeek.TUESDAY, "16:00", "21:00");
@@ -89,7 +92,7 @@ class ActiveTimetableFixtures {
         fixtures.standardSetup(teacherId);
         Long subjectId = fixtures.subject(teacherId, "Αρχαία");
         List<Long> studentIds = FourChoiceStudents.register(students, teacherId, subjectId,
-                fixtures.regionId("Γαλάτσι"));
+                fixtures.regionId(REGION));
         TimetableChoices built = schedules.generate(teacherId);
         timetables.activate(teacherId, built.best().id());
         return new Active(teacherId, subjectId, studentIds, built);
@@ -108,6 +111,14 @@ class ActiveTimetableFixtures {
         weeks.replaceWeek(teacherId, new WeekInput(
                 List.of(THURSDAY),
                 List.of(), List.of()));
+    }
+
+    /** The tutoring school changes its hours to Thursday 19:00 to 20:00, where Ελένη is. */
+    void moveTheSchoolOntoThursdayAtSeven(Long teacherId) {
+        weeks.replaceWeek(teacherId, new WeekInput(
+                List.of(TUESDAY, THURSDAY),
+                List.of(StudentFixtures.window(DayOfWeek.THURSDAY, "19:00", "20:00")), List.of(),
+                fixtures.regionId(REGION)));
     }
 
     /** The tutoring school moves to a region without travel times: the routes are unknown. */
@@ -129,13 +140,34 @@ class ActiveTimetableFixtures {
         addSpareHoursOnSunday(teacherId);
         Long subjectId = fixtures.subject(teacherId, "Αρχαία");
         Long manos = students.register(teacherId, new StudentInput("Μάνος", "manos@example.gr",
-                Grade.LYK_B, fixtures.regionId("Γαλάτσι"),
+                Grade.LYK_B, fixtures.regionId(REGION),
                 List.of(new EnrollmentInput(subjectId, 1, GroupPreference.ALONE)),
                 List.of(StudentFixtures.window(DayOfWeek.TUESDAY, "16:00", "17:00")),
                 List.of(StudentFixtures.window(DayOfWeek.SUNDAY, "12:00", "13:00"))));
         TimetableChoices built = schedules.generate(teacherId);
         timetables.activate(teacherId, built.best().id());
         return new Active(teacherId, subjectId, List.of(manos), built);
+    }
+
+    /**
+     * Another teacher, with two students who prefer Tuesday 16:00 to 18:00 and then Thursday
+     * 17:00 to 20:00: together in one lesson of 90 minutes, or each alone, one after the other.
+     */
+    Active activateTwo(String email, GroupPreference grouping) {
+        Long teacherId = fixtures.teacher(email);
+        fixtures.standardSetup(teacherId);
+        Long subjectId = fixtures.subject(teacherId, "Αρχαία");
+        List<Long> studentIds = Stream.of("zoi", "ilias")
+                .map(name -> students.register(teacherId, new StudentInput(name,
+                        name + "@example.gr", Grade.LYK_B,
+                        fixtures.regionId(REGION),
+                        List.of(new EnrollmentInput(subjectId, 1, grouping)),
+                        List.of(StudentFixtures.window(DayOfWeek.TUESDAY, "16:00", "18:00"),
+                                THURSDAY), List.of())))
+                .toList();
+        TimetableChoices built = schedules.generate(teacherId);
+        timetables.activate(teacherId, built.best().id());
+        return new Active(teacherId, subjectId, studentIds, built);
     }
 
     static CancellationInput withMakeUp(TimetableLesson lesson) {

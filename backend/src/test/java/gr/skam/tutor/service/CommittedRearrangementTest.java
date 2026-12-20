@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static gr.skam.tutor.service.ActiveTimetableFixtures.withMakeUp;
 import static gr.skam.tutor.service.ActiveTimetableFixtures.withoutMakeUp;
+import static gr.skam.tutor.service.SeenWeeks.timesOf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -88,6 +89,7 @@ class CommittedRearrangementTest {
                 "Αρχαία", "Άννα", "Γαλάτσι",
                 List.of(new TimetableSeat(active.anna(), "Άννα", 3)));
         assertThat(week).isEqualTo(new RearrangedWeek(THIS_WEEK,
+                timesOf(active.built().best().lessons()),
                 List.of(active.lessonOfNikos(), madeUp, active.lessonOfEleni()),
                 List.of(new LessonChange(usual, DayOfWeek.THURSDAY, FIVE, SIX)),
                 List.of(), List.of(), true));
@@ -100,6 +102,7 @@ class CommittedRearrangementTest {
                 withoutMakeUp(active.lessonOfNikos()));
 
         assertThat(week).isEqualTo(new RearrangedWeek(THIS_WEEK,
+                timesOf(active.built().best().lessons()),
                 List.of(active.lessonOfEleni()), List.of(), List.of(), List.of(), true));
     }
 

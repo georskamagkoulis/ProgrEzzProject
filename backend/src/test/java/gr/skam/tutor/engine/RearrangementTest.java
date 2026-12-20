@@ -5,6 +5,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -96,6 +97,21 @@ class RearrangementTest {
 
     private static WeekMoment tuesdayAt(int hour, int minute) {
         return new WeekMoment(DayOfWeek.TUESDAY, LocalTime.of(hour, minute));
+    }
+
+    /** Made up on Wednesday and cancelled again: Tuesday is free, but she missed it already. */
+    @Test
+    void aLessonCancelledAgainAvoidsTheDaysItMissed() {
+        PlacedLesson madeUp = lessonOf(1, GALATSI, wed(16, 17), 2);
+        ScheduleProblem week = week(student(1, tue(16, 17), wed(16, 17)));
+
+        Rearrangement again = rearranger.rearrange(change(week, List.of(madeUp),
+                new Cancellation(madeUp, true, Set.of(DayOfWeek.TUESDAY))));
+        Rearrangement first = rearranger.rearrange(change(week, List.of(madeUp),
+                withMakeUp(madeUp)));
+
+        assertThat(again.noMakeUp()).containsExactly(madeUp);
+        assertThat(first.makeUps()).containsExactly(new LessonMove(madeUp, tue(16, 17)));
     }
 
     /**

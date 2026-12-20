@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import gr.skam.tutor.dto.LessonChange;
+import gr.skam.tutor.dto.LessonTime;
 import gr.skam.tutor.dto.RearrangedWeek;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
@@ -58,6 +59,8 @@ class RearrangedWeeksTest {
                         Map.of(5L, "Γαλάτσι")));
 
         assertThat(shown).isEqualTo(new RearrangedWeek(MONDAY,
+                List.of(new LessonTime(71L, DayOfWeek.TUESDAY, FOUR, FIVE),
+                        new LessonTime(72L, DayOfWeek.TUESDAY, FIVE, SIX)),
                 List.of(shown(72, "Λατινικά", FOUR, FIVE, 1)), List.of(),
                 List.of(new LessonChange(shown(72, "Λατινικά", FIVE, SIX, 2),
                         DayOfWeek.TUESDAY, FOUR, FIVE)),

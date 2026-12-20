@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import gr.skam.tutor.dto.LessonChange;
+import gr.skam.tutor.dto.LessonTime;
 import gr.skam.tutor.dto.RearrangedWeek;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
@@ -53,12 +54,22 @@ final class RearrangedWeeks {
                 .forEach(move -> idsThisWeek.put(
                         new Place(move.lesson().hostLearnerId(), move.to()),
                         usualIds.get(Place.of(move.lesson()))));
-        return new RearrangedWeek(weekStart,
+        return new RearrangedWeek(weekStart, timesOf(active),
                 lessons(week.lessons(), idsThisWeek, names),
                 changes(week.makeUps(), usualIds, names),
                 changes(week.moves(), usualIds, names),
                 lessons(week.noMakeUp(), usualIds, names),
                 week.provenBest());
+    }
+
+    /** When each lesson takes place. */
+    static List<LessonTime> timesOf(List<ActiveLesson> lessons) {
+        return lessons.stream()
+                .map(lesson -> {
+                    WeekWindow time = lesson.lesson().time();
+                    return new LessonTime(lesson.id(), time.day(), time.start(), time.end());
+                })
+                .toList();
     }
 
     private static List<LessonChange> changes(List<LessonMove> moves, Map<Place, Long> ids,
@@ -78,12 +89,17 @@ final class RearrangedWeeks {
 
     private static TimetableLesson lesson(PlacedLesson lesson, Map<Place, Long> ids,
             NameBook names) {
+        return lesson(ids.get(Place.of(lesson)), lesson, names);
+    }
+
+    /** One lesson to show: its id in the active timetable, and today's names. */
+    static TimetableLesson lesson(Long id, PlacedLesson lesson, NameBook names) {
         WeekWindow time = lesson.time();
         List<TimetableSeat> seats = lesson.seats().stream()
                 .map(seat -> new TimetableSeat(seat.learnerId(),
                         names.student(seat.learnerId()), seat.preferenceRank()))
                 .toList();
-        return new TimetableLesson(ids.get(Place.of(lesson)), time.day(), time.start(),
+        return new TimetableLesson(id, time.day(), time.start(),
                 time.end(), names.subject(lesson.subjectId()),
                 names.student(lesson.hostLearnerId()), names.region(lesson.regionId()), seats);
     }

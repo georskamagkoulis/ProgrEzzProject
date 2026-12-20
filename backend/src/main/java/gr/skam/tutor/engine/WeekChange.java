@@ -13,7 +13,8 @@ import java.util.Set;
  * @param week the teacher's data as it is now: offered hours, students and their preferences,
  *             travel, the tutoring school and forbidden times (locks are for builds and are
  *             ignored here, and so are the lesson lengths: each lesson keeps its own)
- * @param timetable the lessons of the active timetable
+ * @param timetable the lessons of the week as it stands: those of the active timetable, with
+ *                  the changes already made this week
  * @param cancellations the cancelled lessons, each one of {@code timetable}, no lesson twice
  * @param makeupHours the spare hours of the teacher and the students, only for the lessons
  *                    made up

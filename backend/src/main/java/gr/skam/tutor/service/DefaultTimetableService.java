@@ -9,6 +9,7 @@ import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.repository.ActiveTimetableRepository;
 import gr.skam.tutor.repository.SavedTimetableRepository;
 import gr.skam.tutor.repository.TeacherRepository;
+import gr.skam.tutor.repository.WeekLessonChangeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +21,16 @@ class DefaultTimetableService implements TimetableService {
     private final SavedTimetableRepository timetables;
     private final ActiveTimetableRepository choices;
     private final SavedTimetableReader reader;
+    private final WeekLessonChangeRepository changes;
 
     DefaultTimetableService(TeacherRepository teachers, SavedTimetableRepository timetables,
-            ActiveTimetableRepository choices, SavedTimetableReader reader) {
+            ActiveTimetableRepository choices, SavedTimetableReader reader,
+            WeekLessonChangeRepository changes) {
         this.teachers = teachers;
         this.timetables = timetables;
         this.choices = choices;
         this.reader = reader;
+        this.changes = changes;
     }
 
     @Override
@@ -40,8 +44,16 @@ class DefaultTimetableService implements TimetableService {
             throw new ResourceNotFoundException("timetable " + timetableId);
         }
         choices.findById(teacherId).ifPresentOrElse(
-                choice -> choice.switchTo(timetableId),
+                choice -> switchTo(choice, timetableId),
                 () -> choices.save(new ActiveTimetable(teacherId, timetableId)));
+    }
+
+    /** The changed weeks of the earlier timetable go: they would return if it were chosen again. */
+    private void switchTo(ActiveTimetable choice, Long timetableId) {
+        if (!choice.getTimetableId().equals(timetableId)) {
+            changes.deleteByTimetable(choice.getTimetableId());
+            choice.switchTo(timetableId);
+        }
     }
 
     @Override

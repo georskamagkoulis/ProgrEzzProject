@@ -2,10 +2,12 @@ package gr.skam.tutor.service;
 
 import gr.skam.tutor.dto.CancellationsInput;
 import gr.skam.tutor.dto.RearrangedWeek;
+import gr.skam.tutor.dto.SeenWeek;
 import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
+import gr.skam.tutor.exception.WeekChangedException;
 
 /** Rearranges one week of the active timetable when lessons are cancelled. */
 public interface RearrangementService {
@@ -16,8 +18,9 @@ public interface RearrangementService {
      * nothing. Works on the data stored now, read as one snapshot before the engine starts; no
      * database connection is held while it runs.
      *
-     * <p>In the current week, lessons that have already started stay as they are. The limit of
-     * two counts the cancellations of one call: earlier calls for the same week are not known.
+     * <p>In the current week, lessons that have already started stay as they are. If changes
+     * of the week were confirmed earlier, it starts from the week as they left it, and their
+     * cancellations count towards the limit of two.
      *
      * <p>The teacher's locks are for builds and are ignored here: a locked lesson may move on a day
      * with a cancellation. If deletions took lessons or students out of the active timetable
@@ -28,8 +31,9 @@ public interface RearrangementService {
      * @return the proposed week, with names
      * @throws NullPointerException if an argument is {@code null}
      * @throws InvalidScheduleDataException if a part is missing, the week does not start on a
-     *         Monday, there are more than two cancellations, or a lesson is repeated or has
-     *         already started (as every lesson of a past week has)
+     *         Monday, it would have more than two cancellations, or a lesson is repeated, no
+     *         longer takes place this week or has already started (as every lesson of a
+     *         past week has)
      * @throws ResourceNotFoundException if the teacher is unknown or has no active timetable,
      *         or a cancelled lesson is not in it
      * @throws ScheduleNotReadyException if the teacher's hours, the lesson lengths, the
@@ -41,4 +45,25 @@ public interface RearrangementService {
      *         engine found no week within its work limit
      */
     RearrangedWeek rearrange(Long teacherId, CancellationsInput input);
+
+    /**
+     * Saves the week the teacher saw proposed, for that week only. Works the proposal out again
+     * from the data stored now and saves it only if it is the one the teacher saw: nobody is
+     * told a time the teacher did not approve. What has begun is judged once, at the start of
+     * the call.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @param input the same cancellations the proposal was made for; must not be {@code null}
+     * @param seen the week before and after, as the proposal showed it; must not be
+     *             {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws WeekChangedException if the week is not the one the proposal started from (after
+     *         a double press it never is), the proposal would be another one now, or the
+     *         data changed while it was worked out; nothing is saved
+     * @throws InvalidScheduleDataException as for {@link #rearrange}
+     * @throws ResourceNotFoundException as for {@link #rearrange}
+     * @throws ScheduleNotReadyException as for {@link #rearrange}
+     * @throws NoScheduleFoundException as for {@link #rearrange}
+     */
+    void confirm(Long teacherId, CancellationsInput input, SeenWeek seen);
 }

@@ -22,7 +22,8 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>a lesson made up may also take the spare hours, where each student needs a preference
  *       or a spare window of their own ({@link MakeupHours}), but only on another day than its
- *       own: a student who cannot come one day is not asked again that day;</li>
+ *       own or one it already missed: a student who cannot come one day is not asked again
+ *       that day;</li>
  *   <li>another lesson moves only on its own day, and only if a lesson of that day is
  *       cancelled: a cancellation changes nothing on the days it does not touch;</li>
  *   <li>and only to a time no student likes less: by today's preferences, each one's rank
@@ -67,6 +68,7 @@ final class WeekTimes {
             return times;
         }
         WeekWindow own = lesson.time();
+        Set<DayOfWeek> missed = missedDays(lesson);
         BitSet allowed = makeUp ? withSpare : offered;
         int length = own.endSlot() - own.startSlot();
         int step = WeekWindow.SLOTS_PER_START;
@@ -74,13 +76,24 @@ final class WeekTimes {
         for (int start = allowed.nextSetBit(first); start >= 0;
                 start = allowed.nextSetBit(start + 1)) {
             // A make-up goes to another day; any other lesson stays on its own day.
-            boolean sameDay = WeekWindow.dayOf(start) == own.day();
+            DayOfWeek day = WeekWindow.dayOf(start);
+            boolean sameDay = day == own.day();
             if (start % step == 0 && start != own.startSlot() && sameDay != makeUp
+                    && !missed.contains(day)
                     && allowed.nextClearBit(start) >= start + length) {
                 at(lesson, start, start + length, makeUp).ifPresent(times::add);
             }
         }
         return times;
+    }
+
+    /** The days a cancelled lesson must avoid besides its own; none for any other lesson. */
+    private Set<DayOfWeek> missedDays(PlacedLesson lesson) {
+        return change.cancellations().stream()
+                .filter(cancellation -> cancellation.lesson().equals(lesson))
+                .findFirst()
+                .map(Cancellation::missedDays)
+                .orElse(Set.of());
     }
 
     /** Not begun, and a make-up or on a day with a cancellation. */
