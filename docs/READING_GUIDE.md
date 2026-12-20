@@ -23,7 +23,7 @@
 ### Τα στρώματα (layers)
 
 ```
-  βάση (SQL, Flyway)          db/migration/V1..V10
+  βάση (SQL, Flyway)          db/migration/V1..V11
         │
   entity + repository         tutor/entity, tutor/repository     (JPA)
         │
@@ -47,7 +47,7 @@
 | Διάβασε | Τι να προσέξεις |
 |---|---|
 | `resources/db/migration/V1__schema.sql` | Οι πίνακες και οι **constraints** (`check`, `unique`, FK με `on delete cascade`). Πολλοί κανόνες ελέγχονται εδώ, όχι μόνο στη Java. |
-| `V2` έως `V10` | Πώς μεγάλωσε το schema. Μια migration που έχει τρέξει **δεν αλλάζει ποτέ**· κάθε αλλαγή μπαίνει σε νέο αρχείο. |
+| `V2` έως `V11` | Πώς μεγάλωσε το schema. Μια migration που έχει τρέξει **δεν αλλάζει ποτέ**· κάθε αλλαγή μπαίνει σε νέο αρχείο. |
 | `tutor/entity/Teacher`, `Student`, `Enrollment`, `TimePreference`, `TeacherTimeWindow`, `TravelTime`, `Region` | Πώς οι πίνακες γίνονται κλάσεις. Δες τον `protected` κενό constructor (τον θέλει η JPA) και ότι δεν υπάρχουν public setters. |
 | `entity/WeeklyInterval`, `OfferedHours` | «Ώρες που προσφέρονται» = ώρες εργασίας μείον δεσμευμένες ώρες. |
 | `entity/Region`, `StudentContact` | GDPR στην πράξη: μόνο **περιοχή**, ποτέ διεύθυνση· ελάχιστα στοιχεία επικοινωνίας. |
@@ -213,6 +213,15 @@ RearrangementService.confirm(teacherId, input, seen)
 3. `web/ConstraintConflict`: τι σημαίνει όταν αρνείται η ίδια η βάση.
 4. `service/Teachers.lock`: γιατί το ζητούν και η εγγραφή μαθητή και η διαγραφή αντικειμένου.
 5. Tests: `TeacherApiTest`, ειδικά το `anotherTeachersIdsDoNotExist` και όσα χρησιμοποιούν το `AtOnce`.
+
+### 5ε. Η φόρμα του μαθητή (στάδιο 4γ)
+1. `V11__student_form.sql`: γιατί το link του καθηγητή αποθηκεύεται αυτούσιο και το προσωπικό μόνο ως hash.
+2. `web/StudentFormController` → `service/DefaultStudentFormService`: φόρμα, υποβολή, αλλαγή απάντησης.
+3. `service/OpenForms.lockForAnswer`: γιατί το link ελέγχεται δύο φορές, πριν και μετά το κλείδωμα.
+4. `Student.startOver` και το `flush` στο `StudentRegistration.change`: το Hibernate γράφει πρώτα τα INSERT και μετά τα DELETE.
+5. `answers_version` (V11, `BuildStamps`): πώς ξέρει ο καθηγητής ότι μια απάντηση άλλαξε μετά το πρόγραμμα, χωρίς σύγκριση ωρών.
+6. `config/RequestLimits`, `RequestCounter`: όρια ανά διεύθυνση, πριν από κάθε άλλη δουλειά.
+7. Tests: `FormApiTest`, `AnswerAfterTimetableTest`, `ChangeWhileSolvingTest`, `RequestLimitsApiTest`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 
