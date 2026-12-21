@@ -28,7 +28,7 @@ class CheapestFirstTest {
         Alternative sameStepsMoreTravel = paying(0, 6, 10);
 
         assertThat(List.of(aloneMore, sameStepsMoreTravel, fewerSteps, travelsLess).stream()
-                .sorted(DefaultScheduleService.CHEAPEST_FIRST)
+                .sorted(Trades.CHEAPEST_FIRST)
                 .toList())
                 .containsExactly(fewerSteps, travelsLess, sameStepsMoreTravel, aloneMore);
     }

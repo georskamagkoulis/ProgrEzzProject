@@ -1,15 +1,16 @@
 package gr.skam.tutor.service;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import gr.skam.tutor.dto.Alternative;
+import gr.skam.tutor.dto.SetAsideLock;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
-import gr.skam.tutor.dto.Trade;
 import gr.skam.tutor.engine.LessonLock;
 import gr.skam.tutor.engine.PlacedLesson;
 import gr.skam.tutor.engine.Schedule;
@@ -35,13 +36,6 @@ class DefaultScheduleService implements ScheduleService {
     // How many alternatives the button gives; more only when the teacher asks (decision Μ).
     private static final int ALTERNATIVES_SHOWN = 2;
 
-    // Visible for testing.
-    /** Alternatives cheapest first, weight by weight in the engine's order. */
-    static final Comparator<Alternative> CHEAPEST_FIRST = Comparator
-            .comparingInt((Alternative alternative) -> alternative.pays().lessonsAlone())
-            .thenComparingInt(alternative -> alternative.pays().preferenceSteps())
-            .thenComparingInt(alternative -> alternative.pays().travelMinutes());
-
     private final ScheduleInputReader reader;
     private final Scheduler scheduler;
     private final TimetableDrafts drafts;
@@ -55,29 +49,56 @@ class DefaultScheduleService implements ScheduleService {
 
     @Override
     public TimetableChoices generate(Long teacherId) {
+        return generate(teacherId, choices -> {
+            // Nobody looks at the parts: the whole build is the answer.
+        });
+    }
+
+    @Override
+    public TimetableChoices generate(Long teacherId, Consumer<TimetableChoices> progress) {
+        Objects.requireNonNull(progress, "progress");
         ScheduleInputReader.Input input = reader.read(teacherId);
         ScheduleProblem problem = input.problem();
         List<Schedule> built = new ArrayList<>(List.of(scheduler.schedule(problem)));
-        for (int i = 0; i < ALTERNATIVES_SHOWN; i++) {
-            Optional<Schedule> alternative = scheduler.alternative(problem, built);
-            if (alternative.isEmpty()) {
-                // None differs enough, or the work ran out: the next one, which must differ from
-                // even more timetables, would most likely find none either.
-                break;
-            }
-            built.add(alternative.get());
-        }
-        List<Timetable> saved = drafts.replaceDrafts(teacherId, built,
-                input.stamp());
-        Score best = built.getFirst().score();
-        List<Alternative> alternatives = IntStream.range(1, built.size())
-                .mapToObj(i -> new Alternative(saved.get(i), pays(best, built.get(i).score())))
-                .sorted(CHEAPEST_FIRST)
-                .toList();
+        List<Timetable> saved = new ArrayList<>(
+                drafts.replaceDrafts(teacherId, built, input.stamp()));
         // Every timetable of the build is solved on the same problem, so all set aside the same
         // locks as the best.
-        return new TimetableChoices(saved.getFirst(), alternatives,
-                SetAsideLocks.of(built.getFirst().setAsideLocks(), input.locks()));
+        List<SetAsideLock> setAside = SetAsideLocks.of(built.getFirst().setAsideLocks(),
+                input.locks());
+        TimetableChoices choices = choices(saved, built, setAside);
+        progress.accept(choices);
+        while (built.size() <= ALTERNATIVES_SHOWN) {
+            Optional<Schedule> alternative = scheduler.alternative(problem, built);
+            // None differs enough, or the work ran out: the next one, which must differ from
+            // even more timetables, would most likely find none either.
+            if (alternative.isEmpty()) {
+                break;
+            }
+            // Refused if the build changed since its best was saved: the teacher builds again.
+            saved.add(drafts.addAlternative(teacherId,
+                    new TimetableDrafts.Build(ids(saved), built, input.stamp()),
+                    alternative.get()));
+            built.add(alternative.get());
+            choices = choices(saved, built, setAside);
+            progress.accept(choices);
+        }
+        return choices;
+    }
+
+    private static List<Long> ids(List<Timetable> saved) {
+        return saved.stream().map(Timetable::id).toList();
+    }
+
+    private static TimetableChoices choices(List<Timetable> saved, List<Schedule> built,
+            List<SetAsideLock> setAside) {
+        Score best = built.getFirst().score();
+        List<Alternative> alternatives = IntStream.range(1, built.size())
+                .mapToObj(i -> new Alternative(saved.get(i),
+                        Trades.pays(best, built.get(i).score())))
+                .sorted(Trades.CHEAPEST_FIRST)
+                .toList();
+        return new TimetableChoices(saved.getFirst(), alternatives, setAside);
     }
 
     @Override
@@ -93,7 +114,7 @@ class DefaultScheduleService implements ScheduleService {
         found.ifPresent(alternative -> refuseIfALockOfTheBestIsSetAside(best, alternative));
         return found.map(alternative -> new Alternative(
                 drafts.addAlternative(teacherId, build, alternative),
-                pays(best.score(), alternative.score())));
+                Trades.pays(best.score(), alternative.score())));
     }
 
     /**
@@ -124,10 +145,4 @@ class DefaultScheduleService implements ScheduleService {
         return lesson.seats().stream().map(Seat::learnerId).sorted().toList();
     }
 
-    private static Trade pays(Score best, Score alternative) {
-        return new Trade(
-                Math.toIntExact(alternative.groupingCost() - best.groupingCost()),
-                Math.toIntExact(alternative.preferenceCost() - best.preferenceCost()),
-                Math.toIntExact(alternative.travelMinutes() - best.travelMinutes()));
-    }
 }

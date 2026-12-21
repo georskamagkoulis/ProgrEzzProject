@@ -19,6 +19,8 @@ public enum ErrorCode {
     SUBJECT_IN_USE,
     /** Something the request relies on changed at the same moment; load it and try again. */
     CHANGED_MEANWHILE,
+    /** Data the timetable needs is missing; the readiness report says which. */
+    NOT_READY,
     /** The teacher has as many students as the form accepts. */
     FORM_FULL,
     /**

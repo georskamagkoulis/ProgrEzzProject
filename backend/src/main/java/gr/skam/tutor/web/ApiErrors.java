@@ -8,6 +8,7 @@ import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.FormPausedException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
+import gr.skam.tutor.exception.ScheduleNotReadyException;
 import gr.skam.tutor.exception.SubjectInUseException;
 import jakarta.validation.ConstraintViolation;
 import org.slf4j.Logger;
@@ -56,11 +57,24 @@ class ApiErrors extends ResponseEntityExceptionHandler {
         return answer;
     }
 
-    @ExceptionHandler({FormFullException.class, FormPausedException.class})
-    ProblemDetail formRefuses(RuntimeException refusal) {
-        LOG.warn("Refused: {}", refusal.getMessage());
-        return problem(HttpStatus.CONFLICT, refusal instanceof FormPausedException
-                ? ErrorCode.FORM_PAUSED : ErrorCode.FORM_FULL);
+    /** Refusals the client can act on; their messages hold ids only. */
+    @ExceptionHandler({FormFullException.class, FormPausedException.class,
+            ScheduleNotReadyException.class})
+    ProblemDetail refused(RuntimeException refusal) {
+        ErrorCode code = switch (refusal) {
+            case FormPausedException paused -> ErrorCode.FORM_PAUSED;
+            case FormFullException full -> ErrorCode.FORM_FULL;
+            case ScheduleNotReadyException notReady -> ErrorCode.NOT_READY;
+            default -> throw new IllegalStateException("No code for " + refusal.getClass(),
+                    refusal);
+        };
+        // A paused or full form may be someone trying emails: worth a look in the log.
+        if (code == ErrorCode.NOT_READY) {
+            LOG.info("Refused: {}", refusal.getMessage());
+        } else {
+            LOG.warn("Refused: {}", refusal.getMessage());
+        }
+        return problem(HttpStatus.CONFLICT, code);
     }
 
     @ExceptionHandler

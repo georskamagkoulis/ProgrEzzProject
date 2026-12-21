@@ -48,7 +48,8 @@ class SavedTimetableReader {
                 .map(timetable -> timetable(timetable, names.of(teacherId)));
     }
 
-    private static Timetable timetable(SavedTimetable timetable, NameBook names) {
+    /** A saved timetable with the names of the book; also for {@link SavedBuildReader}. */
+    static Timetable timetable(SavedTimetable timetable, NameBook names) {
         List<TimetableLesson> lessons = timetable.getLessons().stream()
                 .map(lesson -> lesson(lesson, names))
                 .toList();

@@ -55,7 +55,6 @@ final class SavedSchedules {
      * are listed.
      */
     static Schedule toEngine(SavedTimetable saved) {
-        SavedScore score = saved.getScore();
         List<PlacedLesson> lessons = saved.getLessons().stream()
                 .map(SavedSchedules::lesson)
                 .toList();
@@ -63,9 +62,14 @@ final class SavedSchedules {
                 .map(gap -> new UnplacedLesson(gap.studentId(), gap.subjectId(),
                         gap.missingLessons()))
                 .toList();
-        return new Schedule(lessons, gaps, new Score(score.placementCost(),
-                score.groupingCost(), score.preferenceCost(), score.travelMinutes()),
-                saved.isProvenBest(), List.of());
+        return new Schedule(lessons, gaps, score(saved), saved.isProvenBest(), List.of());
+    }
+
+    /** The score the engine gave the timetable when it was saved. */
+    static Score score(SavedTimetable saved) {
+        SavedScore score = saved.getScore();
+        return new Score(score.placementCost(), score.groupingCost(), score.preferenceCost(),
+                score.travelMinutes());
     }
 
     private static void addLesson(SavedTimetable timetable, PlacedLesson lesson) {
