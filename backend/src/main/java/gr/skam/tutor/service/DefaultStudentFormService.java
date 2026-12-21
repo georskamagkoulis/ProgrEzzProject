@@ -1,7 +1,5 @@
 package gr.skam.tutor.service;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.util.Objects;
 
 import gr.skam.tutor.dto.AnswerLink;
@@ -22,15 +20,15 @@ class DefaultStudentFormService implements StudentFormService {
     private final StudentFormReader reader;
     private final StudentRegistration registration;
     private final AnswerLinks links;
-    private final Clock clock;
+    private final FormEmails emails;
 
     DefaultStudentFormService(OpenForms openForms, StudentFormReader reader,
-            StudentRegistration registration, AnswerLinks links, Clock clock) {
+            StudentRegistration registration, AnswerLinks links, FormEmails emails) {
         this.openForms = openForms;
         this.reader = reader;
         this.registration = registration;
         this.links = links;
-        this.clock = clock;
+        this.emails = emails;
     }
 
     @Override
@@ -43,8 +41,8 @@ class DefaultStudentFormService implements StudentFormService {
     public AnswerLink submit(String formToken, FormAnswer answer) {
         StudentInput input = Objects.requireNonNull(answer.student(), "student");
         Long teacherId = openForms.lockForAnswer(formToken);
-        Student student = registration.register(teacherId, input, requireConfirmation(answer));
-        student.confirm(Instant.now(clock));
+        Student student = registration.registerFromForm(teacherId, input,
+                requireConfirmation(answer), () -> emails.checkNew(teacherId, input.email()));
         return links.giveTo(student);
     }
 
@@ -61,12 +59,10 @@ class DefaultStudentFormService implements StudentFormService {
         StudentInput input = Objects.requireNonNull(answer.student(), "student");
         AnswerLinks.Owner owner = links.lockAndFind(answerToken);
         Student student = owner.student();
-        if (student.isConfirmed()) {
-            registration.change(owner.teacherId(), student, input, new Problems());
-        } else {
-            registration.change(owner.teacherId(), student, input, requireConfirmation(answer));
-            student.confirm(Instant.now(clock));
-        }
+        Long teacherId = owner.teacherId();
+        Problems problems = student.isConfirmed() ? new Problems() : requireConfirmation(answer);
+        registration.change(teacherId, student, input, problems,
+                () -> emails.checkChange(teacherId, student, input.email()));
     }
 
     private static Problems requireConfirmation(FormAnswer answer) {

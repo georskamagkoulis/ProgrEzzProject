@@ -242,6 +242,15 @@ public class Student {
     }
 
     /**
+     * Returns the student's email, so callers need not reach into {@link StudentContact}.
+     *
+     * @return the email, normalized as {@link Emails#normalize} does; never {@code null}
+     */
+    public String getEmail() {
+        return contact.email();
+    }
+
+    /**
      * Returns the student's name, so callers need not reach into {@link StudentContact}.
      *
      * @return the full name, never {@code null}

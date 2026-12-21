@@ -10,7 +10,9 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import gr.skam.tutor.web.ErrorCode;
 import jakarta.servlet.FilterChain;
@@ -31,7 +33,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * of a path is open there and unlimited here.
  *
  * <p>Many phones can share one address (mobile networks, a school), so the limits are far
- * above what one person needs.
+ * above what one person needs. Each rule counts in a memory of its own: filling the memory of
+ * one cannot block the others.
+ *
+ * <p>An IPv6 customer gets a network, and may get a site of many networks: a network counts
+ * as one address, and its site has ten times the limit. A site over its limit is refused before
+ * its network is counted, so it adds no more networks to the memory. Many sites or many IPv4
+ * addresses can still fill it, and then newcomers wait (see {@link RequestCounter}): a limit in
+ * the reverse proxy in front of the application is still needed.
  */
 class RequestLimits extends OncePerRequestFilter {
 
@@ -41,6 +50,10 @@ class RequestLimits extends OncePerRequestFilter {
     private static final Duration HOUR = Duration.ofHours(1);
     // An IPv6 customer gets a whole network of addresses, the same in the first 8 bytes.
     private static final int IPV6_NETWORK_BYTES = 8;
+    // A customer may get a site of many networks, the same in the first 6 bytes.
+    private static final int IPV6_SITE_BYTES = 6;
+    // A site may be a school or a company, with many people behind it.
+    private static final int SITE_FACTOR = 10;
 
     private static final List<Rule> RULES = List.of(
             // Each code replaces the last and sends an email: see also LoginCodes.
@@ -52,14 +65,27 @@ class RequestLimits extends OncePerRequestFilter {
             new Rule("read", matcher(HttpMethod.GET, "/api/form/*"), 300, HOUR),
             new Rule("read", matcher(HttpMethod.GET, "/api/answer"), 300, HOUR));
 
-    private final RequestCounter counter;
+    private final Map<String, RequestCounter> countersByRule;
 
     RequestLimits(Clock clock) {
-        this.counter = new RequestCounter(clock);
+        this.countersByRule = RULES.stream()
+                .map(Rule::name)
+                .distinct()
+                .collect(Collectors.toUnmodifiableMap(name -> name,
+                        name -> new RequestCounter(clock)));
     }
 
     /** At most {@code max} matching requests of one address in a period. */
     private record Rule(String name, RequestMatcher matcher, int max, Duration period) {
+    }
+
+    /**
+     * Who asks: an address, or the network of an IPv6 one with the site it belongs to.
+     *
+     * @param key the address, or the network in hex
+     * @param site the site in hex, only for IPv6
+     */
+    private record Asker(String key, Optional<String> site) {
     }
 
     private static RequestMatcher matcher(HttpMethod method, String path) {
@@ -91,26 +117,39 @@ class RequestLimits extends OncePerRequestFilter {
         return RULES.stream()
                 .filter(rule -> rule.matcher().matches(request))
                 .findFirst()
-                .flatMap(rule -> counter.count(
-                        rule.name() + ' ' + network(request.getRemoteAddr()), rule.max(),
-                        rule.period()));
+                .flatMap(rule -> waitFor(rule, asker(request.getRemoteAddr())));
     }
 
-    /** The address, or for IPv6 the network it belongs to. */
-    private static String network(String address) {
-        if (address.indexOf(':') < 0) {
-            return address;
+    private Optional<Duration> waitFor(Rule rule, Asker asker) {
+        RequestCounter counter = countersByRule.get(rule.name());
+        Optional<Duration> siteWait = asker.site().flatMap(site ->
+                counter.count(site, rule.max() * SITE_FACTOR, rule.period()));
+        return siteWait.isPresent()
+                ? siteWait : counter.count(asker.key(), rule.max(), rule.period());
+    }
+
+    private static Asker asker(String address) {
+        Asker asker = new Asker(address, Optional.empty());
+        if (address.indexOf(':') >= 0) {
+            try {
+                // An address in digits is only parsed; nothing is looked up.
+                InetAddress parsed = InetAddress.getByName(address);
+                byte[] bytes = parsed.getAddress();
+                asker = parsed instanceof Inet6Address
+                        ? new Asker(prefix(bytes, IPV6_NETWORK_BYTES),
+                                Optional.of(prefix(bytes, IPV6_SITE_BYTES)))
+                        : new Asker(parsed.getHostAddress(), Optional.empty());
+            } catch (UnknownHostException e) {
+                // Not an address: counted as it is written.
+                asker = new Asker(address, Optional.empty());
+            }
         }
-        try {
-            // An address in digits is only parsed; nothing is looked up.
-            InetAddress parsed = InetAddress.getByName(address);
-            return parsed instanceof Inet6Address
-                    ? HexFormat.of().formatHex(
-                            Arrays.copyOf(parsed.getAddress(), IPV6_NETWORK_BYTES))
-                    : parsed.getHostAddress();
-        } catch (UnknownHostException e) {
-            return address;
-        }
+        return asker;
+    }
+
+    /** The first bytes in hex: a network and a site never have the same key. */
+    private static String prefix(byte[] address, int bytes) {
+        return HexFormat.of().formatHex(Arrays.copyOf(address, bytes));
     }
 
     /** The same form as the answers of {@code ApiErrors}, which sees only controllers. */

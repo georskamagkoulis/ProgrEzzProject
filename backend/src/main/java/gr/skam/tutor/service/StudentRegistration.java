@@ -2,7 +2,6 @@ package gr.skam.tutor.service;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.function.Predicate;
 
 import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
@@ -43,7 +42,7 @@ class StudentRegistration {
     }
 
     /**
-     * Adds a student.
+     * Adds a student; an email already a student's is reported with every other problem.
      *
      * @param problems what the caller already found wrong, to be reported together
      * @return the saved student
@@ -53,10 +52,35 @@ class StudentRegistration {
         // reported as a duplicate email.
         Teacher teacher = Teachers.lock(teachers, teacherId);
         problems.validate(validator, input);
-        flagTakenEmail(problems, input, email ->
-                students.existsByTeacherIdAndContactEmail(teacherId, email));
-        StudentChecks.Resolved resolved = checks.resolve(problems, teacherId, input);
+        String email = input.email();
+        if (email != null && !email.isBlank() && students.existsByTeacherIdAndContactEmail(
+                teacherId, Emails.normalize(email))) {
+            problems.add("email", ProblemCode.DUPLICATE);
+        }
+        return save(teacher, input, checks.resolve(problems, teacherId, input));
+    }
 
+    /**
+     * Adds a student who filled in the form, and records the confirmation. The email is
+     * checked last, by {@code checkEmail}, only when nothing else is wrong: an answer refused
+     * anyway must not tell whether an email is a student's.
+     *
+     * @param problems what the caller already found wrong, to be reported together
+     * @param checkEmail checks the email, with the teacher's row locked; may throw
+     * @return the saved student
+     */
+    Student registerFromForm(Long teacherId, StudentInput input, Problems problems,
+            Runnable checkEmail) {
+        Teacher teacher = Teachers.lock(teachers, teacherId);
+        problems.validate(validator, input);
+        StudentChecks.Resolved resolved = checks.resolve(problems, teacherId, input);
+        checkEmail.run();
+        Student student = save(teacher, input, resolved);
+        student.confirm(Instant.now(clock));
+        return student;
+    }
+
+    private Student save(Teacher teacher, StudentInput input, StudentChecks.Resolved resolved) {
         Student student = new Student(teacher,
                 new StudentContact(input.fullName(), input.email()), input.grade(),
                 resolved.region(), Instant.now(clock));
@@ -69,19 +93,24 @@ class StudentRegistration {
      * lesson of the active timetable may be at the student's home, and a new region without
      * travel times would stop the teacher from cancelling any lesson.
      *
-     * <p>The caller has locked the teacher's row, and only then loaded the student.
+     * <p>The caller has locked the teacher's row, and only then loaded the student. As in
+     * {@link #registerFromForm}, the email is checked last. A confirmation the caller asked
+     * for is recorded, even with the same answer.
      *
      * @param problems what the caller already found wrong, to be reported together
+     * @param checkEmail checks the email, with the teacher's row locked; may throw
      */
-    void change(Long teacherId, Student student, StudentInput input, Problems problems) {
+    void change(Long teacherId, Student student, StudentInput input, Problems problems,
+            Runnable checkEmail) {
         problems.validate(validator, input);
-        Long studentId = student.getId();
-        flagTakenEmail(problems, input, email ->
-                students.existsByTeacherIdAndContactEmailAndIdNot(teacherId, email, studentId));
         if (input.regionId() != null && !input.regionId().equals(student.getRegionId())) {
             problems.add("regionId", ProblemCode.CANNOT_CHANGE);
         }
         StudentChecks.Resolved resolved = checks.resolve(problems, teacherId, input);
+        checkEmail.run();
+        if (!student.isConfirmed()) {
+            student.confirm(Instant.now(clock));
+        }
 
         if (StudentInputs.of(student).equals(input)) {
             // The same answer again, such as a double tap, is no change to tell the teacher of.
@@ -91,14 +120,6 @@ class StudentRegistration {
                 Teachers.require(teachers, teacherId).answerChanged());
         students.flush();
         fill(student, input, resolved);
-    }
-
-    private static void flagTakenEmail(Problems problems, StudentInput input,
-            Predicate<String> isTaken) {
-        String email = input.email();
-        if (email != null && !email.isBlank() && isTaken.test(Emails.normalize(email))) {
-            problems.add("email", ProblemCode.DUPLICATE);
-        }
     }
 
     private static void fill(Student student, StudentInput input,

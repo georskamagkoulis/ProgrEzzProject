@@ -16,12 +16,14 @@ class DefaultFormLinkService implements FormLinkService {
     private final TeacherRepository teachers;
     private final StudentFormRepository forms;
     private final Secrets secrets;
+    private final FormEmails emails;
 
     DefaultFormLinkService(TeacherRepository teachers, StudentFormRepository forms,
-            Secrets secrets) {
+            Secrets secrets, FormEmails emails) {
         this.teachers = teachers;
         this.forms = forms;
         this.secrets = secrets;
+        this.emails = emails;
     }
 
     @Override
@@ -44,6 +46,9 @@ class DefaultFormLinkService implements FormLinkService {
     public FormLink renew(Long teacherId) {
         StudentForm form = lockedForm(teacherId);
         form.renew(secrets.newToken());
+        // Whoever paused the form with the old link has no new one; a personal link has its own
+        // daily limit in FormEmails, which this does not reset.
+        emails.forget(teacherId);
         return view(form);
     }
 

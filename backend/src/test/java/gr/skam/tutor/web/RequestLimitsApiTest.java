@@ -83,6 +83,26 @@ class RequestLimitsApiTest {
                 .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
+    /**
+     * A customer may have a site of many IPv6 networks: together they get ten times the limit,
+     * so new networks cannot be used without end. Another site is not affected.
+     */
+    @Test
+    void theNetworksOfAnIpv6SiteCountTogetherWithAHigherLimit() {
+        for (int network = 0; network < 600; network++) {
+            post(siteNetwork(1, network), "/api/form/guess", "{}");
+        }
+
+        assertRefused(post(siteNetwork(1, 600), "/api/form/guess", "{}"),
+                HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(post(siteNetwork(2, 0), "/api/form/guess", "{}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    private static String siteNetwork(int site, int network) {
+        return "2001:db8:%x:%x::1".formatted(site + 0x100, network);
+    }
+
     /** The same phone, however its address is written. */
     @Test
     void anIpv4AddressWrittenAsIpv6CountsAsItself() {

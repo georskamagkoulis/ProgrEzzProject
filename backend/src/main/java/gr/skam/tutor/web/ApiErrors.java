@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.FormFullException;
+import gr.skam.tutor.exception.FormPausedException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.SubjectInUseException;
@@ -55,10 +56,11 @@ class ApiErrors extends ResponseEntityExceptionHandler {
         return answer;
     }
 
-    @ExceptionHandler
-    ProblemDetail formFull(FormFullException full) {
-        LOG.warn("Refused: {}", full.getMessage());
-        return problem(HttpStatus.CONFLICT, ErrorCode.FORM_FULL);
+    @ExceptionHandler({FormFullException.class, FormPausedException.class})
+    ProblemDetail formRefuses(RuntimeException refusal) {
+        LOG.warn("Refused: {}", refusal.getMessage());
+        return problem(HttpStatus.CONFLICT, refusal instanceof FormPausedException
+                ? ErrorCode.FORM_PAUSED : ErrorCode.FORM_FULL);
     }
 
     @ExceptionHandler

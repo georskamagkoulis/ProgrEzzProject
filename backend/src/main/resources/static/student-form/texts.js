@@ -69,6 +69,10 @@ export function failureText(status, code, retryAfter) {
         return "Έγιναν πολλές προσπάθειες από τη σύνδεσή σου. Δοκίμασε ξανά "
             + `${wait(retryAfter)}.`;
     }
+    if (code === "FORM_PAUSED") {
+        return "Η φόρμα σταμάτησε για σήμερα, γιατί έγιναν πολλές δοκιμές με emails. Μίλα με "
+            + "τον καθηγητή σου.";
+    }
     if (code === "FORM_FULL") {
         return "Η φόρμα δεν δέχεται άλλους μαθητές. Μίλα με τον καθηγητή σου.";
     }
