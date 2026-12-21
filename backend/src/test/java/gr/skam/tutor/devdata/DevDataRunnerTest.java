@@ -1,10 +1,9 @@
 package gr.skam.tutor.devdata;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.DefaultApplicationArguments;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** The guard that keeps made-up students out of a real database. No Spring needed. */
 class DevDataRunnerTest {
@@ -16,17 +15,12 @@ class DevDataRunnerTest {
         assertThat(DevDataRunner.isInMemory("jdbc:h2:file:./tutor")).isFalse();
     }
 
-    /**
-     * With a real database the runner must return before touching the dev data. It gets no
-     * DevData or schedule service at all here, so reaching {@code load()} would throw
-     * NullPointerException.
-     */
+    /** On a real database the dev profile would put made-up students and sign-in codes. */
     @Test
-    void aRealDatabaseGetsNoDevData() {
-        DevDataRunner runner = new DevDataRunner(null, null, null,
-                "jdbc:postgresql://localhost:5432/tutor");
-
-        assertThatCode(() -> runner.run(new DefaultApplicationArguments()))
-                .doesNotThrowAnyException();
+    void theDevProfileDoesNotStartOnARealDatabase() {
+        assertThatThrownBy(() -> new DevDataRunner(null, null, null,
+                "jdbc:postgresql://localhost:5432/tutor"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageNotContaining("postgresql");
     }
 }

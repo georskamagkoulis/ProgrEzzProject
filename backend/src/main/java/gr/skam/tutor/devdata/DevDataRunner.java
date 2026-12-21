@@ -13,10 +13,11 @@ import org.springframework.stereotype.Component;
 /**
  * Loads {@link DevData} when the application starts with the {@code dev} profile.
  *
- * <p>Only into an in-memory H2 database. An environment variable beats the profile's
- * properties file, so with {@code SPRING_DATASOURCE_URL} set (a real PostgreSQL, say) the dev
- * profile would otherwise write made-up students into a real database. Then nothing is
- * loaded and a warning says why.
+ * <p>The dev profile runs only on an in-memory H2 database, or the application does not start.
+ * An environment variable beats the profile's properties file, so with
+ * {@code SPRING_DATASOURCE_URL} set (a real PostgreSQL, say) the dev profile would otherwise
+ * write made-up students into a real database, and every teacher's sign-in code to the log
+ * (see {@code LogLoginCodeSender}).
  *
  * <p>After loading, it builds the dev teacher's timetable with the real engine and writes it
  * to the log, to try the engine by hand, with the link of the teacher's student form. If the
@@ -34,23 +35,21 @@ class DevDataRunner implements ApplicationRunner {
     private final DevData devData;
     private final ScheduleService schedules;
     private final FormLinkService links;
-    private final String datasourceUrl;
 
     DevDataRunner(DevData devData, ScheduleService schedules, FormLinkService links,
             @Value("${spring.datasource.url}") String datasourceUrl) {
+        if (!isInMemory(datasourceUrl)) {
+            // The URL itself is not told: it may carry a password.
+            throw new IllegalStateException(
+                    "The dev profile runs only on an in-memory H2 database");
+        }
         this.devData = devData;
         this.schedules = schedules;
         this.links = links;
-        this.datasourceUrl = datasourceUrl;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!isInMemory(datasourceUrl)) {
-            // The URL itself is not logged: it may carry a password.
-            LOG.warn("Dev data not loaded: the database is not an in-memory H2");
-            return;
-        }
         Long teacherId = devData.load();
         LOG.info("Dev data loaded: teacher {} ({})", teacherId, DevData.TEACHER_EMAIL);
         LOG.info("Student form: /form#{}", links.accept(teacherId, true).token());
