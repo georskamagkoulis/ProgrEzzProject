@@ -38,4 +38,5 @@ application-local.properties
 node_modules/
 .expo/
 dist/
+expo-env.d.ts
 web-build/

@@ -33,4 +33,12 @@ public interface SessionService {
      * @param sessionId the session; must not be {@code null}
      */
     void close(Long sessionId);
+
+    /**
+     * Signs a teacher out of every device, such as after a lost phone: every token stops
+     * working at once, this device's too.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     */
+    void closeAll(Long teacherId);
 }

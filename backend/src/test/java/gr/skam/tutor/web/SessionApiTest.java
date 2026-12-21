@@ -59,6 +59,23 @@ class SessionApiTest {
         assertThat(api.me(tablet)).hasStatus(HttpStatus.OK);
     }
 
+    /** After a lost phone: no device stays signed in, and no other teacher is touched. */
+    @Test
+    void signingOutEverywhereStopsEveryDeviceOfTheTeacherOnly() throws Exception {
+        String phone = api.signIn(EMAIL);
+        clock.advance(Duration.ofMinutes(1));
+        String tablet = api.signIn(EMAIL);
+        String other = api.signIn(LoginSteps.OTHER_EMAIL);
+
+        assertThat(mvc.post().uri("/api/logout/everywhere")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tablet).exchange())
+                .hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(api.me(phone)).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(api.me(tablet)).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(api.me(other)).hasStatus(HttpStatus.OK);
+    }
+
     @Test
     void aSessionLastsSixtyDaysFromItsLastUse() throws Exception {
         String token = api.signIn(EMAIL);

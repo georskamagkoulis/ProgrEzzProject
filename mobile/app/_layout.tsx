@@ -1,0 +1,38 @@
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+
+import { SessionProvider, useSession } from "../src/auth/session";
+import { colors, sizes } from "../src/ui/theme";
+
+export default function RootLayout() {
+    return (
+        <SessionProvider>
+            <StatusBar style="dark" />
+            <Screens />
+        </SessionProvider>
+    );
+}
+
+/** Only the sign-in screen without a token; every other screen only with one. */
+function Screens() {
+    const { loading, signedIn } = useSession();
+    if (loading) {
+        // Reading the Keychain takes a moment; nothing is shown meanwhile.
+        return null;
+    }
+    return (
+        <Stack screenOptions={{
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontSize: sizes.text + 2 },
+            contentStyle: { backgroundColor: colors.background },
+        }}>
+            <Stack.Protected guard={signedIn}>
+                <Stack.Screen name="index" options={{ title: "Πρόγραμμα ιδιαιτέρων" }} />
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn}>
+                <Stack.Screen name="login" options={{ title: "Σύνδεση" }} />
+            </Stack.Protected>
+        </Stack>
+    );
+}

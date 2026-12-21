@@ -51,6 +51,16 @@ public interface TeacherSessionRepository extends Repository<TeacherSession, Lon
     int deleteSession(@Param("id") Long id);
 
     /**
+     * Deletes every session of a teacher, on every device.
+     *
+     * @param teacherId the teacher
+     * @return how many were deleted
+     */
+    @Modifying
+    @Query("delete from TeacherSession s where s.teacherId = :teacherId")
+    int deleteAllOf(@Param("teacherId") Long teacherId);
+
+    /**
      * Deletes the sessions of a teacher that were not used for long.
      *
      * @param teacherId the teacher

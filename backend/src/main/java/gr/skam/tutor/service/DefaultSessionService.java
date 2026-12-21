@@ -54,4 +54,9 @@ class DefaultSessionService implements SessionService {
     public void close(Long sessionId) {
         sessions.deleteSession(Objects.requireNonNull(sessionId, "sessionId"));
     }
+
+    @Override
+    public void closeAll(Long teacherId) {
+        sessions.deleteAllOf(Objects.requireNonNull(teacherId, "teacherId"));
+    }
 }

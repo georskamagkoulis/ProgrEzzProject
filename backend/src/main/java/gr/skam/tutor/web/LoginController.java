@@ -49,4 +49,11 @@ class LoginController {
     void logout(@AuthenticationPrincipal SignedInTeacher teacher) {
         sessions.close(teacher.sessionId());
     }
+
+    /** Every device of the teacher, this one too. */
+    @PostMapping("/logout/everywhere")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logoutEverywhere(@AuthenticationPrincipal SignedInTeacher teacher) {
+        sessions.closeAll(teacher.teacherId());
+    }
 }

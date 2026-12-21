@@ -5,6 +5,7 @@
 #   Law of Demeter as warning), CPD (duplicated code), SpotBugs + FindSecBugs
 #   (bugs and security), JUnit tests, and JaCoCo minimum coverage.
 # Job "postgres" runs the same tests again on a real PostgreSQL instead of H2.
+# Job "mobile" checks the teacher's app: TypeScript types, ESLint and Jest tests.
 # Job "codeql" runs GitHub's semantic security analysis.
 # Job "dependency-review" blocks pull requests that add vulnerable dependencies.
 # CodeQL and dependency review are free only on public repositories, so they are
@@ -129,8 +130,39 @@ jobs:
           path: backend/target/surefire-reports/
           retention-days: 14
 
+  mobile:
+    name: Teacher's app (types, lint, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      # Exactly the versions of package-lock.json; install scripts stay off, as locally.
+      - name: Install
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test -- --ci
+
   codeql:
-    name: CodeQL security analysis
+    name: CodeQL security analysis (${{ matrix.language }})
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -138,6 +170,11 @@ jobs:
       actions: read
       contents: read
       security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # The teacher's app and the student form's page are JavaScript and TypeScript.
+        language: [java-kotlin, javascript-typescript]
     steps:
       - name: Check out code
         uses: actions/checkout@v5
@@ -145,14 +182,14 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
-          languages: java-kotlin
+          languages: ${{ matrix.language }}
           build-mode: none
           queries: security-and-quality
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4
         with:
-          category: /language:java-kotlin
+          category: /language:${{ matrix.language }}
 
   dependency-review:
     name: Dependency review
