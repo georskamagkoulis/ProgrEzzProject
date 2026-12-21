@@ -1,0 +1,25 @@
+import { Stack } from "expo-router";
+
+import { colors, sizes } from "../../src/ui/theme";
+
+/** The teacher's screens, each with a title and a way back. */
+export default function TeacherLayout() {
+    return (
+        <Stack screenOptions={{
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontSize: sizes.text + 2 },
+            headerBackTitle: "Πίσω",
+            contentStyle: { backgroundColor: colors.background },
+        }}>
+            <Stack.Screen name="index" options={{ title: "Πρόγραμμα ιδιαιτέρων" }} />
+            <Stack.Screen name="week" options={{ title: "Οι ώρες μου" }} />
+            <Stack.Screen name="durations" options={{ title: "Διάρκεια μαθημάτων" }} />
+            <Stack.Screen name="subjects" options={{ title: "Μαθήματα" }} />
+            <Stack.Screen name="travel" options={{ title: "Χρόνοι μετακίνησης" }} />
+            <Stack.Screen name="students/index" options={{ title: "Μαθητές" }} />
+            <Stack.Screen name="students/[id]" options={{ title: "Μαθητής" }} />
+            <Stack.Screen name="form-link" options={{ title: "Φόρμα για μαθητές" }} />
+        </Stack>
+    );
+}

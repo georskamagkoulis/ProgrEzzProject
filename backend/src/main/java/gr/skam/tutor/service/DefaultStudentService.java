@@ -17,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class DefaultStudentService implements StudentService {
 
+    private static final String TEACHER_ID = "teacherId";
+    private static final String STUDENT_ID = "studentId";
+
     private final StudentRegistration registration;
     private final StudentErasure erasure;
     private final StudentRepository students;
@@ -36,17 +39,25 @@ class DefaultStudentService implements StudentService {
     }
 
     @Override
+    public void update(Long teacherId, Long studentId, StudentInput input) {
+        Objects.requireNonNull(teacherId, TEACHER_ID);
+        Objects.requireNonNull(studentId, STUDENT_ID);
+        Objects.requireNonNull(input, "input");
+        registration.edit(teacherId, studentId, input);
+    }
+
+    @Override
     public void delete(Long teacherId, Long studentId) {
-        Objects.requireNonNull(teacherId, "teacherId");
-        Objects.requireNonNull(studentId, "studentId");
+        Objects.requireNonNull(teacherId, TEACHER_ID);
+        Objects.requireNonNull(studentId, STUDENT_ID);
         erasure.erase(teacherId, studentId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public StudentInput details(Long teacherId, Long studentId) {
-        Objects.requireNonNull(teacherId, "teacherId");
-        Objects.requireNonNull(studentId, "studentId");
+        Objects.requireNonNull(teacherId, TEACHER_ID);
+        Objects.requireNonNull(studentId, STUDENT_ID);
         return students.findByIdAndTeacherId(studentId, teacherId)
                 .map(StudentInputs::of)
                 .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
@@ -55,7 +66,7 @@ class DefaultStudentService implements StudentService {
     @Override
     @Transactional(readOnly = true)
     public List<StudentSummary> list(Long teacherId) {
-        Objects.requireNonNull(teacherId, "teacherId");
+        Objects.requireNonNull(teacherId, TEACHER_ID);
         Optional<Integer> known = activeTimetables.findAnswersVersion(teacherId);
         return students.findByTeacherIdOrderByContactFullNameAsc(teacherId).stream()
                 .map(student -> new StudentSummary(student.getId(), student.getFullName(),

@@ -13,7 +13,7 @@ export type ErrorCode =
     | "TOO_LARGE"
     | "SERVER_ERROR";
 
-/** One problem with a field, such as {@code students[2].email}. */
+/** One problem with a field, such as {@code preferences[2].end}, by a ProblemCode. */
 export interface DataProblem {
     field: string;
     code: string;
@@ -24,6 +24,8 @@ export interface ErrorBody {
     status?: number;
     code?: ErrorCode;
     problems?: DataProblem[];
+    /** With SUBJECT_IN_USE: how many students take the subject. */
+    students?: number;
 }
 
 export interface LoginAnswer {
@@ -33,4 +35,105 @@ export interface LoginAnswer {
 export interface TeacherProfile {
     displayName: string;
     email: string;
+}
+
+export type Day =
+    | "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+
+/** A weekly window; times are "HH:mm" when sent, and come back as "HH:mm:ss". */
+export interface Window {
+    day: Day;
+    start: string;
+    end: string;
+}
+
+export interface Week {
+    work: Window[];
+    blocked: Window[];
+    makeup: Window[];
+    schoolRegionId: number | null;
+}
+
+export interface Durations {
+    durations: { groupSize: number; minutes: number }[];
+}
+
+export interface TravelTime {
+    regionId: number;
+    otherRegionId: number;
+    minutes: number;
+}
+
+export interface TravelTimes {
+    travelTimes: TravelTime[];
+}
+
+export interface Region {
+    id: number;
+    name: string;
+}
+
+export interface Subject {
+    id: number;
+    name: string;
+}
+
+export type Grade = "GYM_A" | "GYM_B" | "GYM_C" | "LYK_A" | "LYK_B" | "LYK_C";
+
+export type GroupPreference = "EITHER" | "ALONE" | "GROUP";
+
+export interface Enrollment {
+    subjectId: number;
+    lessonsPerWeek: number;
+    groupPreference: GroupPreference;
+}
+
+/** A student's data, as the teacher reads and corrects it. */
+export interface StudentInput {
+    fullName: string;
+    email: string;
+    grade: Grade | null;
+    regionId: number | null;
+    enrollments: Enrollment[];
+    /** In order of preference: the first is the best. */
+    preferences: Window[];
+    makeup: Window[];
+}
+
+export interface StudentSummary {
+    id: number;
+    fullName: string;
+    grade: Grade;
+    region: string;
+    changedSinceTimetable: boolean;
+}
+
+export interface PreferenceIssue {
+    studentId: number;
+    fullName: string;
+    priority: number;
+    window: Window;
+    reason: string;
+}
+
+export interface Readiness {
+    weekMissing: boolean;
+    durationsMissing: boolean;
+    schoolRegionMissing: boolean;
+    preferences: PreferenceIssue[];
+    missingTravelTimes: { region: string; otherRegion: string }[];
+}
+
+export interface FormLink {
+    /** Null until the form is opened the first time. */
+    token: string | null;
+    open: boolean;
+}
+
+export interface CreatedId {
+    id: number;
+}
+
+export interface AnswerLink {
+    token: string;
 }

@@ -34,6 +34,23 @@ public interface StudentService {
     Long register(Long teacherId, StudentInput input);
 
     /**
+     * Replaces a student's data with the teacher's correction, checked as in
+     * {@link #register}. The teacher may also move the student to another region, which the
+     * student cannot do from their personal link.
+     *
+     * <p>The active timetable stays as it is; the student is shown as changed after it, as
+     * when they change their own answer. The same data again changes nothing.
+     *
+     * @param teacherId the teacher
+     * @param studentId the student
+     * @param input the student's data from now on; the order of preferences is their rank
+     * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     * @throws InvalidScheduleDataException listing every problem, as {@link #register} does;
+     *         the student's own email is not taken
+     */
+    void update(Long teacherId, Long studentId, StudentInput input);
+
+    /**
      * Deletes a student with their subjects and preferences (GDPR erasure).
      *
      * <p>Also deletes their forbidden times and every lock they are in, whole: a locked group

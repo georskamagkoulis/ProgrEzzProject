@@ -24,7 +24,8 @@ public interface ReadinessService {
     /**
      * The same check, counting only some of the students, as if the teacher had no others: what
      * a week of an existing timetable needs. A new student with gaps in their data does not
-     * appear in it.
+     * appear in it. The trips also count the regions where the active timetable's lessons take
+     * place, which stay as they were built even after the teacher moves a student.
      *
      * @param teacherId the teacher; must not be {@code null}
      * @param studentIds the students that count; ids that are not the teacher's are ignored

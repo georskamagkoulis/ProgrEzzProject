@@ -2,12 +2,15 @@ package gr.skam.tutor.web;
 
 import java.io.UnsupportedEncodingException;
 import java.time.Duration;
+import java.util.Locale;
 
+import com.jayway.jsonpath.JsonPath;
 import gr.skam.tutor.dto.SetAsideLock;
 import gr.skam.tutor.dto.SetAsideReason;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.TimetableLesson;
+import gr.skam.tutor.exception.ScheduleNotReadyException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +23,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import static gr.skam.tutor.web.TeacherApi.STUDENTS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** A student who changes subject and hours while the teacher already uses a timetable. */
 @SpringBootTest
@@ -39,6 +43,7 @@ class AnswerAfterTimetableTest {
     private FormApi forms;
     private Long teacherId;
     private String personal;
+    private String firstAnswer;
     private String otherAnswer;
 
     AnswerAfterTimetableTest(MockMvcTester mvc, LoginSteps logins, MovableClock clock,
@@ -63,8 +68,8 @@ class AnswerAfterTimetableTest {
         teacherId = jdbc.sql("select id from teacher where email = :email")
                 .param("email", LoginSteps.EMAIL).query(Long.class).single();
         forms = new FormApi(mvc, logins);
-        String first = onceAWeek(maria.addSubject("Μαθηματικά"));
-        personal = forms.join(FormApi.open(maria), first);
+        firstAnswer = onceAWeek(maria.addSubject("Μαθηματικά"));
+        personal = forms.join(FormApi.open(maria), firstAnswer);
         otherAnswer = onceAWeek(maria.addSubject("Φυσική")).replace("17:00", "16:00")
                 .replace("19:00", "17:00");
     }
@@ -130,5 +135,77 @@ class AnswerAfterTimetableTest {
                 .containsExactly(SetAsideReason.NO_LONGER_FITS);
         assertThat(choices.best().lessons())
                 .extracting(TimetableLesson::subject).containsExactly("Φυσική");
+    }
+
+    private String annaPath() throws UnsupportedEncodingException {
+        Integer anna = JsonPath.read(
+                maria.get(STUDENTS).getResponse().getContentAsString(), "$[0].id");
+        return STUDENTS + "/" + anna;
+    }
+
+    /** Moves Anna from the first region of the list to the second; gives both ids. */
+    private int[] moveAnna() throws UnsupportedEncodingException {
+        String regions = maria.get("/api/regions").getResponse().getContentAsString();
+        int first = JsonPath.read(regions, "$[0].id");
+        int other = JsonPath.read(regions, "$[1].id");
+        assertThat(maria.put(annaPath(), firstAnswer
+                .replace("\"regionId\": " + first, "\"regionId\": " + other)))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        return new int[] {first, other};
+    }
+
+    /** Times the trip between the two regions moveAnna() gave. */
+    private void timeTheTrip(int[] regions) {
+        assertThat(maria.put("/api/travel-times", """
+                {"travelTimes": [{"regionId": %d, "otherRegionId": %d, "minutes": 20}]}
+                """.formatted(regions[0], regions[1]))).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void theSameAnswerFromTheTeacherIsNoChangeWhateverTheCaseOfTheEmail() throws Exception {
+        timetables.use(teacherId);
+        clock.advance(Duration.ofMinutes(1));
+
+        assertThat(maria.put(annaPath(), firstAnswer.replace(ANNA, ANNA.toUpperCase(Locale.ROOT))))
+                .hasStatus(HttpStatus.NO_CONTENT);
+
+        assertChangedSinceTimetable(false);
+    }
+
+    @Test
+    void aTeacherWhoMovesTheStudentKeepsTheTimetableAndSetsTheLockAtTheOldHomeAside()
+            throws Exception {
+        timetables.use(teacherId);
+        timetables.lockFirstLesson(teacherId);
+        clock.advance(Duration.ofMinutes(1));
+
+        moveAnna();
+
+        // The build goes to the new home only: it needs no trip from the old one.
+        assertChangedSinceTimetable(true);
+        assertThat(timetables.active(teacherId).lessons()).hasSize(1);
+        assertThat(timetables.build(teacherId).setAsideLocks()).extracting(SetAsideLock::reason)
+                .containsExactly(SetAsideReason.NO_LONGER_FITS);
+    }
+
+    /**
+     * The lessons of the timetable stay at the old home, the next build goes to the new one:
+     * a week of this timetable waits for the trip between the two instead of failing, while
+     * a new timetable does not need it.
+     */
+    @Test
+    void afterAMoveOnlyAWeekOfTheTimetableNeedsTheTripFromTheOldRegion() throws Exception {
+        timetables.use(teacherId);
+        clock.advance(Duration.ofMinutes(1));
+
+        int[] regions = moveAnna();
+
+        assertThat(maria.get("/api/readiness")).bodyJson()
+                .extractingPath("$.missingTravelTimes").asArray().isEmpty();
+        assertThatThrownBy(() -> timetables.cancelFirstLesson(teacherId))
+                .isInstanceOf(ScheduleNotReadyException.class);
+
+        timeTheTrip(regions);
+        assertThat(timetables.cancelFirstLesson(teacherId).makeUps()).hasSize(1);
     }
 }

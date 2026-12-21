@@ -1,0 +1,117 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+
+import { useSession } from "../auth/session";
+import { failureText, problemText } from "../texts";
+import { ApiError } from "./client";
+
+/**
+ * Reads one thing from the server when the screen opens. Gives undefined until it arrives;
+ * reload() reads it again, such as after a save that changed it. A null path reads nothing,
+ * such as the data of a student not yet added.
+ */
+export function useLoad<T>(path: string | null) {
+    const loaded = useLoader<T>(path);
+    const { reload } = loaded;
+    useEffect(() => {
+        void reload();
+    }, [reload]);
+    return loaded;
+}
+
+/**
+ * The same, read again each time the screen comes back into view: a list that another screen
+ * may have changed, such as the students after one was corrected.
+ */
+export function useLoadOnFocus<T>(path: string) {
+    const loaded = useLoader<T>(path);
+    const { reload } = loaded;
+    useFocusEffect(useCallback(() => {
+        void reload();
+    }, [reload]));
+    return loaded;
+}
+
+function useLoader<T>(path: string | null) {
+    const { call } = useSession();
+    const [data, setData] = useState<T>();
+    const [error, setError] = useState<string>();
+
+    const reload = useCallback(async () => {
+        if (path === null) {
+            return;
+        }
+        setError(undefined);
+        try {
+            setData(await call<T>("GET", path));
+        } catch (failure) {
+            setError(failureText(failure));
+        }
+    }, [call, path]);
+
+    return { data, error, reload };
+}
+
+/** The server's problems with the data, as text by field, such as "work[2].end". */
+export type Problems = Record<string, string>;
+
+/**
+ * Sends a change and keeps what went wrong: problems by field when the server checked the
+ * data (400 with problems), otherwise one message for the whole screen.
+ */
+export function useSave() {
+    const [saving, setSaving] = useState(false);
+    const [problems, setProblems] = useState<Problems>({});
+    const [error, setError] = useState<string>();
+
+    /** Runs the change; true if it went through. */
+    const save = useCallback(async (change: () => Promise<unknown>) => {
+        setSaving(true);
+        setProblems({});
+        setError(undefined);
+        try {
+            await change();
+            return true;
+        } catch (failure) {
+            const found = failure instanceof ApiError ? failure.body.problems ?? [] : [];
+            if (found.length > 0) {
+                setProblems(Object.fromEntries(
+                    found.map((problem) => [problem.field, problemText(problem.field,
+                        problem.code)])));
+                setError("Κάτι δεν πάει καλά. Δες τα μηνύματα πιο πάνω, στα πεδία.");
+            } else {
+                setError(failureText(failure));
+            }
+            return false;
+        } finally {
+            setSaving(false);
+        }
+    }, []);
+
+    /**
+     * Forgets what the server said: after any edit, a problem of "preferences[1]" may now be
+     * about another row.
+     */
+    const forget = useCallback(() => {
+        setProblems({});
+        setError(undefined);
+    }, []);
+
+    return { saving, problems, error, save, forget };
+}
+
+/** The problems of one list, such as "work": of the list itself, and by row. */
+export function problemsOfList(problems: Problems, list: string) {
+    let ofList: string | undefined;
+    const byRow: Record<number, string> = {};
+    for (const [field, text] of Object.entries(problems)) {
+        if (field === list) {
+            ofList = text;
+        }
+        const row = new RegExp(`^${list}\\[(\\d+)\\]`).exec(field);
+        if (row?.[1] !== undefined) {
+            byRow[Number(row[1])] ??= text;
+        }
+    }
+    return { ofList, byRow };
+}

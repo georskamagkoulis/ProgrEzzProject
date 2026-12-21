@@ -74,6 +74,24 @@ export function Button({ title, onPress, busy = false, disabled = false, seconda
     );
 }
 
+/**
+ * What a screen shows until its data arrives: a spinner, or what went wrong with a button to
+ * try again.
+ */
+export function Loading({ error, onRetry }: { error?: string; onRetry: () => void }) {
+    return (
+        <Screen>
+            {error === undefined
+                ? <ActivityIndicator size="large" color={colors.primary}
+                    accessibilityLabel="Φορτώνει" />
+                : <>
+                    <ErrorText>{error}</ErrorText>
+                    <Button title="Δοκίμασε ξανά" onPress={onRetry} />
+                </>}
+        </Screen>
+    );
+}
+
 /** A labelled field; the label stays visible while typing. */
 export function Field({ label, error, ...input }: TextInputProps & {
     label: string;

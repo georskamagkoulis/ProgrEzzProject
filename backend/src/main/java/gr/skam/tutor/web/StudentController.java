@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -50,6 +51,14 @@ class StudentController {
     CreatedId add(@AuthenticationPrincipal SignedInTeacher teacher,
             @RequestBody StudentInput input) {
         return new CreatedId(students.register(teacher.teacherId(), input));
+    }
+
+    /** The teacher's correction of a student's data, the region included. */
+    @PutMapping("/{studentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void update(@AuthenticationPrincipal SignedInTeacher teacher, @PathVariable Long studentId,
+            @RequestBody StudentInput input) {
+        students.update(teacher.teacherId(), studentId, input);
     }
 
     /** A new personal link for a student who lost theirs; the old one stops working. */

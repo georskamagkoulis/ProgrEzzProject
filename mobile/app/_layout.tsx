@@ -13,7 +13,10 @@ export default function RootLayout() {
     );
 }
 
-/** Only the sign-in screen without a token; every other screen only with one. */
+/**
+ * Only the sign-in screen without a token; every screen of the teacher's group only with
+ * one. A screen added to app/(teacher)/ is protected by being there.
+ */
 function Screens() {
     const { loading, signedIn } = useSession();
     if (loading) {
@@ -28,7 +31,7 @@ function Screens() {
             contentStyle: { backgroundColor: colors.background },
         }}>
             <Stack.Protected guard={signedIn}>
-                <Stack.Screen name="index" options={{ title: "Πρόγραμμα ιδιαιτέρων" }} />
+                <Stack.Screen name="(teacher)" options={{ headerShown: false }} />
             </Stack.Protected>
             <Stack.Protected guard={!signedIn}>
                 <Stack.Screen name="login" options={{ title: "Σύνδεση" }} />

@@ -1,18 +1,62 @@
+import { Href, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
 import { ApiError } from "../api/client";
-import { TeacherProfile } from "../api/types";
+import { useLoadOnFocus } from "../api/hooks";
+import { Readiness, TeacherProfile } from "../api/types";
 import { useSession } from "../auth/session";
-import { failureText } from "../texts";
+import { failureText, problemText, windowText } from "../texts";
 import { Button, ErrorText, Paragraph, Screen, Title } from "../ui/components";
+import { ListRow, Section } from "../ui/inputs";
 
-/** The first screen after signing in. The timetable and the data come here in later steps. */
+/** One thing the timetable still needs, and the screen that fixes it. */
+interface Missing {
+    text: string;
+    href: Href;
+}
+
+/** What the readiness report says, in the teacher's words, each with where to fix it. */
+export function missingItems(report: Readiness): Missing[] {
+    const items: Missing[] = [];
+    if (report.weekMissing) {
+        items.push({ text: "Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.", href: "/week" });
+    }
+    if (report.schoolRegionMissing) {
+        items.push({ text: "Λείπει η περιοχή του φροντιστηρίου.", href: "/week" });
+    }
+    if (report.durationsMissing) {
+        items.push({ text: "Δεν έχεις βάλει πόσο κρατά ένα μάθημα.", href: "/durations" });
+    }
+    const trips = report.missingTravelTimes;
+    const firstTrip = trips[0];
+    if (firstTrip !== undefined) {
+        items.push({
+            text: trips.length === 1
+                ? `Λείπει ο χρόνος από ${firstTrip.region} έως ${firstTrip.otherRegion}.`
+                : `Λείπουν ${trips.length} χρόνοι μετακίνησης, όπως από ${firstTrip.region} `
+                    + `έως ${firstTrip.otherRegion}.`,
+            href: "/travel",
+        });
+    }
+    for (const issue of report.preferences) {
+        items.push({
+            text: `${issue.fullName}: η ${issue.priority}η ώρα (${windowText(issue.window)}). `
+                + problemText("preferences", issue.reason),
+            href: { pathname: "/students/[id]", params: { id: String(issue.studentId) } },
+        });
+    }
+    return items;
+}
+
+/** The first screen after signing in: what is missing, and where everything is set up. */
 export default function HomeScreen() {
     const { call, signOut } = useSession();
     const [profile, setProfile] = useState<TeacherProfile>();
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
+    // Read again on every return here, since the other screens fill in what was missing.
+    const readiness = useLoadOnFocus<Readiness>("/api/readiness");
 
     useEffect(() => {
         call<TeacherProfile>("GET", "/api/me")
@@ -70,18 +114,39 @@ export default function HomeScreen() {
         );
     }
 
+    const missing = readiness.data === undefined ? undefined : missingItems(readiness.data);
+
     return (
         <Screen>
             <Title>
                 {profile === undefined ? "Καλώς ήρθες" : `Καλώς ήρθες, ${profile.displayName}`}
             </Title>
             {error !== undefined && <ErrorText>{error}</ErrorText>}
-            <Paragraph>
-                Εδώ θα φτιάχνεις το πρόγραμμά σου. Τα στοιχεία και το κουμπί έρχονται σύντομα.
-            </Paragraph>
-            <Button title="Αποσύνδεση" onPress={() => void leave()} busy={busy} secondary />
-            <Button title="Αποσύνδεση από όλες τις συσκευές" onPress={askToLeaveEverywhere}
-                disabled={busy} secondary />
+            <Section title="Τι λείπει για το πρόγραμμα">
+                {readiness.error !== undefined && <ErrorText>{readiness.error}</ErrorText>}
+                {missing?.length === 0 && (
+                    <Paragraph>Δεν λείπει τίποτα. Το κουμπί για το πρόγραμμα έρχεται σύντομα.</Paragraph>
+                )}
+                {missing?.map((item) => (
+                    <ListRow key={item.text} text={item.text} action="Διόρθωσε"
+                        onAction={() => router.push(item.href)} />
+                ))}
+            </Section>
+            <Section title="Τα στοιχεία μου">
+                <Button title="Μαθητές" onPress={() => router.push("/students")} />
+                <Button title="Φόρμα για μαθητές" onPress={() => router.push("/form-link")} />
+                <Button title="Οι ώρες μου" secondary onPress={() => router.push("/week")} />
+                <Button title="Μαθήματα" secondary onPress={() => router.push("/subjects")} />
+                <Button title="Διάρκεια μαθημάτων" secondary
+                    onPress={() => router.push("/durations")} />
+                <Button title="Χρόνοι μετακίνησης" secondary
+                    onPress={() => router.push("/travel")} />
+            </Section>
+            <Section title="Σύνδεση">
+                <Button title="Αποσύνδεση" onPress={() => void leave()} busy={busy} secondary />
+                <Button title="Αποσύνδεση από όλες τις συσκευές" onPress={askToLeaveEverywhere}
+                    disabled={busy} secondary />
+            </Section>
         </Screen>
     );
 }

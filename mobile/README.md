@@ -26,9 +26,14 @@ committed). A release build accepts only an `https` address.
 
 ## Where things are
 
-- `app/`: one file per screen, as expo-router reads them; `_layout.tsx` lets in only a
-  signed-in teacher.
-- `src/api/`: requests to the server and the shapes of its answers.
+- `app/`: one file per screen, as expo-router reads them. `_layout.tsx` lets in only a
+  signed-in teacher to `app/(teacher)/`: a new screen there is protected by being there.
+- `src/api/`: requests to the server, the shapes of its answers, and `hooks.ts` (read on
+  open or on return to a screen, save with the server's problems by field).
 - `src/auth/`: the token, kept in the Keychain or the Android Keystore.
-- `src/screens/`: the screens themselves; `src/ui/`: buttons, fields, sizes and colours.
-- `__tests__/`: tests; `testing/`: helpers for them, such as a fake server.
+- `src/screens/`: the screens themselves; `src/ui/`: buttons, fields, steppers instead of
+  typed numbers, the list of weekly hours, the region search, sizes and colours.
+- `src/texts.ts`: every text that depends on the server, such as a message for each
+  `ProblemCode`.
+- `__tests__/`: tests; `testing/`: helpers for them, such as a fake server that answers
+  by route and a stand-in for expo-router.

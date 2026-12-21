@@ -1,10 +1,12 @@
 import { Alert } from "react-native";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 
-import { SessionProvider, useSession } from "../src/auth/session";
-import { deleteToken, loadToken } from "../src/auth/tokenStore";
-import HomeScreen from "../src/screens/HomeScreen";
-import { answer, serverAnswers } from "../testing/fakeFetch";
+import { Readiness } from "../src/api/types";
+import { deleteToken } from "../src/auth/tokenStore";
+import HomeScreen, { missingItems } from "../src/screens/HomeScreen";
+import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
+import { router } from "../testing/router";
+import { renderSignedIn } from "../testing/signedIn";
 
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
 jest.mock("../src/auth/tokenStore", () => ({
@@ -12,19 +14,22 @@ jest.mock("../src/auth/tokenStore", () => ({
     saveToken: jest.fn(),
     deleteToken: jest.fn(),
 }));
-
-/** As app/_layout.tsx does: the screen appears only once the token has been read. */
-function SignedInHome() {
-    return useSession().signedIn ? <HomeScreen /> : null;
-}
+jest.mock("expo-router", () => jest.requireActual("../testing/router").expoRouter);
 
 const PROFILE = { displayName: "Μαρία", email: "maria@example.gr" };
 
-async function showHome(...answers: ReturnType<typeof answer>[]) {
-    jest.mocked(loadToken).mockResolvedValue("the-token");
-    jest.mocked(deleteToken).mockResolvedValue();
-    const fake = serverAnswers(answer(200, PROFILE), ...answers);
-    await render(<SessionProvider><SignedInHome /></SessionProvider>);
+const READY: Readiness = {
+    weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+    preferences: [], missingTravelTimes: [],
+};
+
+async function showHome(routes: Parameters<typeof serverRoutes>[0] = {}) {
+    const fake = serverRoutes({
+        "GET /api/me": answer(200, PROFILE),
+        "GET /api/readiness": answer(200, READY),
+        ...routes,
+    });
+    await renderSignedIn(<HomeScreen />);
     await screen.findByText("Καλώς ήρθες, Μαρία");
     return fake;
 }
@@ -39,7 +44,44 @@ async function leaveEverywhere() {
     });
 }
 
+describe("missingItems", () => {
+    it("says each gap in words and where to fix it", () => {
+        const items = missingItems({
+            ...READY,
+            weekMissing: true,
+            missingTravelTimes: [
+                { region: "Γαλάτσι", otherRegion: "Νέο Ηράκλειο" },
+                { region: "Γαλάτσι", otherRegion: "Παγκράτι" },
+            ],
+            preferences: [{
+                studentId: 7, fullName: "Άννα", priority: 2, reason: "OUTSIDE_OFFERED_HOURS",
+                window: { day: "TUESDAY", start: "21:00:00", end: "22:00:00" },
+            }],
+        });
+
+        expect(items.map((item) => item.text)).toEqual([
+            "Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.",
+            "Λείπουν 2 χρόνοι μετακίνησης, όπως από Γαλάτσι έως Νέο Ηράκλειο.",
+            "Άννα: η 2η ώρα (Τρίτη 21:00–22:00). Είναι έξω από τις ώρες που κάνεις ιδιαίτερα.",
+        ]);
+        expect(items[2]?.href).toEqual({ pathname: "/students/[id]", params: { id: "7" } });
+    });
+
+    it("finds nothing missing in a ready report", () => {
+        expect(missingItems(READY)).toEqual([]);
+    });
+});
+
 describe("HomeScreen", () => {
+    it("opens the screen that fixes what is missing", async () => {
+        await showHome({ "GET /api/readiness": answer(200, { ...READY, durationsMissing: true }) });
+
+        await fireEvent.press(await screen.findByLabelText(
+            "Διόρθωσε: Δεν έχεις βάλει πόσο κρατά ένα μάθημα."));
+
+        expect(router.push).toHaveBeenCalledWith("/durations");
+    });
+
     it("signs out of this phone even without internet", async () => {
         await showHome();
         globalThis.fetch = jest.fn().mockRejectedValue(new TypeError("Network request failed"));
@@ -50,11 +92,13 @@ describe("HomeScreen", () => {
     });
 
     it("signs out everywhere through the server, then forgets the token", async () => {
-        const fake = await showHome(answer(204));
+        const fake = await showHome({ "POST /api/logout/everywhere": answer(204) });
 
         await leaveEverywhere();
 
-        expect(fake.mock.calls[1]?.[0]).toBe("https://api.test/api/logout/everywhere");
+        expect(fake.mock.calls.map(([url]) => url))
+            .toContain("https://api.test/api/logout/everywhere");
+        expect(bodiesSentTo(fake, "POST /api/logout")).toEqual([]);
         expect(deleteToken).toHaveBeenCalled();
     });
 
@@ -70,10 +114,12 @@ describe("HomeScreen", () => {
         });
 
     it("tells when the profile could not be read", async () => {
-        jest.mocked(loadToken).mockResolvedValue("the-token");
-        serverAnswers(answer(500, { code: "SERVER_ERROR" }));
+        serverRoutes({
+            "GET /api/me": answer(500, { code: "SERVER_ERROR" }),
+            "GET /api/readiness": answer(200, READY),
+        });
 
-        await render(<SessionProvider><SignedInHome /></SessionProvider>);
+        await renderSignedIn(<HomeScreen />);
 
         expect(await screen.findByText(/δική μας πλευρά/)).toBeTruthy();
     });

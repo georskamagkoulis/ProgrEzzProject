@@ -207,6 +207,18 @@ public class Student {
     }
 
     /**
+     * Moves the student to another region. Callers decide who may: the student's own answer
+     * refuses a new region, the teacher's correction allows it. Saved lessons at the student's
+     * home keep the old region, so a lock of one no longer fits and is set aside.
+     *
+     * @param newRegion the region from now on
+     * @throws NullPointerException if {@code newRegion} is {@code null}
+     */
+    public void moveTo(Region newRegion) {
+        this.region = Objects.requireNonNull(newRegion, "newRegion");
+    }
+
+    /**
      * Tells whether the student changed their answer after some data was read.
      *
      * @param answersVersion the teacher's answers version in that data

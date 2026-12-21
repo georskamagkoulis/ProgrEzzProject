@@ -2,6 +2,7 @@ package gr.skam.tutor.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.function.Predicate;
 
 import gr.skam.tutor.dto.EnrollmentInput;
 import gr.skam.tutor.dto.StudentInput;
@@ -10,6 +11,7 @@ import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.StudentContact;
 import gr.skam.tutor.entity.Teacher;
 import gr.skam.tutor.exception.ProblemCode;
+import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.repository.StudentRepository;
 import gr.skam.tutor.repository.TeacherRepository;
 import jakarta.validation.Validator;
@@ -52,9 +54,8 @@ class StudentRegistration {
         // reported as a duplicate email.
         Teacher teacher = Teachers.lock(teachers, teacherId);
         problems.validate(validator, input);
-        String email = input.email();
-        if (email != null && !email.isBlank() && students.existsByTeacherIdAndContactEmail(
-                teacherId, Emails.normalize(email))) {
+        if (isTaken(input.email(), email -> students.existsByTeacherIdAndContactEmail(
+                teacherId, email))) {
             problems.add("email", ProblemCode.DUPLICATE);
         }
         return save(teacher, input, checks.resolve(problems, teacherId, input));
@@ -111,13 +112,45 @@ class StudentRegistration {
         if (!student.isConfirmed()) {
             student.confirm(Instant.now(clock));
         }
+        replace(teacherId, student, input, resolved);
+    }
 
-        if (StudentInputs.of(student).equals(input)) {
+    /**
+     * Corrects a student's data on the teacher's side, by the rules of {@link #register}: an
+     * email already another student's is reported with every other problem. Unlike the
+     * student, the teacher may move them to another region. Records no confirmation: that is
+     * the student's, or their parent's, to give.
+     *
+     * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     */
+    void edit(Long teacherId, Long studentId, StudentInput input) {
+        Teachers.lock(teachers, teacherId);
+        Student student = students.findByIdAndTeacherId(studentId, teacherId)
+                .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
+        Problems problems = new Problems();
+        problems.validate(validator, input);
+        if (isTaken(input.email(), email -> students.existsByTeacherIdAndContactEmailAndIdNot(
+                teacherId, email, studentId))) {
+            problems.add("email", ProblemCode.DUPLICATE);
+        }
+        replace(teacherId, student, input, checks.resolve(problems, teacherId, input));
+    }
+
+    /** Asks only for an email that may be valid; a blank one is reported as required. */
+    private static boolean isTaken(String email, Predicate<String> takenByAnother) {
+        return email != null && !email.isBlank()
+                && takenByAnother.test(Emails.normalize(email));
+    }
+
+    private void replace(Long teacherId, Student student, StudentInput input,
+            StudentChecks.Resolved resolved) {
+        if (StudentInputs.isStored(student, input)) {
             // The same answer again, such as a double tap, is no change to tell the teacher of.
             return;
         }
         student.startOver(new StudentContact(input.fullName(), input.email()), input.grade(),
                 Teachers.require(teachers, teacherId).answerChanged());
+        student.moveTo(resolved.region());
         students.flush();
         fill(student, input, resolved);
     }

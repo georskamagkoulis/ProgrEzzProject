@@ -1,7 +1,9 @@
 package gr.skam.tutor.repository;
 
+import java.util.List;
 import java.util.Optional;
 
+import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.entity.ActiveTimetable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -39,4 +41,17 @@ public interface ActiveTimetableRepository extends Repository<ActiveTimetable, L
     @Query("select t.stamp.answersVersion from SavedTimetable t, ActiveTimetable a "
             + "where a.teacherId = :teacherId and t.id = a.timetableId")
     Optional<Integer> findAnswersVersion(@Param("teacherId") Long teacherId);
+
+    /**
+     * Finds the regions where the lessons of a teacher's active timetable take place: the
+     * hosts' regions when it was built, which a week keeps even if a student has moved since.
+     *
+     * @param teacherId the teacher's id
+     * @return each region once; empty without an active timetable
+     */
+    @Query("select distinct new gr.skam.tutor.dto.RegionOption(r.id, r.name) "
+            + "from SavedLesson l, ActiveTimetable a, Region r "
+            + "where a.teacherId = :teacherId and l.timetable.id = a.timetableId "
+            + "and r.id = l.home.regionId")
+    List<RegionOption> findLessonRegions(@Param("teacherId") Long teacherId);
 }
