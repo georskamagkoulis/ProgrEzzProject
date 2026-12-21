@@ -159,13 +159,22 @@ public class Student {
     }
 
     /**
-     * Records that the student filled in the form themselves.
+     * Records that the student confirmed the use of their data.
      *
      * @param moment when they confirmed being 15 or older, or that a parent knows
      * @throws NullPointerException if {@code moment} is {@code null}
      */
     public void confirm(Instant moment) {
         this.confirmedAt = Objects.requireNonNull(moment, "moment");
+    }
+
+    /**
+     * Tells whether the student has confirmed being 15 or older, or that a parent knows.
+     *
+     * @return {@code false} for a student the teacher added who has not changed their answer
+     */
+    public boolean isConfirmed() {
+        return confirmedAt != null;
     }
 
     /**

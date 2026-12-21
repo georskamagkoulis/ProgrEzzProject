@@ -49,6 +49,6 @@ public enum ProblemCode {
     ALREADY_BEGUN,
     /** A lesson that no longer takes place this week cannot be cancelled again. */
     ALREADY_CANCELLED,
-    /** A preferred window is shorter than the teacher's shortest lesson. */
+    /** The teacher's shortest lesson does not fit in the window, starting on :00 or :30. */
     SHORTER_THAN_LESSON
 }

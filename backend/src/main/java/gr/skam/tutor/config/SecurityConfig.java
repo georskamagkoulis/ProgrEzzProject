@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
  * Who may call what. Closed unless opened here: a new endpoint under {@code /api} needs a
@@ -23,6 +24,12 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
+
+    // The form's page runs only its own files and talks only to this server, so a name with
+    // HTML in it could do nothing even if the page showed it as HTML.
+    private static final String PAGE_POLICY = "default-src 'none'; script-src 'self'; "
+            + "style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; "
+            + "form-action 'none'; frame-ancestors 'none'";
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, SessionService sessions, Clock clock) {
@@ -32,6 +39,9 @@ class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
+                .headers(headers -> headers
+                        .contentSecurityPolicy(policy -> policy.policyDirectives(PAGE_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
@@ -39,6 +49,9 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/login", "/api/login/code")
+                        .permitAll()
+                        // The pages of the form: files, the same for everyone.
+                        .requestMatchers(HttpMethod.GET, "/form", "/answer", "/student-form/*")
                         .permitAll()
                         // Students have no account: the secret is in the link. Anything opened
                         // here needs a limit in RequestLimits.

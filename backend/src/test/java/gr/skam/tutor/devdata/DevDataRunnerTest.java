@@ -23,7 +23,7 @@ class DevDataRunnerTest {
      */
     @Test
     void aRealDatabaseGetsNoDevData() {
-        DevDataRunner runner = new DevDataRunner(null, null,
+        DevDataRunner runner = new DevDataRunner(null, null, null,
                 "jdbc:postgresql://localhost:5432/tutor");
 
         assertThatCode(() -> runner.run(new DefaultApplicationArguments()))

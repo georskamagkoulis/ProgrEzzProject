@@ -4,7 +4,6 @@ import gr.skam.tutor.dto.AnswerLink;
 import gr.skam.tutor.dto.FormAnswer;
 import gr.skam.tutor.dto.StudentAnswer;
 import gr.skam.tutor.dto.StudentFormView;
-import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.service.StudentFormService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -52,7 +51,8 @@ class StudentFormController {
 
     @PutMapping("/answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void change(@RequestHeader(ANSWER_TOKEN) String token, @RequestBody StudentInput input) {
-        forms.change(token, input);
+    void change(@RequestHeader(ANSWER_TOKEN) String token,
+            @Valid @RequestBody FormAnswer answer) {
+        forms.change(token, answer);
     }
 }

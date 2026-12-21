@@ -101,7 +101,9 @@ class WeeklyIntervalTest {
 
     @Test
     void measuresLengthInMinutes() {
-        assertThat(tuesday("17:00", "18:30").minutes()).isEqualTo(90);
+        assertThat(tuesday("17:00", "18:30").longestLessonMinutes()).isEqualTo(90);
+        assertThat(tuesday("17:15", "18:15").longestLessonMinutes()).isEqualTo(45);
+        assertThat(tuesday("17:45", "18:00").longestLessonMinutes()).isZero();
     }
 
     @Test

@@ -74,7 +74,8 @@ class DefaultReadinessService implements ReadinessService {
                 WeeklyInterval window = preference.getInterval();
                 if (!OfferedHours.covers(offered, window)) {
                     issues.add(issue(student, preference, ProblemCode.OUTSIDE_OFFERED_HOURS));
-                } else if (shortest.isPresent() && window.minutes() < shortest.getAsInt()) {
+                } else if (shortest.isPresent()
+                        && window.longestLessonMinutes() < shortest.getAsInt()) {
                     issues.add(issue(student, preference, ProblemCode.SHORTER_THAN_LESSON));
                 }
             }

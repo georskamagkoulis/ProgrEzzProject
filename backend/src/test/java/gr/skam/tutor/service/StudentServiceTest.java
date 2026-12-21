@@ -104,7 +104,7 @@ class StudentServiceTest {
                         new EnrollmentInput(maths, 6, GroupPreference.EITHER)),
                 List.of(window(DayOfWeek.TUESDAY, "17:00", "19:00"),
                         window(DayOfWeek.THURSDAY, "17:00", "17:30"),
-                        window(DayOfWeek.THURSDAY, "17:15", "18:15"),
+                        window(DayOfWeek.THURSDAY, "17:15", "18:30"),
                         window(DayOfWeek.FRIDAY, "17:00", "17:20")), List.of());
 
         assertThat(problemsOf(() -> service.register(teacherId, input))).containsExactly(
@@ -184,7 +184,7 @@ class StudentServiceTest {
                 fixtures.regionId("Γαλάτσι"),
                 List.of(new EnrollmentInput(maths, 1, GroupPreference.EITHER)),
                 List.of(window(DayOfWeek.MONDAY, "17:00", "19:00"),
-                        window(DayOfWeek.SUNDAY, "22:45", "23:45")), List.of());
+                        window(DayOfWeek.SUNDAY, "22:30", "23:45")), List.of());
 
         assertThat(service.register(teacherId, input)).isNotNull();
     }
@@ -211,7 +211,7 @@ class StudentServiceTest {
         assertThat(problemsOf(() -> service.register(teacherId, withMakeup(
                 window(DayOfWeek.TUESDAY, "16:00", "17:00"),
                 window(DayOfWeek.SUNDAY, "11:00", "11:30"),
-                window(DayOfWeek.SUNDAY, "11:15", "12:15"),
+                window(DayOfWeek.SUNDAY, "11:15", "12:30"),
                 window(DayOfWeek.SUNDAY, "18:00", "18:20"))))).containsExactly(
                         new DataProblem("makeup[3]", ProblemCode.NOT_ON_QUARTER_HOUR),
                         new DataProblem("makeup[2]", ProblemCode.OVERLAPPING),

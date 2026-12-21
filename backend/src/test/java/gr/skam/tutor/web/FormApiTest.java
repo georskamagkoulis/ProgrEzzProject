@@ -140,7 +140,11 @@ class FormApiTest {
 
     @Test
     void anAnswerWithoutAStudentIsRefused() throws Exception {
-        assertProblem(forms.submit(FormApi.open(maria), "null", true), "student", "REQUIRED");
+        String link = FormApi.open(maria);
+        assertProblem(forms.submit(link, "null", true), "student", "REQUIRED");
+
+        String personal = forms.join(link, maria.student(ANNA, subjectId));
+        assertProblem(forms.change(personal, "null"), "student", "REQUIRED");
     }
 
     @Test
@@ -286,6 +290,27 @@ class FormApiTest {
         assertNotFound(forms.answer(personal));
         assertThat(maria.get(STUDENTS)).bodyJson().extractingPath("$[0].fullName")
                 .isEqualTo(nameByResult.get(results.getLast()));
+    }
+
+    @Test
+    void aStudentTheTeacherAddedConfirmsOnTheFirstChange() throws Exception {
+        long added = maria.addStudent(ANNA, subjectId);
+        String student = maria.student(ANNA, subjectId);
+        String link = FormApi.token(
+                maria.post(STUDENTS + "/" + added + "/answer-link", ""), HttpStatus.OK);
+        assertConfirmed(link, false);
+
+        assertProblem(forms.change(link, student), "confirmed", "REQUIRED");
+        assertConfirmed(link, false);
+
+        assertThat(forms.change(link, student, true)).hasStatus(HttpStatus.NO_CONTENT);
+        assertConfirmed(link, true);
+        assertThat(forms.change(link, student)).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    private void assertConfirmed(String link, boolean expected) {
+        assertThat(forms.answer(link)).bodyJson().extractingPath("$.confirmed")
+                .isEqualTo(expected);
     }
 
     @Test

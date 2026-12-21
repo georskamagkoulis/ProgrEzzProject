@@ -43,11 +43,7 @@ class DefaultStudentFormService implements StudentFormService {
     public AnswerLink submit(String formToken, FormAnswer answer) {
         StudentInput input = Objects.requireNonNull(answer.student(), "student");
         Long teacherId = openForms.lockForAnswer(formToken);
-        Problems problems = new Problems();
-        if (!Boolean.TRUE.equals(answer.confirmed())) {
-            problems.add("confirmed", ProblemCode.REQUIRED);
-        }
-        Student student = registration.register(teacherId, input, problems);
+        Student student = registration.register(teacherId, input, requireConfirmation(answer));
         student.confirm(Instant.now(clock));
         return links.giveTo(student);
     }
@@ -57,14 +53,28 @@ class DefaultStudentFormService implements StudentFormService {
     public StudentAnswer answer(String answerToken) {
         AnswerLinks.Owner owner = links.find(answerToken);
         return new StudentAnswer(reader.read(owner.teacherId()),
-                StudentInputs.of(owner.student()));
+                StudentInputs.of(owner.student()), owner.student().isConfirmed());
     }
 
     @Override
-    public void change(String answerToken, StudentInput input) {
-        Objects.requireNonNull(input, "input");
+    public void change(String answerToken, FormAnswer answer) {
+        StudentInput input = Objects.requireNonNull(answer.student(), "student");
         AnswerLinks.Owner owner = links.lockAndFind(answerToken);
-        registration.change(owner.teacherId(), owner.student(), input);
+        Student student = owner.student();
+        if (student.isConfirmed()) {
+            registration.change(owner.teacherId(), student, input, new Problems());
+        } else {
+            registration.change(owner.teacherId(), student, input, requireConfirmation(answer));
+            student.confirm(Instant.now(clock));
+        }
+    }
+
+    private static Problems requireConfirmation(FormAnswer answer) {
+        Problems problems = new Problems();
+        if (!Boolean.TRUE.equals(answer.confirmed())) {
+            problems.add("confirmed", ProblemCode.REQUIRED);
+        }
+        return problems;
     }
 
     @Override

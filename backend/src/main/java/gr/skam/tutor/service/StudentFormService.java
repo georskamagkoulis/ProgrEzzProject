@@ -4,7 +4,6 @@ import gr.skam.tutor.dto.AnswerLink;
 import gr.skam.tutor.dto.FormAnswer;
 import gr.skam.tutor.dto.StudentAnswer;
 import gr.skam.tutor.dto.StudentFormView;
-import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
@@ -55,11 +54,13 @@ public interface StudentFormService {
      * checked all the same: the teacher's hours may have changed in the meantime.
      *
      * @param answerToken the secret part of the student's personal link
-     * @param input the whole new answer, with the same region
+     * @param answer the whole new answer, with the same region; its student must not be
+     *               {@code null}
      * @throws ResourceNotFoundException if the link is unknown or was replaced
-     * @throws InvalidScheduleDataException listing every problem; the region cannot change
+     * @throws InvalidScheduleDataException listing every problem; the region cannot change,
+     *         and a student who never confirmed must do it now
      */
-    void change(String answerToken, StudentInput input);
+    void change(String answerToken, FormAnswer answer);
 
     /**
      * Makes a new personal link for a student who lost theirs; the old one stops working.

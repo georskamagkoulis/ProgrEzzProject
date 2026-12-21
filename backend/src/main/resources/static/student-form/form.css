@@ -1,0 +1,305 @@
+/* A page of a student's notebook: ink on paper, and a highlighter on the first choice. */
+:root {
+    --paper: #fcfcf9;
+    --ink: #1b2440;
+    --quiet: #555e78;
+    --line: #c9cedb;
+    --pen: #1f3fa8;
+    --marker: #ffe66d;
+    --wrong: #a8201a;
+    --wrong-paper: #fdf0ee;
+    color-scheme: light;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 1.0625rem/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+main {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 1.5rem 1.125rem 4rem;
+}
+
+.teacher {
+    margin: 0 0 .25rem;
+    color: var(--pen);
+    font-weight: 600;
+}
+
+h1 {
+    margin: 0 0 .75rem;
+    font-size: clamp(1.75rem, 7vw, 2.5rem);
+    line-height: 1.12;
+    letter-spacing: -.02em;
+}
+
+h2 {
+    margin: 0 0 .75rem;
+    font-size: 1.3125rem;
+    line-height: 1.25;
+}
+
+h1:focus,
+h2:focus,
+.message:focus {
+    outline: none;
+}
+
+p {
+    margin: 0 0 1rem;
+}
+
+section {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 2px solid var(--ink);
+}
+
+.field {
+    margin-bottom: 1.25rem;
+}
+
+label {
+    display: block;
+    margin-bottom: .25rem;
+    font-weight: 600;
+}
+
+.hint {
+    margin: 0 0 .375rem;
+    color: var(--quiet);
+    font-size: .9375rem;
+}
+
+/* The text is larger than 16px: below that, an iPhone zooms in when a field is touched. */
+input:not([type=checkbox], [type=radio]),
+select,
+button {
+    width: 100%;
+    min-height: 3rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--quiet);
+    border-radius: 4px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+select:disabled {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--ink);
+    opacity: 1;
+}
+
+:focus-visible {
+    outline: 3px solid var(--pen);
+    outline-offset: 2px;
+}
+
+button {
+    border-color: var(--pen);
+    color: var(--pen);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.primary {
+    background: var(--pen);
+    color: #fff;
+    font-size: 1.125rem;
+}
+
+.primary:disabled {
+    background: var(--quiet);
+    cursor: default;
+}
+
+input[type=checkbox],
+input[type=radio] {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    accent-color: var(--pen);
+}
+
+.check {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+    min-height: 3rem;
+    margin: 0;
+}
+
+.subjects,
+.windows {
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.subjects > li {
+    border-bottom: 1px solid var(--line);
+}
+
+.details {
+    padding: .25rem 0 1rem 2.25rem;
+}
+
+.details fieldset {
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.details legend {
+    padding: 0;
+    font-weight: 600;
+}
+
+.details .check {
+    min-height: 2.75rem;
+    font-weight: 400;
+}
+
+.windows > li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: .25rem .75rem;
+    align-items: center;
+    padding: .625rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.ranked > li {
+    grid-template-columns: 2.75rem 1fr auto;
+}
+
+.rank {
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.ranked > li:first-child .rank {
+    background: var(--marker);
+}
+
+.when strong,
+.when span {
+    display: block;
+}
+
+.windows .error-text {
+    grid-column: 1 / -1;
+}
+
+.windows > li:focus {
+    outline: none;
+}
+
+form[inert] {
+    opacity: .6;
+}
+
+.buttons {
+    display: flex;
+    gap: .375rem;
+}
+
+.buttons button {
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+}
+
+.picker > :first-child,
+.picker > button,
+.picker > p {
+    grid-column: 1 / -1;
+}
+
+.notice {
+    padding-left: .75rem;
+    border-left: 4px solid var(--marker);
+}
+
+.message {
+    margin: 1.5rem 0;
+    font-size: 1.125rem;
+}
+
+.error {
+    padding: .875rem 1rem;
+    border-left: 4px solid var(--wrong);
+    background: var(--wrong-paper);
+}
+
+.error-text {
+    margin: .375rem 0 0;
+    color: var(--wrong);
+    font-weight: 600;
+}
+
+h2 + .error-text {
+    margin-bottom: 1rem;
+}
+
+[aria-invalid=true] {
+    border: 2px solid var(--wrong) !important;
+}
+
+.link {
+    padding: .875rem 1rem;
+    background: var(--marker);
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .9375rem;
+    -webkit-user-select: all;
+    user-select: all;
+}
+
+form > .primary {
+    margin-top: 1.5rem;
+}
+
+@media (min-width: 36rem) {
+    main {
+        padding-top: 3rem;
+    }
+
+    .picker {
+        grid-template-columns: 1.2fr 1fr 1fr;
+    }
+
+    .picker > :first-child {
+        grid-column: auto;
+    }
+
+    form > .primary,
+    #copy {
+        width: auto;
+        padding-inline: 2rem;
+    }
+}

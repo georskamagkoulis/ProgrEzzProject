@@ -139,7 +139,8 @@ class StudentChecks {
             String field = allowed.listName() + "[" + index + "]";
             if (!OfferedHours.covers(joined, window)) {
                 problems.add(field, allowed.outside());
-            } else if (shortest.isPresent() && window.minutes() < shortest.getAsInt()) {
+            } else if (shortest.isPresent()
+                    && window.longestLessonMinutes() < shortest.getAsInt()) {
                 problems.add(field, ProblemCode.SHORTER_THAN_LESSON);
             }
         });

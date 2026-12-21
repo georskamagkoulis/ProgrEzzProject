@@ -42,8 +42,7 @@ final class FormApi {
     }
 
     MvcTestResult submit(String link, String student, boolean confirmed) {
-        return anyone.post("/api/form/" + link,
-                "{\"student\": %s, \"confirmed\": %s}".formatted(student, confirmed));
+        return anyone.post("/api/form/" + link, answer(student, confirmed));
     }
 
     /** Fills in the form and returns the secret part of the student's personal link. */
@@ -55,8 +54,17 @@ final class FormApi {
         return send(HttpMethod.GET, personalLink, "");
     }
 
+    /** Changes an answer without confirming again, as the page does for who joined with it. */
     MvcTestResult change(String personalLink, String student) {
-        return send(HttpMethod.PUT, personalLink, student);
+        return change(personalLink, student, false);
+    }
+
+    MvcTestResult change(String personalLink, String student, boolean confirmed) {
+        return send(HttpMethod.PUT, personalLink, answer(student, confirmed));
+    }
+
+    private static String answer(String student, boolean confirmed) {
+        return "{\"student\": %s, \"confirmed\": %s}".formatted(student, confirmed);
     }
 
     private MvcTestResult send(HttpMethod method, String personalLink, String json) {

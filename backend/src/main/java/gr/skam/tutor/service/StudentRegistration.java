@@ -70,9 +70,10 @@ class StudentRegistration {
      * travel times would stop the teacher from cancelling any lesson.
      *
      * <p>The caller has locked the teacher's row, and only then loaded the student.
+     *
+     * @param problems what the caller already found wrong, to be reported together
      */
-    void change(Long teacherId, Student student, StudentInput input) {
-        Problems problems = new Problems();
+    void change(Long teacherId, Student student, StudentInput input, Problems problems) {
         problems.validate(validator, input);
         Long studentId = student.getId();
         flagTakenEmail(problems, input, email ->

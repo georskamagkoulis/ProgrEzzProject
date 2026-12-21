@@ -221,7 +221,8 @@ RearrangementService.confirm(teacherId, input, seen)
 4. `Student.startOver` και το `flush` στο `StudentRegistration.change`: το Hibernate γράφει πρώτα τα INSERT και μετά τα DELETE.
 5. `answers_version` (V11, `BuildStamps`): πώς ξέρει ο καθηγητής ότι μια απάντηση άλλαξε μετά το πρόγραμμα, χωρίς σύγκριση ωρών.
 6. `config/RequestLimits`, `RequestCounter`: όρια ανά διεύθυνση, πριν από κάθε άλλη δουλειά.
-7. Tests: `FormApiTest`, `AnswerAfterTimetableTest`, `ChangeWhileSolvingTest`, `RequestLimitsApiTest`.
+7. Η σελίδα, `resources/static/student-form/`: `hours.js` (ώρες, σκέτη λογική), `texts.js` (κείμενα), `form.js` (ξεκίνα από το `open()` στο τέλος, μετά `send()`).
+8. Tests: `StudentPagesTest`, `FormApiTest`, `AnswerAfterTimetableTest`, `ChangeWhileSolvingTest`, `RequestLimitsApiTest`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 

@@ -2,6 +2,7 @@ package gr.skam.tutor.service;
 
 import java.util.List;
 
+import gr.skam.tutor.dto.FormAnswer;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
 import gr.skam.tutor.engine.Schedule;
@@ -50,8 +51,9 @@ class ChangeWhileSolvingTest {
     private void renameAnna() {
         String link = forms.renewAnswerLink(teacherId, studentId).token();
         StudentInput old = forms.answer(link).student();
-        forms.change(link, new StudentInput("Άννα Μαρία", old.email(), old.grade(),
-                old.regionId(), old.enrollments(), old.preferences(), old.makeup()));
+        forms.change(link, new FormAnswer(new StudentInput("Άννα Μαρία", old.email(),
+                old.grade(), old.regionId(), old.enrollments(), old.preferences(),
+                old.makeup()), true));
     }
 
     private void useATimetableReadAt(BuildStamp read) {

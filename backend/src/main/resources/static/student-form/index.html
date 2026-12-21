@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Οι ώρες σου για ιδιαίτερα</title>
+    <link rel="icon" href="/student-form/icon.svg">
+    <link rel="stylesheet" href="/student-form/form.css">
+    <script type="module" src="/student-form/form.js"></script>
+</head>
+<body>
+<main>
+    <header>
+        <p id="teacher" class="teacher" hidden></p>
+        <h1 id="title" tabindex="-1">Ποιες ώρες μπορείς για μάθημα;</h1>
+        <p id="intro" hidden></p>
+    </header>
+
+    <div id="message" class="message" role="status">Φορτώνει…</div>
+    <noscript><p class="message">Η φόρμα χρειάζεται JavaScript για να δουλέψει.</p></noscript>
+
+    <form id="form" novalidate hidden>
+        <section aria-labelledby="about-title">
+            <h2 id="about-title">Εσύ</h2>
+
+            <div class="field" data-field="fullName">
+                <label for="fullName">Ονοματεπώνυμο</label>
+                <input id="fullName" autocomplete="name" maxlength="100">
+            </div>
+            <div class="field" data-field="email">
+                <label for="email">Email</label>
+                <p class="hint" id="email-hint">Εδώ θα σου έρθει η ώρα του μαθήματος.</p>
+                <input id="email" type="email" autocomplete="email" maxlength="254"
+                       aria-describedby="email-hint">
+            </div>
+            <div class="field" data-field="grade">
+                <label for="grade">Τάξη</label>
+                <select id="grade"></select>
+            </div>
+            <div class="field" data-field="regionId">
+                <label for="regionId">Περιοχή</label>
+                <p class="hint" id="region-hint">Μόνο την περιοχή, όχι τη διεύθυνση.</p>
+                <select id="regionId" aria-describedby="region-hint"></select>
+            </div>
+        </section>
+
+        <section aria-labelledby="subjects-title" data-field="enrollments">
+            <h2 id="subjects-title">Τα μαθήματα που θέλεις</h2>
+            <ul id="subjects" class="subjects"></ul>
+        </section>
+
+        <section aria-labelledby="hours-title" data-field="preferences">
+            <h2 id="hours-title">Οι ώρες που μπορείς</h2>
+            <p>Βάλε πρώτη αυτή που σε βολεύει περισσότερο. Όσο πιο πολλές δώσεις, τόσο πιο
+                εύκολα βρίσκεται ώρα για σένα.</p>
+            <ol id="preferences" class="windows ranked" aria-live="polite"></ol>
+            <p id="days-hint" class="notice" role="status" hidden></p>
+            <div id="preferences-picker" class="picker"></div>
+        </section>
+
+        <section id="makeup-section" aria-labelledby="makeup-title" data-field="makeup" hidden>
+            <h2 id="makeup-title">Ώρες για αναπλήρωση</h2>
+            <p>Αν ακυρωθεί ένα μάθημα, ποιες από αυτές τις ώρες μπορείς για να το κάνετε; Αν
+                καμία, άφησέ το κενό.</p>
+            <ul id="makeup" class="windows" aria-live="polite"></ul>
+            <div id="makeup-picker" class="picker"></div>
+        </section>
+
+        <!-- The wording of this section is to be approved by a lawyer before the beta. -->
+        <section aria-labelledby="data-title">
+            <h2 id="data-title">Τα στοιχεία σου</h2>
+            <p>Κρατάμε το όνομα, το email, την τάξη, την περιοχή, τα μαθήματα και τις ώρες που
+                έγραψες, για να φτιαχτεί το εβδομαδιαίο πρόγραμμα και να σου σταλεί η ώρα σου.
+                Τα βλέπει ο καθηγητής σου. Αν θέλεις να σβηστούν, ζήτησέ το από τον καθηγητή
+                σου.</p>
+            <div id="confirm-field" class="field" data-field="confirmed">
+                <label class="check"><input id="confirmed" type="checkbox">
+                    <span>Είμαι 15 και πάνω ή το ξέρει ο γονέας μου</span></label>
+            </div>
+        </section>
+
+        <div id="summary" class="message error" role="alert" tabindex="-1" hidden></div>
+        <button id="send" class="primary" type="submit">Στείλε τις ώρες μου</button>
+    </form>
+
+    <section id="done" hidden>
+        <h2 id="done-title" tabindex="-1">Έτοιμο, οι ώρες σου στάλθηκαν</h2>
+        <p>Αυτό είναι το προσωπικό σου link. Κράτησέ το: με αυτό αλλάζεις τις ώρες σου, και
+            <strong>δεν θα το ξαναδείς εδώ</strong>.</p>
+        <p id="link" class="link"></p>
+        <button id="copy" class="primary" type="button">Αντιγραφή του link</button>
+        <p id="copied" role="status"></p>
+        <p>Μην το δώσεις σε άλλους, γιατί ανοίγει τα στοιχεία σου. Αν το χάσεις, ζήτα νέο από τον
+            καθηγητή σου.</p>
+    </section>
+</main>
+</body>
+</html>

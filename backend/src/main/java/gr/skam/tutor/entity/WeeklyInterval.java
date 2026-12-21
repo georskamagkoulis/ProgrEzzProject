@@ -35,6 +35,8 @@ public record WeeklyInterval(
     /** Every start and end time is a multiple of this many minutes past the hour. */
     public static final int STEP_MINUTES = 15;
 
+    private static final int LESSON_START_STEP_MINUTES = 30;
+
     /**
      * Checks the interval as it is created, from code or from the database.
      *
@@ -97,11 +99,14 @@ public record WeeklyInterval(
     }
 
     /**
-     * Returns the length of the interval.
+     * Returns the longest lesson that fits. Lessons start only on :00 and :30, so the time
+     * before the first of these does not count: 17:15 to 18:15 fits 45 minutes, not 60.
      *
-     * @return the minutes from {@code start} to {@code end}, always positive
+     * @return the length in minutes; 0 if no lesson can start inside
      */
-    public long minutes() {
-        return Duration.between(start, end).toMinutes();
+    public long longestLessonMinutes() {
+        int sinceHalfHour = start.getMinute() % LESSON_START_STEP_MINUTES;
+        int wait = sinceHalfHour == 0 ? 0 : LESSON_START_STEP_MINUTES - sinceHalfHour;
+        return Math.max(0, Duration.between(start, end).toMinutes() - wait);
     }
 }
