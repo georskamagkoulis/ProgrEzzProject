@@ -28,12 +28,14 @@ class SavedBuildReader implements SavedBuilds {
     private final SavedTimetableRepository timetables;
     private final LockedLessonRepository locks;
     private final TeacherNames names;
+    private final TodaysDataReader todaysData;
 
     SavedBuildReader(SavedTimetableRepository timetables, LockedLessonRepository locks,
-            TeacherNames names) {
+            TeacherNames names, TodaysDataReader todaysData) {
         this.timetables = timetables;
         this.locks = locks;
         this.names = names;
+        this.todaysData = todaysData;
     }
 
     @Override
@@ -47,14 +49,16 @@ class SavedBuildReader implements SavedBuilds {
     private TimetableChoices choices(Long teacherId, SavedTimetable best,
             List<BuildProgress.SetAside> setAside) {
         NameBook book = names.of(teacherId);
+        TodaysData today = todaysData.of(teacherId);
         Score bestScore = SavedSchedules.score(best);
         List<Alternative> alternatives = timetables
                 .findByTeacherIdAndAlternativeOfOrderById(teacherId, best.getId()).stream()
-                .map(other -> new Alternative(SavedTimetableReader.timetable(other, book),
+                .map(other -> new Alternative(SavedTimetableReader.timetable(other, book, today),
                         Trades.pays(bestScore, SavedSchedules.score(other))))
                 .sorted(Trades.CHEAPEST_FIRST)
                 .toList();
-        return new TimetableChoices(SavedTimetableReader.timetable(best, book), alternatives,
+        return new TimetableChoices(SavedTimetableReader.timetable(best, book, today),
+                alternatives,
                 setAsideLocks(teacherId, book, setAside));
     }
 

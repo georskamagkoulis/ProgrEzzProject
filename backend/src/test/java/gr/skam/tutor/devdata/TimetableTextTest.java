@@ -21,7 +21,8 @@ class TimetableTextTest {
                 List.of(new TimetableSeat(1L, "Άννα", 1), new TimetableSeat(2L, "Νίκος", 2)));
         TimetableGap gap = new TimetableGap(3L, "Ελένη", "Λατινικά", 1);
 
-        Timetable timetable = new Timetable(1L, List.of(pair), List.of(gap), true, false);
+        Timetable timetable =
+                new Timetable(1L, List.of(pair), List.of(gap), true, false, List.of());
 
         assertThat(TimetableText.lines(timetable))
                 .containsExactly(
@@ -32,7 +33,8 @@ class TimetableTextTest {
 
     @Test
     void saysWhenTheTimetableIsOnlyTheBestFoundInTimeOrNeedsRebuilding() {
-        assertThat(TimetableText.lines(new Timetable(1L, List.of(), List.of(), false, true)))
+        Timetable broken = new Timetable(1L, List.of(), List.of(), false, true, List.of());
+        assertThat(TimetableText.lines(broken))
                 .containsExactly("Timetable (best found in time, NEEDS REBUILD): lessons 0, "
                         + "subjects not fully placed 0");
     }

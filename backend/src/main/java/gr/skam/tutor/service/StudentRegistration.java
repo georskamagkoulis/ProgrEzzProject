@@ -85,6 +85,9 @@ class StudentRegistration {
         Student student = new Student(teacher,
                 new StudentContact(input.fullName(), input.email()), input.grade(),
                 resolved.region(), Instant.now(clock));
+        // A new student is a change of the answers too: timetables built before show them as
+        // changed since (stage 5 decision 2). The caller locked the teacher's row.
+        student.startOver(student.getContact(), student.getGrade(), teacher.answerChanged());
         fill(student, input, resolved);
         return students.save(student);
     }

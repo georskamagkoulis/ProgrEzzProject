@@ -33,9 +33,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DefaultTimetableBuildsTest {
 
     private static final Long MARIA = 1L;
-    private static final Timetable BEST = new Timetable(7, List.of(), List.of(), true, false);
+    private static final Timetable BEST =
+            new Timetable(7, List.of(), List.of(), true, false, List.of());
     private static final Alternative OTHER = new Alternative(
-            new Timetable(8, List.of(), List.of(), true, false), new Trade(0, 3, 0));
+            new Timetable(8, List.of(), List.of(), true, false, List.of()), new Trade(0, 3, 0));
     private static final TimetableChoices BEST_ONLY =
             new TimetableChoices(BEST, List.of(), List.of());
     private static final TimetableChoices WITH_OTHER =

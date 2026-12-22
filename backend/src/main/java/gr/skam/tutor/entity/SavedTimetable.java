@@ -134,6 +134,15 @@ public class SavedTimetable {
         return stamp.adjustmentsVersion();
     }
 
+    /**
+     * Returns which of the students' answers the timetable was built with.
+     *
+     * @return the teacher's answers version at the build
+     */
+    public int getAnswersVersion() {
+        return stamp.answersVersion();
+    }
+
     public boolean isProvenBest() {
         return provenBest;
     }

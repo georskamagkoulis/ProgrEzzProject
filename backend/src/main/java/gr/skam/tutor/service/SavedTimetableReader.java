@@ -17,8 +17,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads a saved timetable with today's names of its students, subjects and regions, in one
- * read-only transaction, so the names and the timetable come from the same moment.
+ * Reads a saved timetable with today's names of its students, subjects and regions, and how
+ * it differs from today's data, in one read-only transaction, so all come from the same
+ * moment.
  */
 @Component
 @Transactional(readOnly = true)
@@ -26,10 +27,13 @@ class SavedTimetableReader {
 
     private final SavedTimetableRepository timetables;
     private final TeacherNames names;
+    private final TodaysDataReader today;
 
-    SavedTimetableReader(SavedTimetableRepository timetables, TeacherNames names) {
+    SavedTimetableReader(SavedTimetableRepository timetables, TeacherNames names,
+            TodaysDataReader today) {
         this.timetables = timetables;
         this.names = names;
+        this.today = today;
     }
 
     /**
@@ -45,11 +49,14 @@ class SavedTimetableReader {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(timetableId, "timetableId");
         return timetables.findByIdAndTeacherId(timetableId, teacherId)
-                .map(timetable -> timetable(timetable, names.of(teacherId)));
+                .map(timetable -> timetable(timetable, names.of(teacherId), today.of(teacherId)));
     }
 
-    /** A saved timetable with the names of the book; also for {@link SavedBuildReader}. */
-    static Timetable timetable(SavedTimetable timetable, NameBook names) {
+    /**
+     * A saved timetable with the names of the book, and how it differs from today's data;
+     * also for {@link SavedBuildReader}.
+     */
+    static Timetable timetable(SavedTimetable timetable, NameBook names, TodaysData today) {
         List<TimetableLesson> lessons = timetable.getLessons().stream()
                 .map(lesson -> lesson(lesson, names))
                 .toList();
@@ -58,7 +65,7 @@ class SavedTimetableReader {
                         names.subject(gap.subjectId()), gap.missingLessons()))
                 .toList();
         return new Timetable(timetable.getId(), lessons, gaps, timetable.isProvenBest(),
-                timetable.needsRebuild());
+                timetable.needsRebuild(), TimetableChanges.of(timetable, today));
     }
 
     private static TimetableLesson lesson(SavedLesson lesson, NameBook names) {

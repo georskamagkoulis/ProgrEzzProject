@@ -113,6 +113,14 @@ class TimetableApiTest {
 
         // GDPR erasure takes the student's lessons out: the timetable needs rebuilding.
         assertThat(maria.delete("/api/students/" + anna)).hasStatus(HttpStatus.NO_CONTENT);
+        // A new student since the build: a gentle sign, not a reason to ask.
+        long nikos = maria.addStudent("nikos@example.gr", maria.addSubject("Φυσική"));
+        assertThat(maria.get(DRAFTS)).bodyJson().satisfies(body -> {
+            assertThat(body).extractingPath("$.best.changes[0].reason")
+                    .isEqualTo("STUDENTS_CHANGED");
+            assertThat(body).extractingPath("$.best.changes[0].studentIds[0]")
+                    .isEqualTo((int) nikos);
+        });
         // The app sees it before it asks, and asks the teacher first.
         assertThat(maria.get(DRAFTS)).bodyJson().extractingPath("$.best.needsRebuild")
                 .isEqualTo(true);

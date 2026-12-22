@@ -14,14 +14,19 @@ import java.util.List;
  *                     lesson, or a student of a lesson, out of the timetable: it no longer
  *                     shows a real week, and the teacher should build again. Students who
  *                     were only in {@code gaps} do not count, nor do students registered or
- *                     durations changed after the build
+ *                     durations changed after the build: those are in {@code changes}
+ * @param changes how today's data differs from the data of the build, in the order of
+ *                {@link ChangeReason}, at most one entry per reason; empty when nothing
+ *                changed. A gentle sign: the timetable still holds, and building again would
+ *                take the changes into account
  */
 public record Timetable(long id, List<TimetableLesson> lessons, List<TimetableGap> gaps,
-        boolean provenBest, boolean needsRebuild) {
+        boolean provenBest, boolean needsRebuild, List<TimetableChange> changes) {
 
     /** Keeps unmodifiable copies of the lists. */
     public Timetable {
         lessons = List.copyOf(lessons);
         gaps = List.copyOf(gaps);
+        changes = List.copyOf(changes);
     }
 }

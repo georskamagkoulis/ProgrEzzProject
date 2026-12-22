@@ -85,7 +85,7 @@ public class Student {
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
 
-    // The teacher's answers version of the student's last change; 0 if none.
+    // The teacher's answers version of the student's registration or last change.
     @Column(name = "answer_version", nullable = false)
     private int answerVersion;
 

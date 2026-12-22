@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CheapestFirstTest {
 
     private static Alternative paying(int lessonsAlone, int preferenceSteps, int travelMinutes) {
-        Timetable timetable = new Timetable(1L, List.of(), List.of(), false, false);
+        Timetable timetable = new Timetable(1L, List.of(), List.of(), false, false, List.of());
         return new Alternative(timetable, new Trade(lessonsAlone, preferenceSteps, travelMinutes));
     }
 
