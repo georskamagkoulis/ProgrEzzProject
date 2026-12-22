@@ -2,6 +2,7 @@ import { Href, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
+import { startBuild, startFailureText } from "../api/build";
 import { ApiError } from "../api/client";
 import { useLoadOnFocus } from "../api/hooks";
 import { Readiness, TeacherProfile } from "../api/types";
@@ -55,6 +56,8 @@ export default function HomeScreen() {
     const [profile, setProfile] = useState<TeacherProfile>();
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
+    const [building, setBuilding] = useState(false);
+    const [buildError, setBuildError] = useState<string>();
     // Read again on every return here, since the other screens fill in what was missing.
     const readiness = useLoadOnFocus<Readiness>("/api/readiness");
 
@@ -98,6 +101,22 @@ export default function HomeScreen() {
         await signOut();
     }
 
+    /** Starts the build, and shows how it goes on its own screen. */
+    async function build() {
+        setBuilding(true);
+        setBuildError(undefined);
+        try {
+            await startBuild(call);
+            router.push("/build");
+        } catch (failure) {
+            setBuildError(startFailureText(failure));
+            // The server found something missing that this phone did not know of yet.
+            void readiness.reload();
+        } finally {
+            setBuilding(false);
+        }
+    }
+
     function askToLeaveEverywhere() {
         Alert.alert(
             "Αποσύνδεση παντού;",
@@ -122,15 +141,18 @@ export default function HomeScreen() {
                 {profile === undefined ? "Καλώς ήρθες" : `Καλώς ήρθες, ${profile.displayName}`}
             </Title>
             {error !== undefined && <ErrorText>{error}</ErrorText>}
-            <Section title="Τι λείπει για το πρόγραμμα">
+            <Section title="Πρόγραμμα" hint={missing !== undefined && missing.length > 0
+                ? "Για να φτιαχτεί πρόγραμμα, λείπουν:" : undefined}>
                 {readiness.error !== undefined && <ErrorText>{readiness.error}</ErrorText>}
-                {missing?.length === 0 && (
-                    <Paragraph>Δεν λείπει τίποτα. Το κουμπί για το πρόγραμμα έρχεται σύντομα.</Paragraph>
-                )}
+                {missing?.length === 0 && <Paragraph>Δεν λείπει τίποτα.</Paragraph>}
                 {missing?.map((item) => (
                     <ListRow key={item.text} text={item.text} action="Διόρθωσε"
                         onAction={() => router.push(item.href)} />
                 ))}
+                <Button title="Φτιάξε πρόγραμμα" busy={building}
+                    disabled={missing === undefined || missing.length > 0}
+                    onPress={() => void build()} />
+                {buildError !== undefined && <ErrorText>{buildError}</ErrorText>}
             </Section>
             <Section title="Τα στοιχεία μου">
                 <Button title="Μαθητές" onPress={() => router.push("/students")} />

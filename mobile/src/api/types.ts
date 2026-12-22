@@ -9,6 +9,8 @@ export type ErrorCode =
     | "CHANGED_MEANWHILE"
     | "FORM_FULL"
     | "FORM_PAUSED"
+    | "NOT_READY"
+    | "NEEDS_REBUILD"
     | "TOO_MANY_REQUESTS"
     | "TOO_LARGE"
     | "SERVER_ERROR";
@@ -136,4 +138,98 @@ export interface CreatedId {
 
 export interface AnswerLink {
     token: string;
+}
+
+// The timetable, as GET /api/timetables/build, /drafts and /active send it.
+
+export interface TimetableSeat {
+    studentId: number;
+    fullName: string;
+    /** 1 for the student's first choice; 0 for a time that was no preference. */
+    preferenceRank: number;
+}
+
+export interface TimetableLesson {
+    id: number;
+    day: Day;
+    /** "HH:mm:ss". */
+    start: string;
+    end: string;
+    subject: string;
+    /** The student at whose home the lesson is. */
+    host: string;
+    region: string;
+    students: TimetableSeat[];
+}
+
+/** Lessons that did not fit. */
+export interface TimetableGap {
+    studentId: number;
+    fullName: string;
+    subject: string;
+    missingLessons: number;
+}
+
+export type ChangeReason =
+    | "STUDENTS_CHANGED"
+    | "DURATION_CHANGED"
+    | "OUTSIDE_WORK_HOURS"
+    | "SCHOOL_OVER_LESSON"
+    | "MAKEUP_HOURS_CHANGED";
+
+/** How today's data differs from the data the timetable was built with. */
+export interface TimetableChange {
+    reason: ChangeReason;
+    lessonIds: number[];
+    studentIds: number[];
+}
+
+export interface Timetable {
+    id: number;
+    /** In week order. */
+    lessons: TimetableLesson[];
+    gaps: TimetableGap[];
+    provenBest: boolean;
+    needsRebuild: boolean;
+    changes: TimetableChange[];
+}
+
+/** What an alternative costs compared with the best. */
+export interface Trade {
+    lessonsAlone: number;
+    preferenceSteps: number;
+    travelMinutes: number;
+}
+
+export interface Alternative {
+    timetable: Timetable;
+    pays: Trade;
+}
+
+export interface TimetableChoices {
+    best: Timetable;
+    /** Cheapest first. */
+    alternatives: Alternative[];
+    /** Locks of the assistant that the build set aside (stage 5e). */
+    setAsideLocks: unknown[];
+}
+
+export type BuildState = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
+
+export type BuildFailure =
+    | "NOT_READY"
+    | "NOTHING_FOUND"
+    | "CHANGED_MEANWHILE"
+    | "NO_BUILD"
+    | "SERVER_ERROR";
+
+/** How the latest "make timetable" or "one more" is going. */
+export interface BuildStatus {
+    kind: "BUILD" | "ANOTHER";
+    state: BuildState;
+    /** Null until the best timetable is saved. */
+    choices: TimetableChoices | null;
+    noMoreAlternatives: boolean;
+    /** Null unless the state is FAILED. */
+    failure: BuildFailure | null;
 }

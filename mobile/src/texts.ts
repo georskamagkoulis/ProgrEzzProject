@@ -1,5 +1,5 @@
 import { ApiError } from "./api/client";
-import { Day, Grade, GroupPreference, Window } from "./api/types";
+import { BuildFailure, Day, Grade, GroupPreference, Window } from "./api/types";
 import { minutesOf, timeOf } from "./time";
 
 export const DAY_NAMES: Record<Day, string> = {
@@ -119,4 +119,20 @@ export function failureText(error: unknown): string {
         return "Κάτι δεν πάει καλά στα στοιχεία. Έλεγξέ τα.";
     }
     return "Κάτι πήγε στραβά από τη δική μας πλευρά. Δοκίμασε ξανά σε λίγο.";
+}
+
+/** Why a build ended without finishing, and what the teacher can do. */
+export const BUILD_FAILURES: Record<BuildFailure, string> = {
+    NOT_READY: "Λείπουν στοιχεία για το πρόγραμμα. Δες τι λείπει στην αρχική.",
+    NOTHING_FOUND: "Δεν βρέθηκε πρόγραμμα στον χρόνο που έχει ο υπολογισμός. Αν αλλάξεις "
+        + "κάτι, όπως ώρες ή μαθητές, φτιάξ' το ξανά.",
+    CHANGED_MEANWHILE: "Άλλαξαν στοιχεία όσο φτιαχνόταν το πρόγραμμα. Φτιάξ' το ξανά, για να "
+        + "τα λάβει υπόψη.",
+    NO_BUILD: "Δεν υπάρχει πρόγραμμα ακόμα. Φτιάξε πρώτα ένα.",
+    SERVER_ERROR: "Κάτι πήγε στραβά από τη δική μας πλευρά. Δοκίμασε ξανά σε λίγο.",
+};
+
+/** "1 μάθημα", "2 μαθήματα". */
+export function lessonsText(count: number): string {
+    return count === 1 ? "1 μάθημα" : `${count} μαθήματα`;
 }

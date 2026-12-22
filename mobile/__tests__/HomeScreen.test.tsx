@@ -82,6 +82,37 @@ describe("HomeScreen", () => {
         expect(router.push).toHaveBeenCalledWith("/durations");
     });
 
+    it("starts the timetable and shows how it goes on its own screen", async () => {
+        const fake = await showHome({
+            "POST /api/timetables/build": answer(202, { kind: "BUILD", state: "QUEUED",
+                choices: null, noMoreAlternatives: false, failure: null }),
+        });
+
+        await fireEvent.press(await screen.findByText("Φτιάξε πρόγραμμα"));
+
+        expect(fake.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1);
+        expect(router.push).toHaveBeenCalledWith("/build");
+    });
+
+    it("keeps the timetable button off while something is missing", async () => {
+        await showHome({ "GET /api/readiness": answer(200, { ...READY, weekMissing: true }) });
+        await screen.findByText("Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.");
+
+        expect(screen.getByRole("button", { name: "Φτιάξε πρόγραμμα" }))
+            .toBeDisabled();
+    });
+
+    it("says data is missing when the server finds a gap first", async () => {
+        await showHome({
+            "POST /api/timetables/build": answer(409, { code: "NOT_READY" }),
+        });
+
+        await fireEvent.press(await screen.findByText("Φτιάξε πρόγραμμα"));
+
+        expect(await screen.findByText(/Λείπουν στοιχεία για το πρόγραμμα/)).toBeTruthy();
+        expect(router.push).not.toHaveBeenCalledWith("/build");
+    });
+
     it("signs out of this phone even without internet", async () => {
         await showHome();
         globalThis.fetch = jest.fn().mockRejectedValue(new TypeError("Network request failed"));
