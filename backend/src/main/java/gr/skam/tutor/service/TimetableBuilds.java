@@ -3,6 +3,7 @@ package gr.skam.tutor.service;
 import java.util.Optional;
 
 import gr.skam.tutor.dto.BuildStatus;
+import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
 
 /**
@@ -48,4 +49,15 @@ public interface TimetableBuilds {
      * @throws NullPointerException if {@code teacherId} is {@code null}
      */
     Optional<BuildStatus> latest(Long teacherId);
+
+    /**
+     * Reads the teacher's latest build as saved, whatever the server remembers of it: after a
+     * restart, the drafts are still there. The locks it set aside are not saved with it.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the best timetable and the alternatives, cheapest first, with today's names;
+     *         empty if the teacher never built one
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    Optional<TimetableChoices> saved(Long teacherId);
 }

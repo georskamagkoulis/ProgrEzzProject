@@ -2,6 +2,7 @@ package gr.skam.tutor.web;
 
 import java.io.UnsupportedEncodingException;
 
+import com.jayway.jsonpath.JsonPath;
 import gr.skam.tutor.service.SameThreadBuilds;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,8 @@ class TimetableApiTest {
 
     private static final String BUILD = "/api/timetables/build";
     private static final String ANOTHER = "/api/timetables/another";
+    private static final String DRAFTS = "/api/timetables/drafts";
+    private static final String ACTIVE = "/api/timetables/active";
 
     private final MockMvcTester mvc;
     private final LoginSteps logins;
@@ -99,11 +102,63 @@ class TimetableApiTest {
                 });
     }
 
-    private void prepareOneStudent() throws UnsupportedEncodingException {
+    @Test
+    void theTeacherChoosesATimetableAndIsAskedFirstIfItNeedsRebuilding() throws Exception {
+        long anna = prepareOneStudent();
+        assertThat(maria.get(DRAFTS)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(maria.get(ACTIVE)).hasStatus(HttpStatus.NOT_FOUND);
+        maria.post(BUILD, "");
+        Integer best = JsonPath.read(maria.get(DRAFTS).getResponse().getContentAsString(),
+                "$.best.id");
+
+        // GDPR erasure takes the student's lessons out: the timetable needs rebuilding.
+        assertThat(maria.delete("/api/students/" + anna)).hasStatus(HttpStatus.NO_CONTENT);
+        // The app sees it before it asks, and asks the teacher first.
+        assertThat(maria.get(DRAFTS)).bodyJson().extractingPath("$.best.needsRebuild")
+                .isEqualTo(true);
+        assertThat(maria.put(ACTIVE, choice(best, false))).hasStatus(HttpStatus.CONFLICT)
+                .bodyJson().extractingPath("$.code").isEqualTo("NEEDS_REBUILD");
+        assertThat(maria.get(ACTIVE)).hasStatus(HttpStatus.NOT_FOUND);
+
+        assertThat(maria.put(ACTIVE, choice(best, true))).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(maria.get(ACTIVE)).hasStatusOk().bodyJson()
+                .satisfies(body -> {
+                    assertThat(body).extractingPath("$.id").isEqualTo(best);
+                    assertThat(body).extractingPath("$.needsRebuild").isEqualTo(true);
+                });
+    }
+
+    @Test
+    void aChoiceWithoutATimetableOrOfAnotherTeachersIsRefused() throws Exception {
+        prepareOneStudent();
+        maria.post(BUILD, "");
+        Integer best = JsonPath.read(maria.get(DRAFTS).getResponse().getContentAsString(),
+                "$.best.id");
+
+        // A choice with no timetable: readable, but not valid.
+        assertThat(maria.put(ACTIVE, "{\"rebuildAccepted\": true}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.code").isEqualTo("INVALID_DATA");
+        // No answer to the question at all: the body cannot be read.
+        assertThat(maria.put(ACTIVE, "{\"timetableId\": " + best + "}"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson().extractingPath("$.code").isEqualTo("BAD_REQUEST");
+        TeacherApi nikos = new TeacherApi(mvc, logins.signIn(LoginSteps.OTHER_EMAIL));
+        assertThat(nikos.put(ACTIVE, choice(best, true))).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(nikos.get(DRAFTS)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    private static String choice(int timetableId, boolean rebuildAccepted) {
+        return """
+                {"timetableId": %d, "rebuildAccepted": %b}
+                """.formatted(timetableId, rebuildAccepted);
+    }
+
+    private long prepareOneStudent() throws UnsupportedEncodingException {
         maria.saveWeek();
         assertThat(maria.put("/api/durations", """
                 {"durations": [{"groupSize": 1, "minutes": 60}]}
                 """)).hasStatus(HttpStatus.NO_CONTENT);
-        maria.addStudent("anna@example.gr", maria.addSubject("Μαθηματικά"));
+        return maria.addStudent("anna@example.gr", maria.addSubject("Μαθηματικά"));
     }
 }

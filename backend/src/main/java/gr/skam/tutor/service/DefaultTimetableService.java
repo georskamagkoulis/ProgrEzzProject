@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.entity.ActiveTimetable;
+import gr.skam.tutor.entity.SavedTimetable;
+import gr.skam.tutor.exception.RebuildNeededException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.repository.ActiveTimetableRepository;
 import gr.skam.tutor.repository.SavedTimetableRepository;
@@ -33,17 +35,29 @@ class DefaultTimetableService implements TimetableService {
         this.changes = changes;
     }
 
+    // In the class, not a default method of the interface: called through the proxy, it runs
+    // in this class's transaction, and the call below stays inside it.
     @Override
     public void activate(Long teacherId, Long timetableId) {
+        activate(teacherId, timetableId, false);
+    }
+
+    @Override
+    public void activate(Long teacherId, Long timetableId, boolean rebuildAccepted) {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(timetableId, "timetableId");
         // Waits for a build of the same teacher to finish (it deletes drafts), and keeps two
         // first choices at once from both inserting.
         Teachers.lock(teachers, teacherId);
-        if (!timetables.existsByIdAndTeacherId(timetableId, teacherId)) {
-            throw new ResourceNotFoundException("timetable " + timetableId);
+        SavedTimetable chosen = timetables.findByIdAndTeacherId(timetableId, teacherId)
+                .orElseThrow(() -> new ResourceNotFoundException("timetable " + timetableId));
+        Optional<ActiveTimetable> active = choices.findById(teacherId);
+        boolean alreadyActive = active.map(ActiveTimetable::getTimetableId)
+                .filter(timetableId::equals).isPresent();
+        if (chosen.needsRebuild() && !rebuildAccepted && !alreadyActive) {
+            throw new RebuildNeededException(timetableId);
         }
-        choices.findById(teacherId).ifPresentOrElse(
+        active.ifPresentOrElse(
                 choice -> switchTo(choice, timetableId),
                 () -> choices.save(new ActiveTimetable(teacherId, timetableId)));
     }

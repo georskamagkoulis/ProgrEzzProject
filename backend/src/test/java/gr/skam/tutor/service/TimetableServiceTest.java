@@ -9,6 +9,7 @@ import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
 import gr.skam.tutor.entity.ActiveTimetable;
 import gr.skam.tutor.entity.Student;
+import gr.skam.tutor.exception.RebuildNeededException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.BeforeEach;
@@ -159,6 +160,24 @@ class TimetableServiceTest {
                 .isNotEmpty()
                 .doesNotContain(eleni);
         assertThat(timetables.active(teacherId).orElseThrow().needsRebuild()).isTrue();
+    }
+
+    /** Stage 5 decision 2: a timetable that needs rebuilding is chosen only once accepted. */
+    @Test
+    void aTimetableThatNeedsRebuildingIsChosenOnlyOnceAccepted() {
+        Long eleni = fixtures.studentTaking(teacherId, otherSubjectId, "eleni@example.gr");
+        Timetable built = build();
+        entityManager.remove(entityManager.find(Student.class, eleni));
+        fromTheDatabase();
+
+        assertThatThrownBy(() -> timetables.activate(teacherId, built.id()))
+                .isInstanceOf(RebuildNeededException.class);
+        assertThat(timetables.active(teacherId)).isEmpty();
+
+        timetables.activate(teacherId, built.id(), true);
+        // Already the active one: nothing changes, so nothing to accept.
+        timetables.activate(teacherId, built.id());
+        assertThat(timetables.active(teacherId)).map(Timetable::id).contains(built.id());
     }
 
     /** Deleting a subject takes its lessons out of saved timetables, through the database. */

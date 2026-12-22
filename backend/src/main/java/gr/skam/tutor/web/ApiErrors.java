@@ -1,15 +1,19 @@
 package gr.skam.tutor.web;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.FormPausedException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
+import gr.skam.tutor.exception.RebuildNeededException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
 import gr.skam.tutor.exception.SubjectInUseException;
+import gr.skam.tutor.exception.TimetablesChangedException;
+import gr.skam.tutor.exception.WeekChangedException;
 import jakarta.validation.ConstraintViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +43,19 @@ class ApiErrors extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ApiErrors.class);
 
+    /**
+     * The code of each refusal handled by {@link #refused}; built or changed by another
+     * request meanwhile means: read again and decide again.
+     */
+    // Visible for testing: RefusalCodesTest checks it against the handler's list.
+    static final Map<Class<? extends RuntimeException>, ErrorCode> REFUSALS = Map.of(
+            FormPausedException.class, ErrorCode.FORM_PAUSED,
+            FormFullException.class, ErrorCode.FORM_FULL,
+            ScheduleNotReadyException.class, ErrorCode.NOT_READY,
+            RebuildNeededException.class, ErrorCode.NEEDS_REBUILD,
+            TimetablesChangedException.class, ErrorCode.CHANGED_MEANWHILE,
+            WeekChangedException.class, ErrorCode.CHANGED_MEANWHILE);
+
     @ExceptionHandler
     ProblemDetail invalidData(InvalidScheduleDataException invalid) {
         return invalidData(invalid.getProblems());
@@ -59,20 +76,18 @@ class ApiErrors extends ResponseEntityExceptionHandler {
 
     /** Refusals the client can act on; their messages hold ids only. */
     @ExceptionHandler({FormFullException.class, FormPausedException.class,
-            ScheduleNotReadyException.class})
+            ScheduleNotReadyException.class, RebuildNeededException.class,
+            TimetablesChangedException.class, WeekChangedException.class})
     ProblemDetail refused(RuntimeException refusal) {
-        ErrorCode code = switch (refusal) {
-            case FormPausedException paused -> ErrorCode.FORM_PAUSED;
-            case FormFullException full -> ErrorCode.FORM_FULL;
-            case ScheduleNotReadyException notReady -> ErrorCode.NOT_READY;
-            default -> throw new IllegalStateException("No code for " + refusal.getClass(),
-                    refusal);
-        };
+        // By exact class: a refusal handled here with no code is a bug, and fails loudly.
+        ErrorCode code = Optional.ofNullable(REFUSALS.get(refusal.getClass()))
+                .orElseThrow(() -> new IllegalStateException(
+                        "No code for " + refusal.getClass().getName(), refusal));
         // A paused or full form may be someone trying emails: worth a look in the log.
-        if (code == ErrorCode.NOT_READY) {
-            LOG.info("Refused: {}", refusal.getMessage());
-        } else {
+        if (code == ErrorCode.FORM_PAUSED || code == ErrorCode.FORM_FULL) {
             LOG.warn("Refused: {}", refusal.getMessage());
+        } else {
+            LOG.info("Refused: {}", refusal.getMessage());
         }
         return problem(HttpStatus.CONFLICT, code);
     }

@@ -21,6 +21,8 @@ public enum ErrorCode {
     CHANGED_MEANWHILE,
     /** Data the timetable needs is missing; the readiness report says which. */
     NOT_READY,
+    /** The timetable chosen needs rebuilding: ask the teacher, and send the choice again. */
+    NEEDS_REBUILD,
     /** The teacher has as many students as the form accepts. */
     FORM_FULL,
     /**

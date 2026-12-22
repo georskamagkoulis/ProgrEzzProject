@@ -1,5 +1,6 @@
 package gr.skam.tutor.service;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -33,7 +34,7 @@ class DefaultTimetableBuilds implements TimetableBuilds {
     private final ScheduleService schedules;
     private final BuildBoard board;
     private final BuildQueue queue;
-    private final SavedBuilds saved;
+    private final SavedBuilds savedBuilds;
 
     DefaultTimetableBuilds(ReadinessService readiness, ScheduleService schedules,
             BuildBoard board, BuildQueue queue, SavedBuilds saved) {
@@ -41,7 +42,7 @@ class DefaultTimetableBuilds implements TimetableBuilds {
         this.schedules = schedules;
         this.board = board;
         this.queue = queue;
-        this.saved = saved;
+        this.savedBuilds = saved;
     }
 
     /** One press: the teacher's and its number on the board. */
@@ -62,6 +63,12 @@ class DefaultTimetableBuilds implements TimetableBuilds {
     public Optional<BuildStatus> latest(Long teacherId) {
         Objects.requireNonNull(teacherId, TEACHER_ID);
         return board.latest(teacherId).map(progress -> show(teacherId, progress));
+    }
+
+    @Override
+    public Optional<TimetableChoices> saved(Long teacherId) {
+        Objects.requireNonNull(teacherId, TEACHER_ID);
+        return savedBuilds.latest(teacherId, Optional.empty(), List.of());
     }
 
     private BuildStatus begin(Long teacherId, Kind kind) {
@@ -130,7 +137,7 @@ class DefaultTimetableBuilds implements TimetableBuilds {
     /** A build shows only its own timetables: none until its best is saved. */
     private BuildStatus show(Long teacherId, BuildProgress progress) {
         boolean nothingSavedYet = progress.kind() == Kind.BUILD && progress.bestId() == null;
-        TimetableChoices choices = nothingSavedYet ? null : saved
+        TimetableChoices choices = nothingSavedYet ? null : savedBuilds
                 .latest(teacherId, Optional.ofNullable(progress.bestId()), progress.setAside())
                 .orElse(null);
         return new BuildStatus(progress.kind(), progress.state(), choices,
