@@ -29,11 +29,8 @@ class LoginCodeMailer {
         try {
             sender.send(issued.email(), issued.code());
         } catch (MailException e) {
-            // Only the kinds of failure: the messages may hold the address. The teacher asks for
-            // another code after a minute.
-            LOG.error("A sign-in code could not be sent: {}, caused by {}",
-                    e.getClass().getSimpleName(),
-                    e.getMostSpecificCause().getClass().getSimpleName());
+            // The teacher asks for another code after a minute.
+            LOG.error("A sign-in code could not be sent: {}", MailFailures.kinds(e));
         }
     }
 }

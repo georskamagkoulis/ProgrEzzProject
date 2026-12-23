@@ -33,7 +33,8 @@ class LoginCodeMailTest {
     void theMailGoesToTheTeacherWithTheCodeInTheSubjectAndTheText() {
         KeepingMailSender mail = new KeepingMailSender();
 
-        new MailLoginCodeSender(mail, "app@example.gr").send(TEACHER, CODE);
+        new MailLoginCodeSender(new SmtpLetterSender(mail, "app@example.gr"))
+                .send(TEACHER, CODE);
 
         assertThat(mail.last.getTo()).containsExactly(TEACHER);
         assertThat(mail.last.getFrom()).isEqualTo("app@example.gr");
@@ -52,6 +53,8 @@ class LoginCodeMailTest {
     @Test
     void theEventNeverShowsTheCode() {
         assertThat(new LoginCodeIssued(TEACHER, CODE).toString())
+                .doesNotContain(CODE).doesNotContain(TEACHER);
+        assertThat(new Letter(TEACHER, CODE, CODE).toString())
                 .doesNotContain(CODE).doesNotContain(TEACHER);
     }
 }
