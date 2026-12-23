@@ -94,6 +94,24 @@ describe("HomeScreen", () => {
         expect(router.push).toHaveBeenCalledWith("/build");
     });
 
+    it("leads to the timetable in use, and says when its data changed", async () => {
+        await showHome({ "GET /api/timetables/active": answer(200, {
+            id: 7, lessons: [], gaps: [], provenBest: true, needsRebuild: true, changes: [],
+        }) });
+
+        await fireEvent.press(await screen.findByText("Το πρόγραμμά μου"));
+
+        expect(router.push).toHaveBeenCalledWith("/timetable");
+        expect(screen.getByText("Άλλαξαν στοιχεία μετά το πρόγραμμά σου.")).toBeTruthy();
+        expect(screen.getByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
+    });
+
+    it("tells when the timetable in use could not be read", async () => {
+        await showHome({ "GET /api/timetables/active": answer(500, { code: "SERVER_ERROR" }) });
+
+        expect(await screen.findByText(/δική μας πλευρά/)).toBeTruthy();
+    });
+
     it("keeps the timetable button off while something is missing", async () => {
         await showHome({ "GET /api/readiness": answer(200, { ...READY, weekMissing: true }) });
         await screen.findByText("Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.");

@@ -1,5 +1,7 @@
 import { ApiError } from "./api/client";
-import { BuildFailure, Day, Grade, GroupPreference, Window } from "./api/types";
+import {
+    BuildFailure, Day, Grade, GroupPreference, TimetableChange, Trade, Window,
+} from "./api/types";
 import { minutesOf, timeOf } from "./time";
 
 export const DAY_NAMES: Record<Day, string> = {
@@ -135,4 +137,74 @@ export const BUILD_FAILURES: Record<BuildFailure, string> = {
 /** "1 μάθημα", "2 μαθήματα". */
 export function lessonsText(count: number): string {
     return count === 1 ? "1 μάθημα" : `${count} μαθήματα`;
+}
+
+/** "1 μαθητή", "2 μαθητές": as the object of a sentence. */
+function studentsText(count: number): string {
+    return count === 1 ? "1 μαθητή" : `${count} μαθητές`;
+}
+
+/** "1 μάθημα" or "2 μαθήματα" more or fewer alone than the best; nothing if the same. */
+function aloneText(count: number): string | undefined {
+    if (count === 0) {
+        return undefined;
+    }
+    const size = Math.abs(count);
+    const fewer = size === 1 ? "λιγότερο" : "λιγότερα";
+    const word = count > 0 ? "παραπάνω" : fewer;
+    return `${lessonsText(size)} ${word} χωρίς ομάδα`;
+}
+
+/**
+ * Better or worse times for the students. No number: a step of a student of the last school
+ * year (Γ΄ Λυκείου) counts three times, so the server's count is not one per student.
+ */
+function preferenceText(steps: number): string | undefined {
+    if (steps === 0) {
+        return undefined;
+    }
+    return `${steps > 0 ? "χειρότερες" : "καλύτερες"} ώρες για κάποιους μαθητές`;
+}
+
+function travelText(minutes: number): string | undefined {
+    if (minutes === 0) {
+        return undefined;
+    }
+    const size = Math.abs(minutes);
+    return `${size} ${size === 1 ? "λεπτό" : "λεπτά"} ${minutes > 0 ? "περισσότερη" : "λιγότερη"} `
+        + "μετακίνηση";
+}
+
+/**
+ * What an alternative costs next to the best, in the order of the engine's weights, to follow
+ * a colon, such as "1 μάθημα παραπάνω χωρίς ομάδα, 30 λεπτά λιγότερη μετακίνηση". A negative
+ * part is a gain.
+ */
+export function tradeText(pays: Trade): string {
+    const parts = [aloneText(pays.lessonsAlone), preferenceText(pays.preferenceSteps),
+        travelText(pays.travelMinutes)]
+        .filter((part): part is string => part !== undefined);
+    return parts.length === 0 ? "ίδιο κόστος, σε άλλες ώρες." : `${parts.join(", ")}.`;
+}
+
+/** How today's data differs from the timetable's, one sentence per reason. */
+export function changeText(change: TimetableChange): string {
+    const lessons = change.lessonIds.length;
+    const students = change.studentIds.length;
+    switch (change.reason) {
+        case "STUDENTS_CHANGED":
+            return students === 1
+                ? "1 μαθητής προστέθηκε ή άλλαξε τα στοιχεία του μετά το πρόγραμμα."
+                : `${students} μαθητές προστέθηκαν ή άλλαξαν τα στοιχεία τους μετά το πρόγραμμα.`;
+        case "DURATION_CHANGED":
+            return `${lessonsText(lessons)} ${lessons === 1 ? "έχει" : "έχουν"} άλλη διάρκεια `
+                + "από αυτή που ορίζεις τώρα.";
+        case "OUTSIDE_WORK_HOURS":
+            return `${lessonsText(lessons)} είναι πια έξω από τις ώρες σου.`;
+        case "SCHOOL_OVER_LESSON":
+            return `Το φροντιστήριο πέφτει πάνω σε ${lessonsText(lessons)}.`;
+        case "MAKEUP_HOURS_CHANGED":
+            return `Οι ώρες αναπλήρωσης για ${studentsText(students)} δεν ταιριάζουν πια με τις `
+                + "δικές σου.";
+    }
 }

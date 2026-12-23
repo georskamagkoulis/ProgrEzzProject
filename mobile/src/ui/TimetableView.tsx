@@ -22,9 +22,10 @@ export function lessonTitle(lesson: TimetableLesson): string {
         + lesson.subject;
 }
 
-function LessonCard({ lesson }: { lesson: TimetableLesson }) {
+function LessonCard({ lesson, changed }: { lesson: TimetableLesson; changed: boolean }) {
     return (
-        <View style={styles.card} accessible>
+        <View style={[styles.card, changed && styles.changed]} accessible>
+            {changed && <Text style={styles.mark}>Άλλαξαν στοιχεία</Text>}
             <Text style={styles.cardTitle}>{lessonTitle(lesson)}</Text>
             <Text style={styles.text}>
                 {lesson.students.map((seat) => seat.fullName).join(", ")}
@@ -34,15 +35,22 @@ function LessonCard({ lesson }: { lesson: TimetableLesson }) {
     );
 }
 
-/** A whole timetable: a list that scrolls, a heading per day, and what did not fit. */
+/**
+ * A whole timetable: a list that scrolls, a heading per day, and what did not fit. A lesson
+ * that today's data no longer matches is marked.
+ */
 export function TimetableView({ timetable }: { timetable: Timetable }) {
     const days = lessonsByDay(timetable.lessons);
+    const changed = new Set(timetable.changes.flatMap((change) => change.lessonIds));
     return (
         <>
             {days.length === 0 && <Paragraph>Το πρόγραμμα δεν έχει μαθήματα.</Paragraph>}
             {days.map(([day, lessons]) => (
                 <Section key={day} title={DAY_NAMES[day]}>
-                    {lessons.map((lesson) => <LessonCard key={lesson.id} lesson={lesson} />)}
+                    {lessons.map((lesson) => (
+                        <LessonCard key={lesson.id} lesson={lesson}
+                            changed={changed.has(lesson.id)} />
+                    ))}
                 </Section>
             ))}
             {timetable.gaps.length > 0 && (
@@ -64,6 +72,8 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: colors.border, borderRadius: sizes.radius, padding: 12,
         gap: 4,
     },
+    changed: { borderColor: colors.text, borderWidth: 3 },
+    mark: { fontSize: sizes.text, fontWeight: "700", color: colors.text },
     cardTitle: { fontSize: sizes.text + 2, fontWeight: "700", color: colors.text },
     text: { fontSize: sizes.text, color: colors.text },
     muted: { fontSize: sizes.text, color: colors.muted },

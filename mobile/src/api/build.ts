@@ -17,3 +17,8 @@ export function startFailureText(failure: unknown): string {
         ? BUILD_FAILURES.NOT_READY
         : failureText(failure);
 }
+
+/** Starts "one more alternative" of the latest build; how it goes comes the same way. */
+export async function startAnother(call: Call): Promise<void> {
+    await call<void>("POST", "/api/timetables/another");
+}

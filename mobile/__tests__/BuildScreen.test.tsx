@@ -1,10 +1,12 @@
+import { Alert } from "react-native";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 
 import { BuildStatus, Timetable } from "../src/api/types";
 import { POLL_MS } from "../src/api/useBuildStatus";
 import BuildScreen from "../src/screens/BuildScreen";
 import { lessonsByDay } from "../src/ui/TimetableView";
-import { answer, serverRoutes } from "../testing/fakeFetch";
+import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
+import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";
 
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
@@ -16,6 +18,8 @@ jest.mock("../src/auth/tokenStore", () => ({
 jest.mock("expo-router", () => jest.requireActual("../testing/router").expoRouter);
 
 const BUILD = "GET /api/timetables/build";
+const ACTIVE = "GET /api/timetables/active";
+const DRAFTS = "GET /api/timetables/drafts";
 
 function seat(studentId: number, fullName: string) {
     return { studentId, fullName, preferenceRank: 1 };
@@ -49,6 +53,12 @@ function status(state: BuildStatus["state"], best: Timetable | null,
         kind: "BUILD", state, failure, noMoreAlternatives: false,
         choices: best === null ? null : { best, alternatives: [], setAsideLocks: [] },
     };
+}
+
+/** How many times the app called one route, such as "GET /api/timetables/build". */
+function timesAsked(fake: jest.Mock, route: string): number {
+    return fake.mock.calls
+        .filter(([url, init]) => `${init.method} ${new URL(url).pathname}` === route).length;
 }
 
 /** Lets the app ask once more, as POLL_MS pass. */
@@ -93,7 +103,7 @@ describe("BuildScreen", () => {
         expect(await screen.findByText("Το πρόγραμμα είναι έτοιμο.")).toBeTruthy();
         await aRoundLater();
         // Done: no more asking.
-        expect(fake).toHaveBeenCalledTimes(3);
+        expect(timesAsked(fake, BUILD)).toBe(3);
     });
 
     it("stops asking when the screen goes away", async () => {
@@ -105,7 +115,7 @@ describe("BuildScreen", () => {
         await aRoundLater();
         await aRoundLater();
 
-        expect(fake).toHaveBeenCalledTimes(1);
+        expect(timesAsked(fake, BUILD)).toBe(1);
     });
 
     it("forgets what it showed when the server no longer knows the build", async () => {
@@ -117,7 +127,7 @@ describe("BuildScreen", () => {
 
         await aRoundLater();
 
-        expect(await screen.findByText("Δεν φτιάχνεται πρόγραμμα αυτή τη στιγμή.")).toBeTruthy();
+        expect(await screen.findByText("Δεν έχεις φτιάξει πρόγραμμα ακόμα.")).toBeTruthy();
         expect(screen.queryByText(/Φτιάχνεται το πρόγραμμα/)).toBeNull();
     });
 
@@ -138,20 +148,29 @@ describe("BuildScreen", () => {
         });
         await renderSignedIn(<BuildScreen />);
         expect(await screen.findByText(/Άλλαξαν στοιχεία όσο φτιαχνόταν/)).toBeTruthy();
-        expect(screen.getByText("Το καλύτερο πρόγραμμα")).toBeTruthy();
+        expect(screen.getByText("Το καλύτερο")).toBeTruthy();
 
-        await fireEvent.press(screen.getByText("Φτιάξε πρόγραμμα"));
+        await fireEvent.press(screen.getByText("Φτιάξε νέο πρόγραμμα"));
 
         expect(await screen.findByText(/Φτιάχνεται το πρόγραμμα/)).toBeTruthy();
-        expect(fake.mock.calls.map(([, init]) => init.method)).toEqual(["GET", "POST", "GET"]);
+        expect(fake.mock.calls.map(([url, init]) => `${init.method} ${new URL(url).pathname}`))
+            .toEqual([BUILD, ACTIVE, "POST /api/timetables/build", BUILD]);
     });
 
-    it("offers to make one when the server knows of no build", async () => {
+    it("offers to make one when there was never a build", async () => {
         serverRoutes({});
         await renderSignedIn(<BuildScreen />);
 
-        expect(await screen.findByText("Δεν φτιάχνεται πρόγραμμα αυτή τη στιγμή.")).toBeTruthy();
+        expect(await screen.findByText("Δεν έχεις φτιάξει πρόγραμμα ακόμα.")).toBeTruthy();
         expect(screen.getByText("Φτιάξε πρόγραμμα")).toBeTruthy();
+    });
+
+    it("reads the latest build from the database when the server knows of none", async () => {
+        serverRoutes({ [DRAFTS]: answer(200, { best: BEST, alternatives: [], setAsideLocks: [] }) });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText(/Οι επιλογές του τελευταίου προγράμματος/)).toBeTruthy();
+        expect(screen.getByText("16:00–17:00 · Αρχαία")).toBeTruthy();
     });
 
     it("keeps asking after a network failure", async () => {
@@ -163,7 +182,291 @@ describe("BuildScreen", () => {
 
         await aRoundLater();
 
-        expect(await screen.findByText("Το καλύτερο πρόγραμμα")).toBeTruthy();
+        expect(await screen.findByText("Το καλύτερο")).toBeTruthy();
         expect(screen.queryByText(/Δεν υπάρχει σύνδεση/)).toBeNull();
+    });
+});
+
+describe("BuildScreen choices", () => {
+    const ALTERNATIVE: Timetable = {
+        ...BEST,
+        id: 8,
+        lessons: [{ ...BEST.lessons[2]!, id: 9, day: "WEDNESDAY" }],
+        gaps: [],
+    };
+    const BUILT = {
+        best: BEST,
+        alternatives: [{ timetable: ALTERNATIVE, pays: { lessonsAlone: 0, preferenceSteps: 2,
+            travelMinutes: -15 } }],
+        setAsideLocks: [],
+    };
+    const DONE: BuildStatus = { ...status("DONE", BEST), choices: BUILT };
+
+    /** Presses a button of the dialog that Alert.alert showed last. */
+    async function answerTheDialog(text: string) {
+        const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
+        await act(async () => {
+            buttons.find((button) => button.text === text)?.onPress?.();
+        });
+    }
+
+    afterEach(() => jest.useRealTimers());
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+        router.push.mockClear();
+    });
+
+    it("shows an alternative with what it costs next to the best", async () => {
+        serverRoutes({ [BUILD]: answer(200, DONE) });
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByRole("radio", { name: "Εναλλακτική 1" }));
+
+        expect(screen.getByText("Σε σχέση με το καλύτερο: χειρότερες ώρες για κάποιους "
+            + "μαθητές, 15 λεπτά λιγότερη μετακίνηση.")).toBeTruthy();
+        expect(screen.getByText("Τετάρτη")).toBeTruthy();
+        expect(screen.queryByText("Τρίτη")).toBeNull();
+    });
+
+    it("uses the chosen timetable and shows it", async () => {
+        const fake = serverRoutes({ [BUILD]: answer(200, DONE),
+            "PUT /api/timetables/active": answer(204) });
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Αυτό θέλω"));
+
+        expect(bodiesSentTo(fake, "PUT /api/timetables/active"))
+            .toEqual([{ timetableId: 7, rebuildAccepted: false }]);
+        expect(router.push).toHaveBeenCalledWith("/timetable");
+        expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    it("asks first when the timetable needs rebuilding, and sends the yes", async () => {
+        const fake = serverRoutes({
+            [BUILD]: answer(200, { ...DONE, choices: { ...BUILT,
+                best: { ...BEST, needsRebuild: true } } }),
+            "PUT /api/timetables/active": answer(204),
+        });
+        await renderSignedIn(<BuildScreen />);
+        expect(await screen.findByText(/Σβήστηκαν μαθητές ή μαθήματα/)).toBeTruthy();
+
+        await fireEvent.press(screen.getByText("Αυτό θέλω"));
+        await answerTheDialog("Ναι, αυτό θέλω");
+
+        expect(bodiesSentTo(fake, "PUT /api/timetables/active"))
+            .toEqual([{ timetableId: 7, rebuildAccepted: true }]);
+        expect(router.push).toHaveBeenCalledWith("/timetable");
+    });
+
+    it("sends nothing when the teacher says no", async () => {
+        const fake = serverRoutes({
+            [BUILD]: answer(200, { ...DONE, choices: { ...BUILT,
+                best: { ...BEST, needsRebuild: true } } }),
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Αυτό θέλω"));
+        await answerTheDialog("Όχι");
+
+        expect(timesAsked(fake, "PUT /api/timetables/active")).toBe(0);
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("asks when the server found out first that it needs rebuilding", async () => {
+        const fake = serverRoutes({
+            [BUILD]: answer(200, DONE),
+            "PUT /api/timetables/active": [answer(409, { code: "NEEDS_REBUILD" }), answer(204)],
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Αυτό θέλω"));
+        await answerTheDialog("Ναι, αυτό θέλω");
+
+        expect(bodiesSentTo(fake, "PUT /api/timetables/active")).toEqual([
+            { timetableId: 7, rebuildAccepted: false },
+            { timetableId: 7, rebuildAccepted: true },
+        ]);
+        expect(router.push).toHaveBeenCalledWith("/timetable");
+    });
+
+    it("says which one is in use instead of offering it", async () => {
+        serverRoutes({ [BUILD]: answer(200, DONE), [ACTIVE]: answer(200, BEST) });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText("Αυτό είναι το πρόγραμμα που χρησιμοποιείς τώρα."))
+            .toBeTruthy();
+        expect(screen.queryByText("Αυτό θέλω")).toBeNull();
+    });
+
+    it("asks for one more alternative and follows it", async () => {
+        const fake = serverRoutes({
+            [BUILD]: [answer(200, DONE),
+                answer(200, { ...DONE, kind: "ANOTHER", state: "RUNNING" })],
+            "POST /api/timetables/another": answer(202),
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Κι άλλη εναλλακτική"));
+
+        expect(await screen.findByText("Ψάχνεται μία ακόμα εναλλακτική.")).toBeTruthy();
+        expect(timesAsked(fake, "POST /api/timetables/another")).toBe(1);
+        expect(screen.queryByText("Κι άλλη εναλλακτική")).toBeNull();
+    });
+
+    it("stays on the same timetable when a cheaper alternative comes before it", async () => {
+        const CHEAPER: Timetable = { ...ALTERNATIVE, id: 10,
+            lessons: [{ ...BEST.lessons[2]!, id: 11, day: "FRIDAY" }] };
+        serverRoutes({
+            [BUILD]: [answer(200, DONE),
+                answer(200, { ...DONE, kind: "ANOTHER", state: "RUNNING" }),
+                answer(200, { ...DONE, kind: "ANOTHER", choices: { ...BUILT, alternatives: [
+                    { timetable: CHEAPER, pays: { lessonsAlone: 0, preferenceSteps: 0,
+                        travelMinutes: 5 } },
+                    ...BUILT.alternatives,
+                ] } })],
+            "POST /api/timetables/another": answer(202),
+        });
+        await renderSignedIn(<BuildScreen />);
+        await fireEvent.press(await screen.findByRole("radio", { name: "Εναλλακτική 1" }));
+
+        await fireEvent.press(screen.getByText("Κι άλλη εναλλακτική"));
+        await aRoundLater();
+
+        expect(await screen.findByText("Βρέθηκε μία ακόμα εναλλακτική.")).toBeTruthy();
+        expect(screen.getByRole("radio", { name: "Εναλλακτική 2" }))
+            .toHaveProp("accessibilityState", { checked: true });
+        expect(screen.getByText("Τετάρτη")).toBeTruthy();
+    });
+
+    it("reads the choices again when the chosen one no longer exists", async () => {
+        const fake = serverRoutes({
+            [BUILD]: answer(200, DONE),
+            "PUT /api/timetables/active": answer(404, { code: "NOT_FOUND" }),
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Αυτό θέλω"));
+
+        expect(await screen.findByText(/Οι επιλογές άλλαξαν στο μεταξύ/)).toBeTruthy();
+        expect(timesAsked(fake, BUILD)).toBe(2);
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
+    /** The choices of a later build: the same timetables with new ids. */
+    const REBUILT: BuildStatus = { ...DONE, choices: { ...BUILT,
+        best: { ...BEST, id: 20 },
+        alternatives: BUILT.alternatives.map((alternative) => ({ ...alternative,
+            timetable: { ...alternative.timetable, id: 21 } })),
+    } };
+
+    it.each([
+        ["no longer exists", answer(404, { code: "NOT_FOUND" })],
+        ["changed", answer(409, { code: "CHANGED_MEANWHILE" })],
+    ])("still says why once a new build replaced one that %s", async (_, refusal) => {
+        serverRoutes({
+            [BUILD]: [answer(200, DONE), answer(200, REBUILT)],
+            "PUT /api/timetables/active": refusal,
+        });
+        await renderSignedIn(<BuildScreen />);
+        await fireEvent.press(await screen.findByRole("radio", { name: "Εναλλακτική 1" }));
+
+        await fireEvent.press(screen.getByText("Αυτό θέλω"));
+
+        // The picked one is gone: the new best shows, and is marked as the one shown.
+        expect(await screen.findByText("Τρίτη")).toBeTruthy();
+        expect(screen.getByRole("radio", { name: "Το καλύτερο" }))
+            .toHaveProp("accessibilityState", { checked: true });
+        expect(screen.getByText(/Οι επιλογές άλλαξαν στο μεταξύ/)).toBeTruthy();
+
+        await fireEvent.press(screen.getByRole("radio", { name: "Εναλλακτική 1" }));
+        expect(screen.queryByText(/Οι επιλογές άλλαξαν στο μεταξύ/)).toBeNull();
+    });
+
+    it("keeps the last choices when a new build fails before it saves any", async () => {
+        serverRoutes({
+            [BUILD]: answer(200, status("FAILED", null, "NOTHING_FOUND")),
+            [DRAFTS]: answer(200, BUILT),
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText(/Οι επιλογές του τελευταίου προγράμματος/)).toBeTruthy();
+        expect(screen.getByText("Αυτό θέλω")).toBeTruthy();
+        expect(screen.getByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
+    });
+
+    it("asks once however many times the button is pressed", async () => {
+        const fake = serverRoutes({
+            [BUILD]: answer(200, { ...DONE, choices: { ...BUILT,
+                best: { ...BEST, needsRebuild: true } } }),
+            "PUT /api/timetables/active": answer(204),
+        });
+        jest.mocked(Alert.alert).mockClear();
+        await renderSignedIn(<BuildScreen />);
+        const button = await screen.findByRole("button", { name: "Αυτό θέλω" });
+
+        await fireEvent.press(button);
+        await fireEvent.press(button);
+        expect(Alert.alert).toHaveBeenCalledTimes(1);
+        // Nor may another one be chosen meanwhile.
+        await fireEvent.press(screen.getByRole("radio", { name: "Εναλλακτική 1" }));
+        expect(screen.getByRole("button", { name: "Αυτό θέλω" })).toBeDisabled();
+
+        await answerTheDialog("Ναι, αυτό θέλω");
+        expect(timesAsked(fake, "PUT /api/timetables/active")).toBe(1);
+        expect(router.push).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens nothing once the teacher left the screen", async () => {
+        let respond: (given: ReturnType<typeof answer>) => void = () => undefined;
+        const routes = serverRoutes({ [BUILD]: answer(200, DONE) });
+        globalThis.fetch = jest.fn((url: string, init: { method: string }) =>
+            init.method === "PUT"
+                ? new Promise((resolve) => {
+                    respond = resolve;
+                })
+                : routes(url, init)) as unknown as typeof fetch;
+        await renderSignedIn(<BuildScreen />);
+        await fireEvent.press(await screen.findByText("Αυτό θέλω"));
+
+        await act(async () => screen.unmount());
+        await act(async () => respond(answer(204)));
+
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("says there is no internet when the choice could not be sent", async () => {
+        const routes = serverRoutes({ [BUILD]: answer(200, DONE) });
+        globalThis.fetch = jest.fn(async (url: string, init: { method: string }) => {
+            if (init.method === "PUT") {
+                throw new TypeError("Network request failed");
+            }
+            return routes(url, init);
+        }) as unknown as typeof fetch;
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Αυτό θέλω"));
+
+        expect(await screen.findByText(/Δεν υπάρχει σύνδεση/)).toBeTruthy();
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("offers a new build, not one more, when the best lost lessons", async () => {
+        serverRoutes({ [BUILD]: answer(200, { ...DONE, choices: { ...BUILT,
+            best: { ...BEST, needsRebuild: true } } }) });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
+        expect(screen.queryByText("Κι άλλη εναλλακτική")).toBeNull();
+    });
+
+    it("offers no more alternatives once there are none", async () => {
+        serverRoutes({ [BUILD]: answer(200, { ...DONE, kind: "ANOTHER",
+            noMoreAlternatives: true }) });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText("Δεν βρέθηκε άλλη εναλλακτική.")).toBeTruthy();
+        expect(screen.queryByText("Κι άλλη εναλλακτική")).toBeNull();
     });
 });

@@ -5,9 +5,10 @@ import { Alert } from "react-native";
 import { startBuild, startFailureText } from "../api/build";
 import { ApiError } from "../api/client";
 import { useLoadOnFocus } from "../api/hooks";
-import { Readiness, TeacherProfile } from "../api/types";
+import { Readiness, TeacherProfile, Timetable } from "../api/types";
 import { useSession } from "../auth/session";
 import { failureText, problemText, windowText } from "../texts";
+import { hasNews } from "../ui/ChangesNotice";
 import { Button, ErrorText, Paragraph, Screen, Title } from "../ui/components";
 import { ListRow, Section } from "../ui/inputs";
 
@@ -60,6 +61,9 @@ export default function HomeScreen() {
     const [buildError, setBuildError] = useState<string>();
     // Read again on every return here, since the other screens fill in what was missing.
     const readiness = useLoadOnFocus<Readiness>("/api/readiness");
+    const active = useLoadOnFocus<Timetable>("/api/timetables/active", {
+        absentIfNotFound: true,
+    });
 
     useEffect(() => {
         call<TeacherProfile>("GET", "/api/me")
@@ -149,10 +153,26 @@ export default function HomeScreen() {
                     <ListRow key={item.text} text={item.text} action="Διόρθωσε"
                         onAction={() => router.push(item.href)} />
                 ))}
-                <Button title="Φτιάξε πρόγραμμα" busy={building}
+                {/* One message is enough when both fail, such as without internet. */}
+                {active.error !== undefined && readiness.error === undefined && (
+                    <ErrorText>{active.error}</ErrorText>
+                )}
+                {active.data !== undefined && (
+                    <>
+                        {hasNews(active.data) && (
+                            <Paragraph>Άλλαξαν στοιχεία μετά το πρόγραμμά σου.</Paragraph>
+                        )}
+                        <Button title="Το πρόγραμμά μου"
+                            onPress={() => router.push("/timetable")} />
+                    </>
+                )}
+                <Button secondary={active.data !== undefined} busy={building}
+                    title={active.data === undefined ? "Φτιάξε πρόγραμμα" : "Φτιάξε νέο πρόγραμμα"}
                     disabled={missing === undefined || missing.length > 0}
                     onPress={() => void build()} />
                 {buildError !== undefined && <ErrorText>{buildError}</ErrorText>}
+                <Button title="Επιλογές προγράμματος" secondary
+                    onPress={() => router.push("/build")} />
             </Section>
             <Section title="Τα στοιχεία μου">
                 <Button title="Μαθητές" onPress={() => router.push("/students")} />
