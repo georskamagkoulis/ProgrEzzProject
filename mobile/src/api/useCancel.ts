@@ -38,6 +38,9 @@ function cancelFailureText(failure: unknown): string {
         return "Μάλλον το πρόγραμμά σου δεν ταιριάζει πια με τα στοιχεία σου, όπως τις ώρες του "
             + "φροντιστηρίου ή τους χρόνους μετακίνησης. Φτιάξε νέο πρόγραμμα.";
     }
+    if (failure.status === 429) {
+        return "Ο server είναι απασχολημένος. Δοκίμασε ξανά σε λίγα δευτερόλεπτα.";
+    }
     const problems = failure.body.problems?.map((problem) => problem.code) ?? [];
     if (problems.includes("ALREADY_BEGUN")) {
         return "Ήρθε ήδη η ώρα του μαθήματος, άρα δεν αλλάζει πια.";
@@ -58,6 +61,22 @@ function isStale(failure: unknown): boolean {
 /** Whether the server may have saved a change all the same: its answer was lost, or broken. */
 function mayBeSaved(failure: unknown): boolean {
     return !(failure instanceof ApiError) || failure.status === 0 || failure.status >= 500;
+}
+
+/**
+ * What to tell after a save that failed. Neither text says that nothing changed: a lost answer
+ * may hide a saved change, and a busy server may still be saving an earlier try.
+ */
+function saveFailureText(failure: unknown): string | undefined {
+    if (mayBeSaved(failure)) {
+        return "Δεν ήρθε απάντηση από τον server. Δες εδώ αν έγινε η αλλαγή, "
+            + "πριν τη ζητήσεις ξανά.";
+    }
+    if (failure instanceof ApiError && failure.status === 429) {
+        return "Ο server ήταν απασχολημένος. Σε λίγα δευτερόλεπτα άνοιξε ξανά αυτή την οθόνη, "
+            + "και αν δεν έχει γίνει η αλλαγή, ζήτησέ την πάλι.";
+    }
+    return undefined;
 }
 
 /** The times of a proposal, as the server compares them with those of today's data. */
@@ -146,10 +165,8 @@ export function useCancel(read: () => Promise<boolean>) {
                 outcome = unsure
                     ? "Δεν ήρθε απάντηση, και δεν ξέρω αν αποθηκεύτηκε η αλλαγή."
                     : cancelFailureText(refusal);
-                setFailure(unsure
-                    ? { text: "Δεν ήρθε απάντηση από τον server. Δες εδώ αν έγινε η αλλαγή, "
-                        + "πριν τη ζητήσεις ξανά." }
-                    : await describe(refusal));
+                const text = saveFailureText(refusal);
+                setFailure(text === undefined ? await describe(refusal) : { text });
             }
             await readOrTell(outcome);
             setProposal(undefined);

@@ -34,16 +34,13 @@ export default function HomeScreen() {
     }, [call]);
 
     /**
-     * Signing out of this phone works even without internet: forgetting the token is enough,
-     * since nobody else has it.
+     * Signing out of this phone never waits for the network: the teacher may hand the phone to
+     * someone right after. The request leaves with the token before the phone forgets it, and if
+     * it is lost, the server's copy expires by itself.
      */
     async function leave() {
         setBusy(true);
-        try {
-            await call("POST", "/api/logout");
-        } catch {
-            // The server's copy expires by itself; the phone forgets the token below.
-        }
+        call("POST", "/api/logout").catch(() => undefined);
         await signOut();
     }
 

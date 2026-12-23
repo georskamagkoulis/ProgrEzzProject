@@ -9,6 +9,9 @@
     "ios": {
       "supportsTablet": true
     },
+    "android": {
+      "allowBackup": false
+    },
     "plugins": ["expo-router", "expo-secure-store"],
     "experiments": {
       "typedRoutes": true

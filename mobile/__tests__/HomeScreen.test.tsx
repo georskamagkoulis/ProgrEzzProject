@@ -141,6 +141,21 @@ describe("HomeScreen", () => {
         expect(deleteToken).toHaveBeenCalled();
     });
 
+    it("signs out of this phone without waiting for the server", async () => {
+        await showHome();
+        const silent = jest.fn(() => new Promise(() => undefined));
+        globalThis.fetch = silent as unknown as typeof fetch;
+
+        await fireEvent.press(screen.getByText("Αποσύνδεση"));
+
+        expect(silent).toHaveBeenCalledWith("https://api.test/api/logout",
+            expect.objectContaining({
+                headers: expect.objectContaining({ Authorization: "Bearer the-token" }),
+            }));
+        expect(deleteToken).toHaveBeenCalled();
+        expect(screen.queryByText("Αποσύνδεση")).toBeNull();
+    });
+
     it("signs out everywhere through the server, then forgets the token", async () => {
         const fake = await showHome({ "POST /api/logout/everywhere": answer(204) });
 

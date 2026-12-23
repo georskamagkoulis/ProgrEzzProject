@@ -172,6 +172,24 @@ describe("CancellationsScreen", () => {
         expect(screen.queryByText("Ναι, να γίνει")).toBeNull();
     });
 
+    it("says to look again, not that nothing changed, when the server was busy", async () => {
+        serverRoutes({ [CURRENT]: answer(200, WEEK), [PROPOSE]: answer(200, PROPOSED),
+            [CONFIRM]: answer(429, { code: "TOO_MANY_REQUESTS" }, { "Retry-After": "5" }) });
+        await cancelAnna("Με αναπλήρωση");
+
+        await fireEvent.press(await screen.findByText("Ναι, να γίνει"));
+
+        expect(await screen.findByText(/άνοιξε ξανά αυτή την οθόνη/)).toBeTruthy();
+    });
+
+    it("asks to try a proposal again in seconds when the server was busy", async () => {
+        serverRoutes({ [CURRENT]: answer(200, WEEK),
+            [PROPOSE]: answer(429, { code: "TOO_MANY_REQUESTS" }, { "Retry-After": "5" }) });
+        await cancelAnna("Με αναπλήρωση");
+
+        expect(await screen.findByText(/ξανά σε λίγα δευτερόλεπτα/)).toBeTruthy();
+    });
+
     it("never shows the old week after a save it could not read back", async () => {
         serverRoutes({ [CURRENT]: [answer(200, WEEK), answer(500), answer(500),
             answer(200, CHANGED)], [PROPOSE]: answer(200, PROPOSED), [CONFIRM]: answer(204) });
