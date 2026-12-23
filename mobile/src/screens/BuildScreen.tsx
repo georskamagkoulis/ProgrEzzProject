@@ -40,14 +40,28 @@ export function progressText(status: BuildStatus): string | undefined {
 }
 
 /**
- * The best first, then each alternative, cheapest first, by the timetable's id: a new
- * alternative may come before the one the teacher is looking at.
+ * The alternative that "one more" just found; undefined if the last work was anything else.
+ * The server numbers timetables as it saves them, so the newest has the largest id.
  */
-function options(choices: TimetableChoices) {
+export function newestId(status: BuildStatus | undefined): number | undefined {
+    const found = status?.kind === "ANOTHER" && status.state === "DONE"
+        && !status.noMoreAlternatives;
+    const ids = found
+        ? status.choices?.alternatives.map(({ timetable }) => timetable.id) ?? [] : [];
+    return ids.length === 0 ? undefined : Math.max(...ids);
+}
+
+/**
+ * The best first, then each alternative, cheapest first, by the timetable's id: a new
+ * alternative may come before the one the teacher is looking at, so it is marked.
+ */
+function options(choices: TimetableChoices, newest: number | undefined) {
     return [
         { value: choices.best.id, text: "Το καλύτερο" },
         ...choices.alternatives.map((alternative, index) => ({
-            value: alternative.timetable.id, text: `Εναλλακτική ${index + 1}`,
+            value: alternative.timetable.id,
+            text: `Εναλλακτική ${index + 1}`
+                + (alternative.timetable.id === newest ? " (νέα)" : ""),
         })),
     ];
 }
@@ -147,8 +161,10 @@ export default function BuildScreen() {
     const neverBuilt = none && drafts.absent;
     // What the teacher picked, while it exists: a new build replaces them all.
     const picked = choices?.alternatives.find(({ timetable }) => timetable.id === pickedId);
-    const shownId = picked?.timetable.id ?? choices?.best.id;
-    const outOfDate = choices !== null && !underway && hasNews(choices.best);
+    const shown = picked?.timetable ?? choices?.best;
+    const shownId = shown?.id;
+    // About the one shown, as its notice is: it may say to make a new timetable.
+    const outOfDate = shown !== undefined && !underway && hasNews(shown);
     // The server refuses one more next to a best that lost lessons.
     const canAskAnother = !underway && !(status?.noMoreAlternatives ?? false)
         && !(choices?.best.needsRebuild ?? false);
@@ -172,8 +188,8 @@ export default function BuildScreen() {
             {fromDrafts && drafts.error !== undefined && <ErrorText>{drafts.error}</ErrorText>}
             {choices !== null && shownId !== undefined && (
                 <Section title="Ποιο θέλεις;">
-                    <Choices label="Δες" options={options(choices)} value={shownId}
-                        onChange={pick} />
+                    <Choices label="Δες" options={options(choices, newestId(status))}
+                        value={shownId} onChange={pick} />
                     {canAskAnother && (
                         <Button title="Κι άλλη εναλλακτική" secondary busy={busy("another")}
                             onPress={() => void start("another", startAnother)} />

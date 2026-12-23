@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 
 import { BuildStatus, Timetable } from "../src/api/types";
 import { POLL_MS } from "../src/api/useBuildStatus";
-import BuildScreen from "../src/screens/BuildScreen";
+import BuildScreen, { newestId } from "../src/screens/BuildScreen";
 import { lessonsByDay } from "../src/ui/TimetableView";
 import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
@@ -338,6 +338,19 @@ describe("BuildScreen choices", () => {
         expect(screen.getByRole("radio", { name: "Εναλλακτική 2" }))
             .toHaveProp("accessibilityState", { checked: true });
         expect(screen.getByText("Τετάρτη")).toBeTruthy();
+        // The new one took the first place: it is marked, and not opened by itself.
+        expect(screen.getByRole("radio", { name: "Εναλλακτική 1 (νέα)" }))
+            .toHaveProp("accessibilityState", { checked: false });
+    });
+
+    it("marks an alternative as new only once one more was found", () => {
+        expect(newestId({ ...DONE, kind: "ANOTHER" })).toBe(8);
+        expect(newestId(DONE)).toBeUndefined();
+        expect(newestId({ ...DONE, kind: "ANOTHER", state: "RUNNING" })).toBeUndefined();
+        expect(newestId({ ...DONE, kind: "ANOTHER", state: "FAILED" })).toBeUndefined();
+        expect(newestId({ ...DONE, kind: "ANOTHER", noMoreAlternatives: true }))
+            .toBeUndefined();
+        expect(newestId(undefined)).toBeUndefined();
     });
 
     it("reads the choices again when the chosen one no longer exists", async () => {
@@ -459,6 +472,21 @@ describe("BuildScreen choices", () => {
 
         expect(await screen.findByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
         expect(screen.queryByText("Κι άλλη εναλλακτική")).toBeNull();
+    });
+
+    it("offers a new build when only the alternative shown is out of date", async () => {
+        serverRoutes({ [BUILD]: answer(200, { ...DONE, choices: { ...BUILT,
+            alternatives: BUILT.alternatives.map((alternative) => ({ ...alternative,
+                timetable: { ...alternative.timetable, changes: [
+                    { reason: "OUTSIDE_WORK_HOURS", lessonIds: [9], studentIds: [] },
+                ] } })) } }) });
+        await renderSignedIn(<BuildScreen />);
+        const alternative = await screen.findByRole("radio", { name: "Εναλλακτική 1" });
+        expect(screen.queryByText("Φτιάξε νέο πρόγραμμα")).toBeNull();
+
+        await fireEvent.press(alternative);
+
+        expect(screen.getByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
     });
 
     it("offers no more alternatives once there are none", async () => {
