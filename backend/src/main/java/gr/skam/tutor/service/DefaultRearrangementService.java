@@ -14,7 +14,6 @@ import gr.skam.tutor.dto.RearrangedWeek;
 import gr.skam.tutor.dto.SeenWeek;
 import gr.skam.tutor.engine.Cancellation;
 import gr.skam.tutor.engine.Rearrangement;
-import gr.skam.tutor.engine.Rearranger;
 import gr.skam.tutor.engine.WeekChange;
 import gr.skam.tutor.engine.WeekMoment;
 import gr.skam.tutor.exception.WeekChangedException;
@@ -32,15 +31,15 @@ import org.springframework.stereotype.Service;
 class DefaultRearrangementService implements RearrangementService {
 
     private final ActiveWeekReader reader;
-    private final Rearranger rearranger;
+    private final RearrangerTurns turns;
     private final WeekChangeStore store;
     private final Validator validator;
     private final Clock clock;
 
-    DefaultRearrangementService(ActiveWeekReader reader, Rearranger rearranger,
+    DefaultRearrangementService(ActiveWeekReader reader, RearrangerTurns turns,
             WeekChangeStore store, Validator validator, Clock clock) {
         this.reader = reader;
-        this.rearranger = rearranger;
+        this.turns = turns;
         this.store = store;
         this.validator = validator;
         this.clock = clock;
@@ -48,7 +47,7 @@ class DefaultRearrangementService implements RearrangementService {
 
     @Override
     public RearrangedWeek rearrange(Long teacherId, CancellationsInput input) {
-        return propose(read(teacherId, input), input);
+        return propose(teacherId, read(teacherId, input), input);
     }
 
     @Override
@@ -58,7 +57,7 @@ class DefaultRearrangementService implements RearrangementService {
         // Before the cancellations are checked: after a double press they would be refused one
         // by one, as if the teacher had asked for something wrong.
         requireSame(RearrangedWeeks.timesOf(active.lessons()), seen.before(), input);
-        RearrangedWeek proposal = propose(active, input);
+        RearrangedWeek proposal = propose(teacherId, active, input);
         requireSame(timesOf(proposal), seen.after(), input);
         store.replace(teacherId, input.weekStart(), active,
                 WeekChanges.of(active.week(), input, proposal));
@@ -70,12 +69,14 @@ class DefaultRearrangementService implements RearrangementService {
         return reader.read(teacherId, input.weekStart());
     }
 
-    private RearrangedWeek propose(ActiveWeek active, CancellationsInput input) {
+    private RearrangedWeek propose(Long teacherId, ActiveWeek active,
+            CancellationsInput input) {
         LocalDate weekStart = input.weekStart();
         // Read once, so that the check and the engine agree on what has begun.
         LocalDateTime now = LocalDateTime.now(clock);
         List<Cancellation> cancellations = WeekCancellations.toEngine(input, active.week(), now);
-        Rearrangement week = rearranger.rearrange(new WeekChange(active.problem(),
+        Rearrangement week = turns.rearrange(teacherId, new WeekChange(
+                active.problem(),
                 active.lessons().stream().map(ActiveLesson::lesson).toList(),
                 cancellations, active.makeupHours(), momentOf(weekStart, now)));
         return RearrangedWeeks.of(weekStart, week, active.lessons(), active.names());

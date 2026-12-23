@@ -36,7 +36,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         TimetableDrafts.class, SavedTimetableReader.class, TeacherNames.class,
         TodaysDataReader.class,
         DefaultTimetableService.class, DefaultAssistantService.class,
-        MakeupHoursLoader.class, ActiveWeekReader.class, DefaultRearrangementService.class,
+        MakeupHoursLoader.class, ActiveWeekReader.class, RearrangerTurns.class,
+        DefaultRearrangementService.class,
         WeekLessonsReader.class, WeekChangeStore.class, DefaultTeachingWeekService.class,
         StudentFixtures.class, AdjustmentFixtures.class, ActiveTimetableFixtures.class,
         LaterRearrangements.class, LaterTeachingWeeks.class})

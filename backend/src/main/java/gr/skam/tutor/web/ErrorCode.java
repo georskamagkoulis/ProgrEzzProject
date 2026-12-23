@@ -35,7 +35,10 @@ public enum ErrorCode {
      * the next day, or until the teacher makes a new link.
      */
     FORM_PAUSED,
-    /** Too many requests from this address; the {@code Retry-After} header says when to retry. */
+    /**
+     * Too many requests from this address, or for weeks being worked out; the
+     * {@code Retry-After} header says when to retry.
+     */
     TOO_MANY_REQUESTS,
     /** The request is larger than any real one. */
     TOO_LARGE,

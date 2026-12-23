@@ -77,8 +77,7 @@ class DefaultTeachingWeekService implements TeachingWeekService {
                 timeChanges(week, lesson -> lesson.cancellations() == 0, nameBook),
                 notHeld, WeekCancellations.leftIn(week), begun(week, weekStart, now),
                 week.stream().anyMatch(WeekLesson::isChanged)
-                        && week.stream().noneMatch(
-                                lesson -> isChangedAndBegun(lesson, weekStart, now)));
+                        && !isTooLateToUndo(week, weekStart, now));
     }
 
     @Override
@@ -89,7 +88,7 @@ class DefaultTeachingWeekService implements TeachingWeekService {
         List<WeekLesson> week = lessons.read(teacherId, weekStart);
         LocalDateTime now = LocalDateTime.now(clock);
         Problems problems = new Problems();
-        if (week.stream().anyMatch(lesson -> isChangedAndBegun(lesson, weekStart, now))) {
+        if (isTooLateToUndo(week, weekStart, now)) {
             problems.add(WeekDates.WEEK_START, ProblemCode.ALREADY_BEGUN);
         }
         problems.throwIfAny();
@@ -123,6 +122,12 @@ class DefaultTeachingWeekService implements TeachingWeekService {
 
     private static boolean hasBegun(PlacedLesson held, LocalDate weekStart, LocalDateTime now) {
         return !WeekDates.startOf(weekStart, held.time()).isAfter(now);
+    }
+
+    /** Whether the usual time of a changed lesson, or its time this week, has come. */
+    private static boolean isTooLateToUndo(List<WeekLesson> week, LocalDate weekStart,
+            LocalDateTime now) {
+        return week.stream().anyMatch(lesson -> isChangedAndBegun(lesson, weekStart, now));
     }
 
     private static boolean isChangedAndBegun(WeekLesson lesson, LocalDate weekStart,

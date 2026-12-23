@@ -1,10 +1,12 @@
 package gr.skam.tutor.engine;
 
 /**
- * Thrown when the solver ran out of time before finding any timetable.
+ * Thrown when the solver has no timetable, or no rearranged week, to give.
  *
- * <p>Placing nothing is always allowed, so this never means "the data has no solution"; it
- * means the problem is too large for the time limit.
+ * <p>For a timetable it means that the problem is too large for the work limit: placing nothing
+ * is always allowed, so there is always a solution. A week starts from lessons already placed,
+ * so there it may also mean that not even the week as it stands obeys the rules with today's
+ * data, such as new hours of the tutoring school.
  */
 public class NoScheduleFoundException extends RuntimeException {
 
@@ -16,6 +18,6 @@ public class NoScheduleFoundException extends RuntimeException {
      * @param status the solver's final status, for the log
      */
     public NoScheduleFoundException(String status) {
-        super("The solver found no timetable within its time limit; status " + status);
+        super("The solver found no timetable or week; status " + status);
     }
 }

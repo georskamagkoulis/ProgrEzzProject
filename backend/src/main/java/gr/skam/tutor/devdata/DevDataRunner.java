@@ -54,6 +54,7 @@ class DevDataRunner implements ApplicationRunner {
         LOG.info("Dev data loaded: teacher {} ({})", teacherId, DevData.TEACHER_EMAIL);
         LOG.info("Student form: /form#{}", links.accept(teacherId, true).token());
         TimetableText.lines(schedules.generate(teacherId).best()).forEach(LOG::info);
+        LOG.info("Ready: the app can be used now");
     }
 
     // Visible for testing.

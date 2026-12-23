@@ -62,7 +62,8 @@ class WeekController {
 
     /**
      * Answers with the week after the cancellations; the engine takes well under a second.
-     * 409 {@code NO_WEEK_FOUND} if the timetable itself no longer obeys today's data.
+     * 409 {@code NO_WEEK_FOUND} if the timetable itself no longer obeys today's data, and 429 if
+     * the solver is busy.
      */
     @PostMapping("/proposals")
     RearrangedWeek propose(@AuthenticationPrincipal SignedInTeacher teacher,
@@ -70,7 +71,7 @@ class WeekController {
         return rearrangements.rearrange(teacher.teacherId(), input);
     }
 
-    /** 409 {@code CHANGED_MEANWHILE} if the proposal would be another one now. */
+    /** 409 {@code CHANGED_MEANWHILE} if the proposal would be another one now; 429 as above. */
     @PostMapping("/changes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void confirm(@AuthenticationPrincipal SignedInTeacher teacher,

@@ -7,6 +7,7 @@ import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
+import gr.skam.tutor.exception.SolverBusyException;
 import gr.skam.tutor.exception.WeekChangedException;
 
 /** Rearranges one week of the active timetable when lessons are cancelled. */
@@ -43,6 +44,8 @@ public interface RearrangementService {
      * @throws NoScheduleFoundException if the active timetable itself no longer obeys the
      *         rules with today's data (the school's hours or a travel time changed), or the
      *         engine found no week within its work limit
+     * @throws SolverBusyException if another request of the same teacher is being worked out,
+     *         or, after a wait of some seconds, too many of other teachers still are
      */
     RearrangedWeek rearrange(Long teacherId, CancellationsInput input);
 
@@ -64,6 +67,8 @@ public interface RearrangementService {
      * @throws ResourceNotFoundException as for {@link #rearrange}
      * @throws ScheduleNotReadyException as for {@link #rearrange}
      * @throws NoScheduleFoundException as for {@link #rearrange}
+     * @throws SolverBusyException as for {@link #rearrange}; an earlier confirmation of the
+     *         same week may be the one being worked out, and may still be saved
      */
     void confirm(Long teacherId, CancellationsInput input, SeenWeek seen);
 }

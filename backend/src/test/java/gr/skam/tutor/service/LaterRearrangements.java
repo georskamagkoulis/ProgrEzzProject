@@ -1,6 +1,7 @@
 package gr.skam.tutor.service;
 
 import java.time.Clock;
+import java.time.Duration;
 
 import jakarta.validation.Validator;
 import org.springframework.boot.test.context.TestComponent;
@@ -20,7 +21,8 @@ class LaterRearrangements {
     }
 
     RearrangementService at(Clock clock) {
-        return new DefaultRearrangementService(reader, new WatchingRearranger(), store,
+        return new DefaultRearrangementService(reader,
+                new RearrangerTurns(new WatchingRearranger(), 1, Duration.ZERO), store,
                 validator, clock);
     }
 }
