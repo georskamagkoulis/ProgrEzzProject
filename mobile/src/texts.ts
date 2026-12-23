@@ -3,7 +3,7 @@ import {
     BuildFailure, Day, Grade, GroupPreference, LockedLesson, SetAsideReason, TimetableChange,
     Trade, Window,
 } from "./api/types";
-import { minutesOf, timeOf } from "./time";
+import { dateOf, minutesOf, timeOf } from "./time";
 
 export const DAY_NAMES: Record<Day, string> = {
     MONDAY: "Δευτέρα",
@@ -39,6 +39,22 @@ export function windowText(window: Window): string {
 /** "Τρίτη 16:00–17:00 · Αρχαία": a lesson, wherever its day is not a heading. */
 export function slotText(lesson: Window & { subject: string }): string {
     return `${windowText(lesson)} · ${lesson.subject}`;
+}
+
+/** "Τρίτη 8/9, 16:00–17:00": a time in the week of this Monday. */
+export function datedSlotText(weekStart: string, { day, start, end }: Window): string {
+    return `${DAY_NAMES[day]} ${dateOf(weekStart, day)}, ${timeOf(minutesOf(start))}–`
+        + timeOf(minutesOf(end));
+}
+
+/** "εβδομάδα 7/9 – 13/9", inside a sentence. */
+export function weekDates(weekStart: string): string {
+    return `εβδομάδα ${dateOf(weekStart, "MONDAY")} – ${dateOf(weekStart, "SUNDAY")}`;
+}
+
+/** The title of a week: "Αυτή η εβδομάδα 7/9 – 13/9", or "Η εβδομάδα 14/9 – 20/9". */
+export function weekText(weekStart: string, thisWeek: string): string {
+    return `${weekStart === thisWeek ? "Αυτή η" : "Η"} ${weekDates(weekStart)}`;
 }
 
 /** The same with the students, such as "Τρίτη 16:00–17:00 · Αρχαία · Άννα, Νίκος". */

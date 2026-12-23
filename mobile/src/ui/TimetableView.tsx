@@ -23,16 +23,17 @@ export function lessonTitle(lesson: TimetableLesson): string {
         + lesson.subject;
 }
 
-function LessonCard({ lesson, changed, children }: {
+/** One lesson: when, who, where. mark is said first and stands out, such as "moved". */
+export function LessonCard({ lesson, mark, children }: {
     lesson: TimetableLesson;
-    changed: boolean;
+    mark?: string;
     children?: ReactNode;
 }) {
     return (
-        <View style={[styles.card, changed && styles.changed]}>
+        <View style={[styles.card, mark !== undefined && styles.changed]}>
             {/* Read as one; the buttons stay outside, or a screen reader could not reach them. */}
             <View style={styles.about} accessible>
-                {changed && <Text style={styles.mark}>Άλλαξαν στοιχεία</Text>}
+                {mark !== undefined && <Text style={styles.mark}>{mark}</Text>}
                 <Text style={styles.cardTitle}>{lessonTitle(lesson)}</Text>
                 <Text style={styles.text}>
                     {lesson.students.map((seat) => seat.fullName).join(", ")}
@@ -62,7 +63,7 @@ export function TimetableView({ timetable, actions }: {
                 <Section key={day} title={DAY_NAMES[day]}>
                     {lessons.map((lesson) => (
                         <LessonCard key={lesson.id} lesson={lesson}
-                            changed={changed.has(lesson.id)}>
+                            mark={changed.has(lesson.id) ? "Άλλαξαν στοιχεία" : undefined}>
                             {actions?.(lesson)}
                         </LessonCard>
                     ))}

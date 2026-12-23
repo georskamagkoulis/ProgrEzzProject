@@ -30,6 +30,7 @@ export default function TimetableScreen() {
         <Screen>
             {active.error !== undefined && <ErrorText>{active.error}</ErrorText>}
             <ChangesNotice timetable={active.data} />
+            <Button title="Ακυρώσεις" secondary onPress={() => router.push("/cancellations")} />
             <TimetableView timetable={active.data} />
         </Screen>
     );

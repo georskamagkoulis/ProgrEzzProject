@@ -11,6 +11,7 @@ export type ErrorCode =
     | "FORM_PAUSED"
     | "NOT_READY"
     | "NEEDS_REBUILD"
+    | "NO_WEEK_FOUND"
     | "TOO_MANY_REQUESTS"
     | "TOO_LARGE"
     | "SERVER_ERROR";
@@ -118,12 +119,18 @@ export interface PreferenceIssue {
     reason: string;
 }
 
+/** Two regions by name, in either direction. */
+export interface RegionPair {
+    region: string;
+    otherRegion: string;
+}
+
 export interface Readiness {
     weekMissing: boolean;
     durationsMissing: boolean;
     schoolRegionMissing: boolean;
     preferences: PreferenceIssue[];
-    missingTravelTimes: { region: string; otherRegion: string }[];
+    missingTravelTimes: RegionPair[];
 }
 
 export interface FormLink {
@@ -192,6 +199,53 @@ export interface Timetable {
     provenBest: boolean;
     needsRebuild: boolean;
     changes: TimetableChange[];
+}
+
+// One week of the timetable in use, as GET /api/weeks/{monday} sends it.
+
+/** When a lesson takes place in one week, by its id in the timetable. */
+export interface LessonTime {
+    lessonId: number;
+    day: Day;
+    start: string;
+    end: string;
+}
+
+/** A lesson at another time for one week: the lesson at its earlier time, and the new one. */
+export interface LessonChange {
+    lesson: TimetableLesson;
+    day: Day;
+    start: string;
+    end: string;
+}
+
+export interface TeachingWeek {
+    /** The Monday, "yyyy-MM-dd". */
+    weekStart: string;
+    /** Those that take place, at their times this week. */
+    lessons: TimetableLesson[];
+    makeUps: LessonChange[];
+    moves: LessonChange[];
+    /** Cancelled and not made up, at their usual times. */
+    notHeld: TimetableLesson[];
+    cancellationsLeft: number;
+    /** Too late to cancel, by the server's clock. */
+    begunLessonIds: number[];
+    /** There are changes, and it is not too late to take them all back. */
+    canUndo: boolean;
+}
+
+/** A week as the server would arrange it after a cancellation. */
+export interface RearrangedWeek {
+    weekStart: string;
+    /** Sent back as it is, to confirm. */
+    before: LessonTime[];
+    lessons: TimetableLesson[];
+    makeUps: LessonChange[];
+    moves: LessonChange[];
+    /** To be made up, but no time was found. */
+    noMakeUp: TimetableLesson[];
+    provenBest: boolean;
 }
 
 /** What an alternative costs compared with the best. */

@@ -3,7 +3,8 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 
 import { Readiness } from "../src/api/types";
 import { deleteToken } from "../src/auth/tokenStore";
-import HomeScreen, { missingItems } from "../src/screens/HomeScreen";
+import { missingItems } from "../src/missing";
+import HomeScreen from "../src/screens/HomeScreen";
 import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";

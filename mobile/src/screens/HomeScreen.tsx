@@ -1,4 +1,4 @@
-import { Href, router } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 
@@ -7,49 +7,11 @@ import { ApiError } from "../api/client";
 import { useLoadOnFocus } from "../api/hooks";
 import { Readiness, TeacherProfile, Timetable } from "../api/types";
 import { useSession } from "../auth/session";
-import { failureText, problemText, windowText } from "../texts";
+import { missingItems } from "../missing";
+import { failureText } from "../texts";
 import { hasNews } from "../ui/ChangesNotice";
 import { Button, ErrorText, Paragraph, Screen, Title } from "../ui/components";
 import { ListRow, Section } from "../ui/inputs";
-
-/** One thing the timetable still needs, and the screen that fixes it. */
-interface Missing {
-    text: string;
-    href: Href;
-}
-
-/** What the readiness report says, in the teacher's words, each with where to fix it. */
-export function missingItems(report: Readiness): Missing[] {
-    const items: Missing[] = [];
-    if (report.weekMissing) {
-        items.push({ text: "Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.", href: "/week" });
-    }
-    if (report.schoolRegionMissing) {
-        items.push({ text: "Λείπει η περιοχή του φροντιστηρίου.", href: "/week" });
-    }
-    if (report.durationsMissing) {
-        items.push({ text: "Δεν έχεις βάλει πόσο κρατά ένα μάθημα.", href: "/durations" });
-    }
-    const trips = report.missingTravelTimes;
-    const firstTrip = trips[0];
-    if (firstTrip !== undefined) {
-        items.push({
-            text: trips.length === 1
-                ? `Λείπει ο χρόνος από ${firstTrip.region} έως ${firstTrip.otherRegion}.`
-                : `Λείπουν ${trips.length} χρόνοι μετακίνησης, όπως από ${firstTrip.region} `
-                    + `έως ${firstTrip.otherRegion}.`,
-            href: "/travel",
-        });
-    }
-    for (const issue of report.preferences) {
-        items.push({
-            text: `${issue.fullName}: η ${issue.priority}η ώρα (${windowText(issue.window)}). `
-                + problemText("preferences", issue.reason),
-            href: { pathname: "/students/[id]", params: { id: String(issue.studentId) } },
-        });
-    }
-    return items;
-}
 
 /** The first screen after signing in: what is missing, and where everything is set up. */
 export default function HomeScreen() {
@@ -164,6 +126,8 @@ export default function HomeScreen() {
                         )}
                         <Button title="Το πρόγραμμά μου"
                             onPress={() => router.push("/timetable")} />
+                        <Button title="Ακυρώσεις" secondary
+                            onPress={() => router.push("/cancellations")} />
                     </>
                 )}
                 <Button secondary={active.data !== undefined} busy={building}

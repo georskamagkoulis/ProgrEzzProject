@@ -49,8 +49,11 @@ function useAnnouncement(text: string) {
     }, [text]);
 }
 
-export function Button({ title, onPress, busy = false, disabled = false, secondary = false }: {
+/** label is what a screen reader says, when the title alone does not tell which one it is. */
+export function Button({ title, label = title, onPress, busy = false, disabled = false,
+    secondary = false }: {
     title: string;
+    label?: string;
     onPress: () => void;
     busy?: boolean;
     disabled?: boolean;
@@ -59,7 +62,7 @@ export function Button({ title, onPress, busy = false, disabled = false, seconda
     const off = busy || disabled;
     return (
         <Pressable onPress={onPress} disabled={off} accessibilityRole="button"
-            accessibilityLabel={title}
+            accessibilityLabel={label}
             accessibilityState={{ disabled: off, busy }}
             style={({ pressed }) => [
                 styles.button, secondary && styles.secondary, off && styles.off,

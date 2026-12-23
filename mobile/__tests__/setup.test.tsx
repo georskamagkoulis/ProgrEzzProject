@@ -44,6 +44,23 @@ describe("tripsToShow", () => {
                 { regionId: 1, otherRegionId: 2, minutes: 20 },
             ]);
     });
+
+    it("adds the trips that only cancellations wait for, each pair once", () => {
+        const none = { weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+            preferences: [] };
+        const regions = [{ id: 1, name: "Γαλάτσι" }, { id: 2, name: "Νέο Ηράκλειο" },
+            { id: 3, name: "Παγκράτι" }];
+        const forBuild = { ...none, missingTravelTimes: [
+            { region: "Γαλάτσι", otherRegion: "Παγκράτι" }] };
+        const forWeeks = { ...none, missingTravelTimes: [
+            { region: "Παγκράτι", otherRegion: "Γαλάτσι" },
+            { region: "Γαλάτσι", otherRegion: "Νέο Ηράκλειο" }] };
+
+        expect(tripsToShow([], forBuild, regions, forWeeks)).toEqual([
+            { regionId: 1, otherRegionId: 3, minutes: null },
+            { regionId: 1, otherRegionId: 2, minutes: null, forWeeksOnly: true },
+        ]);
+    });
 });
 
 describe("TravelScreen", () => {

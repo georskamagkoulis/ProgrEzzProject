@@ -46,31 +46,34 @@ function useLoader<T>(path: string | null, { absentIfNotFound = false }: LoadOpt
     // Only the latest read counts: a slow answer to an older one is dropped.
     const round = useRef(0);
 
-    const reload = useCallback(async () => {
+    /** True once it was read (or found absent); false if it failed or a newer read began. */
+    const reload = useCallback(async (): Promise<boolean> => {
         round.current += 1;
         const asked = round.current;
         if (path === null) {
-            return;
+            return true;
         }
         setError(undefined);
         try {
             const read = await call<T>("GET", path);
             if (asked !== round.current) {
-                return;
+                return false;
             }
             setData(read);
             setAbsent(false);
+            return true;
         } catch (failure) {
             if (asked !== round.current) {
-                return;
+                return false;
             }
             if (absentIfNotFound && failure instanceof ApiError && failure.status === 404) {
                 setData(undefined);
                 setAbsent(true);
-            } else {
-                setAbsent(false);
-                setError(failureText(failure));
+                return true;
             }
+            setAbsent(false);
+            setError(failureText(failure));
+            return false;
         }
     }, [call, path, absentIfNotFound]);
 

@@ -162,7 +162,7 @@ describe("the lessons of the choices", () => {
         await renderSignedIn(<TimetableScreen />);
 
         expect(await screen.findByText("16:00–17:00 · Αρχαία")).toBeTruthy();
-        expect(screen.queryByRole("button")).toBeNull();
+        expect(screen.queryByRole("button", { name: /Κράτα|Όχι αυτή/ })).toBeNull();
     });
 
     it("offers no buttons while the build runs, since a change would stop it", async () => {

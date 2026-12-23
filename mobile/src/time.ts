@@ -20,6 +20,19 @@ export function timeOf(minutes: number): string {
     return `${String(hours).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
+/** The date some days after another, both "yyyy-MM-dd"; in UTC, so no clock change matters. */
+export function datePlus(date: string, days: number): string {
+    const moment = new Date(`${date}T00:00:00Z`);
+    moment.setUTCDate(moment.getUTCDate() + days);
+    return moment.toISOString().slice(0, 10);
+}
+
+/** "8/9": the date of a day in the week of this Monday, "yyyy-MM-dd". */
+export function dateOf(weekStart: string, day: Day): string {
+    const [, month, dayOfMonth] = datePlus(weekStart, DAYS.indexOf(day)).split("-");
+    return `${Number(dayOfMonth)}/${Number(month)}`;
+}
+
 /** The window as the server accepts it, without seconds. */
 export function shortWindow(window: Window): Window {
     return { day: window.day, start: timeOf(minutesOf(window.start)),
