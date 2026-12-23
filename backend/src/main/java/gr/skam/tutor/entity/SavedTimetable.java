@@ -135,6 +135,16 @@ public class SavedTimetable {
     }
 
     /**
+     * Tells whether the teacher's locks or forbidden times changed after the timetable was
+     * built. A change taken back counts too: only the number of changes is kept.
+     *
+     * @return {@code true} if it was built under older adjustments
+     */
+    public boolean adjustmentsChangedSince() {
+        return stamp.adjustmentsVersion() != teacher.getAdjustmentsVersion();
+    }
+
+    /**
      * Returns which of the students' answers the timetable was built with.
      *
      * @return the teacher's answers version at the build

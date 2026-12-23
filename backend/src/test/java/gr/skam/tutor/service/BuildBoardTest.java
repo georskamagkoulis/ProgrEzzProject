@@ -17,7 +17,8 @@ class BuildBoardTest {
     private static final Long MARIA = 1L;
     private static final Long NIKOS = 2L;
     private static final TimetableChoices BEST_ONLY = new TimetableChoices(
-            new Timetable(7, List.of(), List.of(), true, false, List.of()), List.of(), List.of());
+            new Timetable(7, List.of(), List.of(), true, false, List.of()), List.of(), List.of(),
+            false);
 
     private final BuildBoard board = new BuildBoard();
 

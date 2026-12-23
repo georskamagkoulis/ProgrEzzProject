@@ -59,7 +59,8 @@ class SavedBuildReader implements SavedBuilds {
                 .toList();
         return new TimetableChoices(SavedTimetableReader.timetable(best, book, today),
                 alternatives,
-                setAsideLocks(teacherId, book, setAside));
+                setAsideLocks(teacherId, book, setAside),
+                best.adjustmentsChangedSince());
     }
 
     /**

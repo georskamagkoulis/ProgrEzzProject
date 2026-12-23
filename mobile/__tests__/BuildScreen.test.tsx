@@ -51,7 +51,8 @@ function status(state: BuildStatus["state"], best: Timetable | null,
     failure: BuildStatus["failure"] = null): BuildStatus {
     return {
         kind: "BUILD", state, failure, noMoreAlternatives: false,
-        choices: best === null ? null : { best, alternatives: [], setAsideLocks: [] },
+        choices: best === null ? null : { best, alternatives: [], setAsideLocks: [],
+            adjustmentsChanged: false },
     };
 }
 
@@ -166,7 +167,8 @@ describe("BuildScreen", () => {
     });
 
     it("reads the latest build from the database when the server knows of none", async () => {
-        serverRoutes({ [DRAFTS]: answer(200, { best: BEST, alternatives: [], setAsideLocks: [] }) });
+        serverRoutes({ [DRAFTS]: answer(200, { best: BEST, alternatives: [], setAsideLocks: [],
+            adjustmentsChanged: false }) });
         await renderSignedIn(<BuildScreen />);
 
         expect(await screen.findByText(/Οι επιλογές του τελευταίου προγράμματος/)).toBeTruthy();
@@ -198,7 +200,7 @@ describe("BuildScreen choices", () => {
         best: BEST,
         alternatives: [{ timetable: ALTERNATIVE, pays: { lessonsAlone: 0, preferenceSteps: 2,
             travelMinutes: -15 } }],
-        setAsideLocks: [],
+        setAsideLocks: [], adjustmentsChanged: false,
     };
     const DONE: BuildStatus = { ...status("DONE", BEST), choices: BUILT };
 

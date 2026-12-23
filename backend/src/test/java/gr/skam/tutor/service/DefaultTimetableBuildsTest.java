@@ -38,9 +38,9 @@ class DefaultTimetableBuildsTest {
     private static final Alternative OTHER = new Alternative(
             new Timetable(8, List.of(), List.of(), true, false, List.of()), new Trade(0, 3, 0));
     private static final TimetableChoices BEST_ONLY =
-            new TimetableChoices(BEST, List.of(), List.of());
+            new TimetableChoices(BEST, List.of(), List.of(), false);
     private static final TimetableChoices WITH_OTHER =
-            new TimetableChoices(BEST, List.of(OTHER), List.of());
+            new TimetableChoices(BEST, List.of(OTHER), List.of(), false);
 
     private final FakeReadiness readiness = new FakeReadiness();
     private final FakeSchedules schedules = new FakeSchedules();

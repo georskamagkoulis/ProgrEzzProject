@@ -64,15 +64,21 @@ final class TeacherApi {
 
     /** A valid student who takes the subject, on Tuesday 17:00 to 19:00. */
     String student(String email, long subjectId) throws UnsupportedEncodingException {
+        return student(email, subjectId, "17:00", "19:00");
+    }
+
+    /** The same student, who can come on Tuesday between these times. */
+    String student(String email, long subjectId, String start, String end)
+            throws UnsupportedEncodingException {
         Integer region = JsonPath.read(
                 get("/api/regions").getResponse().getContentAsString(), "$[0].id");
         return """
                 {"fullName": "Άννα", "email": "%s", "grade": "LYK_C", "regionId": %d,
                  "enrollments": [{"subjectId": %d, "lessonsPerWeek": 2,
                                   "groupPreference": "EITHER"}],
-                 "preferences": [{"day": "TUESDAY", "start": "17:00", "end": "19:00"}],
+                 "preferences": [{"day": "TUESDAY", "start": "%s", "end": "%s"}],
                  "makeup": [{"day": "FRIDAY", "start": "10:00", "end": "11:00"}]}
-                """.formatted(email, region, subjectId);
+                """.formatted(email, region, subjectId, start, end);
     }
 
     long addStudent(String email, long subjectId) throws UnsupportedEncodingException {

@@ -98,7 +98,9 @@ class DefaultScheduleService implements ScheduleService {
                         Trades.pays(best, built.get(i).score())))
                 .sorted(Trades.CHEAPEST_FIRST)
                 .toList();
-        return new TimetableChoices(saved.getFirst(), alternatives, setAside);
+        // As of the input this build read. A change while it was being solved shows once the
+        // build is read from the database again (SavedBuilds), as the app always does.
+        return new TimetableChoices(saved.getFirst(), alternatives, setAside, false);
     }
 
     @Override

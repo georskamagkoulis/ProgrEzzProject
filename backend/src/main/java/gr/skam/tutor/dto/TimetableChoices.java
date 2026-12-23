@@ -13,9 +13,13 @@ import java.util.Objects;
  *                     such timetable places as many lessons as the best
  * @param setAsideLocks the teacher's locks that none of the timetables keeps, in week order;
  *                      every timetable of the build keeps all the others
+ * @param adjustmentsChanged whether the teacher locked or forbade something, or took it back,
+ *                           since the build: that holds only in the next build, and one more
+ *                           alternative of this one is refused. Erasing a student or subject
+ *                           that a lock or forbidden time was about counts too
  */
 public record TimetableChoices(Timetable best, List<Alternative> alternatives,
-        List<SetAsideLock> setAsideLocks) {
+        List<SetAsideLock> setAsideLocks, boolean adjustmentsChanged) {
 
     /**
      * Keeps unmodifiable copies of the lists.

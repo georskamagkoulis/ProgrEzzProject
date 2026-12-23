@@ -212,6 +212,8 @@ export interface TimetableChoices {
     alternatives: Alternative[];
     /** Locks of the assistant that the build set aside (stage 5e). */
     setAsideLocks: unknown[];
+    /** Locked, forbidden or taken back since the build: it holds only in the next one. */
+    adjustmentsChanged: boolean;
 }
 
 export type BuildState = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
