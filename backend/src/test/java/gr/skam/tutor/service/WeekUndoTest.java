@@ -55,15 +55,18 @@ class WeekUndoTest {
         assertThat(ServiceTestConfig.problemsOf(() -> atFour.undo(active.teacherId(), THIS_WEEK)))
                 .containsExactly(new DataProblem("weekStart", ProblemCode.ALREADY_BEGUN));
         assertThat(atFour.week(active.teacherId(), THIS_WEEK).makeUps()).hasSize(1);
+        assertThat(atFour.week(active.teacherId(), THIS_WEEK).canUndo()).isFalse();
     }
 
     @Test
     void aWeekCanBeUndoneUntilTheMinuteBefore() {
         TeachingWeekService beforeFour = later.at(Tuesday.at(15, 59));
 
+        assertThat(beforeFour.week(active.teacherId(), THIS_WEEK).canUndo()).isTrue();
         beforeFour.undo(active.teacherId(), THIS_WEEK);
 
         assertThat(beforeFour.week(active.teacherId(), THIS_WEEK).makeUps()).isEmpty();
+        assertThat(beforeFour.week(active.teacherId(), THIS_WEEK).canUndo()).isFalse();
     }
 
     @Test

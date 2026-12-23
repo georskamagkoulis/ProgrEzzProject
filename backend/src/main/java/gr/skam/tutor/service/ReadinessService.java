@@ -3,6 +3,7 @@ package gr.skam.tutor.service;
 import java.util.Set;
 
 import gr.skam.tutor.dto.ReadinessReport;
+import gr.skam.tutor.exception.ResourceNotFoundException;
 
 /**
  * Answers "is the data ready for the engine?" before the teacher presses the button.
@@ -33,4 +34,14 @@ public interface ReadinessService {
      * @throws NullPointerException if an argument is {@code null}
      */
     ReadinessReport check(Long teacherId, Set<Long> studentIds);
+
+    /**
+     * What rearranging a week of the active timetable needs: the check above, for its students.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the report
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     * @throws ResourceNotFoundException if the teacher is unknown or has no active timetable
+     */
+    ReadinessReport checkActiveTimetable(Long teacherId);
 }

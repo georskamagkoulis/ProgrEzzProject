@@ -192,6 +192,11 @@ class DefaultTimetableBuildsTest {
         public ReadinessReport check(Long teacherId, Set<Long> studentIds) {
             return check(teacherId);
         }
+
+        @Override
+        public ReadinessReport checkActiveTimetable(Long teacherId) {
+            return check(teacherId);
+        }
     }
 
     /** The latest build in the database, and which best each read asked for. */

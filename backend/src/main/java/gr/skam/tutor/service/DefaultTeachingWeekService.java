@@ -1,8 +1,10 @@
 package gr.skam.tutor.service;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +46,14 @@ class DefaultTeachingWeekService implements TeachingWeekService {
         this.clock = clock;
     }
 
+    /** In the transaction of this call: the settings are those of {@link #week}. */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public TeachingWeek currentWeek(Long teacherId) {
+        return week(teacherId, LocalDate.now(clock)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)));
+    }
+
     /** Repeatable read: the lessons and the names come from the same moment. */
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -51,6 +61,7 @@ class DefaultTeachingWeekService implements TeachingWeekService {
         WeekDates.requireMonday(weekStart);
         List<WeekLesson> week = lessons.read(teacherId, weekStart);
         NameBook nameBook = names.of(teacherId);
+        LocalDateTime now = LocalDateTime.now(clock);
         List<TimetableLesson> held = week.stream()
                 .flatMap(lesson -> lesson.thisWeek().stream()
                         .map(thisWeek -> RearrangedWeeks.lesson(lesson.id(), thisWeek,
@@ -64,7 +75,10 @@ class DefaultTeachingWeekService implements TeachingWeekService {
         return new TeachingWeek(weekStart, held,
                 timeChanges(week, lesson -> lesson.cancellations() > 0, nameBook),
                 timeChanges(week, lesson -> lesson.cancellations() == 0, nameBook),
-                notHeld, WeekCancellations.leftIn(week));
+                notHeld, WeekCancellations.leftIn(week), begun(week, weekStart, now),
+                week.stream().anyMatch(WeekLesson::isChanged)
+                        && week.stream().noneMatch(
+                                lesson -> isChangedAndBegun(lesson, weekStart, now)));
     }
 
     @Override
@@ -96,12 +110,26 @@ class DefaultTeachingWeekService implements TeachingWeekService {
                 .toList();
     }
 
+    /** The lessons held this week whose time has come. */
+    private static List<Long> begun(List<WeekLesson> week, LocalDate weekStart,
+            LocalDateTime now) {
+        return week.stream()
+                .filter(lesson -> lesson.thisWeek()
+                        .filter(held -> hasBegun(held, weekStart, now))
+                        .isPresent())
+                .map(WeekLesson::id)
+                .toList();
+    }
+
+    private static boolean hasBegun(PlacedLesson held, LocalDate weekStart, LocalDateTime now) {
+        return !WeekDates.startOf(weekStart, held.time()).isAfter(now);
+    }
+
     private static boolean isChangedAndBegun(WeekLesson lesson, LocalDate weekStart,
             LocalDateTime now) {
         return lesson.isChanged()
                 && Stream.of(Optional.of(lesson.usual()), lesson.thisWeek())
                         .flatMap(Optional::stream)
-                        .anyMatch(held -> !WeekDates.startOf(weekStart, held.time())
-                                .isAfter(now));
+                        .anyMatch(held -> hasBegun(held, weekStart, now));
     }
 }

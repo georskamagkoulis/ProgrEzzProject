@@ -15,6 +15,8 @@ import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.TimePreference;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.ProblemCode;
+import gr.skam.tutor.exception.ResourceNotFoundException;
+import gr.skam.tutor.repository.ActiveTimetableRepository;
 import gr.skam.tutor.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,13 +29,16 @@ class DefaultReadinessService implements ReadinessService {
     private final LessonSetupService lessons;
     private final StudentRepository students;
     private final TravelGaps travelGaps;
+    private final ActiveTimetableRepository activeTimetables;
 
     DefaultReadinessService(WeekService weeks, LessonSetupService lessons,
-            StudentRepository students, TravelGaps travelGaps) {
+            StudentRepository students, TravelGaps travelGaps,
+            ActiveTimetableRepository activeTimetables) {
         this.weeks = weeks;
         this.lessons = lessons;
         this.students = students;
         this.travelGaps = travelGaps;
+        this.activeTimetables = activeTimetables;
     }
 
     @Override
@@ -49,6 +54,15 @@ class DefaultReadinessService implements ReadinessService {
         Objects.requireNonNull(studentIds, "studentIds");
         List<Student> counted = students.findByTeacherIdAndIdIn(teacherId, studentIds);
         return report(teacherId, counted, travelGaps.forWeek(teacherId, counted));
+    }
+
+    @Override
+    public ReadinessReport checkActiveTimetable(Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        if (activeTimetables.findById(teacherId).isEmpty()) {
+            throw new ResourceNotFoundException("active timetable of " + teacherId);
+        }
+        return check(teacherId, activeTimetables.findStudentIds(teacherId));
     }
 
     private ReadinessReport report(Long teacherId, List<Student> counted,

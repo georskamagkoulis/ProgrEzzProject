@@ -2,6 +2,7 @@ package gr.skam.tutor.repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.entity.ActiveTimetable;
@@ -54,4 +55,15 @@ public interface ActiveTimetableRepository extends Repository<ActiveTimetable, L
             + "where a.teacherId = :teacherId and l.timetable.id = a.timetableId "
             + "and r.id = l.home.regionId")
     List<RegionOption> findLessonRegions(@Param("teacherId") Long teacherId);
+
+    /**
+     * Finds the students in the lessons of a teacher's active timetable.
+     *
+     * @param teacherId the teacher's id
+     * @return their ids, without students erased since; empty without an active timetable
+     */
+    @Query("select distinct seat.studentId "
+            + "from ActiveTimetable a, SavedLesson l join l.seats seat "
+            + "where a.teacherId = :teacherId and l.timetable.id = a.timetableId")
+    Set<Long> findStudentIds(@Param("teacherId") Long teacherId);
 }

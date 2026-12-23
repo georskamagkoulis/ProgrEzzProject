@@ -10,6 +10,16 @@ import gr.skam.tutor.exception.ResourceNotFoundException;
 public interface TeachingWeekService {
 
     /**
+     * Returns the week of today, Monday to Sunday, as {@link #week} does.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the week
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     * @throws ResourceNotFoundException if the teacher is unknown or has no active timetable
+     */
+    TeachingWeek currentWeek(Long teacherId);
+
+    /**
      * Returns a week as it will be, or was, taught.
      *
      * @param teacherId the teacher; must not be {@code null}

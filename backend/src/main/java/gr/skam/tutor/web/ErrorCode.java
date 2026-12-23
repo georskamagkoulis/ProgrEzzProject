@@ -23,6 +23,11 @@ public enum ErrorCode {
     NOT_READY,
     /** The timetable chosen needs rebuilding: ask the teacher, and send the choice again. */
     NEEDS_REBUILD,
+    /**
+     * Not even the week as it stands obeys the rules with today's data, such as the school's
+     * hours: the teacher should make a new timetable.
+     */
+    NO_WEEK_FOUND,
     /** The teacher has as many students as the form accepts. */
     FORM_FULL,
     /**

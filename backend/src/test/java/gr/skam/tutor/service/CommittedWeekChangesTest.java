@@ -93,7 +93,7 @@ class CommittedWeekChangesTest {
 
     private TeachingWeek asUsual(LocalDate weekStart) {
         return new TeachingWeek(weekStart, active.built().best().lessons(), List.of(), List.of(),
-                List.of(), 2);
+                List.of(), 2, List.of(), false);
     }
 
     /** Άννα's lesson of Tuesday 16:00 goes to Thursday 17:00, her third choice. */
@@ -109,7 +109,7 @@ class CommittedWeekChangesTest {
         assertThat(thisWeek()).isEqualTo(new TeachingWeek(THIS_WEEK,
                 List.of(active.lessonOfNikos(), madeUp, active.lessonOfEleni()),
                 List.of(new LessonChange(usual, DayOfWeek.THURSDAY, FIVE, SIX)),
-                List.of(), List.of(), 1));
+                List.of(), List.of(), 1, List.of(), true));
         assertThat(weeks.week(active.teacherId(), THIS_WEEK.plusWeeks(1)))
                 .isEqualTo(asUsual(THIS_WEEK.plusWeeks(1)));
         assertThat(timetables.active(active.teacherId())).contains(active.built().best());

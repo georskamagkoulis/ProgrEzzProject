@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.FormPausedException;
@@ -54,7 +55,9 @@ class ApiErrors extends ResponseEntityExceptionHandler {
             ScheduleNotReadyException.class, ErrorCode.NOT_READY,
             RebuildNeededException.class, ErrorCode.NEEDS_REBUILD,
             TimetablesChangedException.class, ErrorCode.CHANGED_MEANWHILE,
-            WeekChangedException.class, ErrorCode.CHANGED_MEANWHILE);
+            WeekChangedException.class, ErrorCode.CHANGED_MEANWHILE,
+            // Only from a week: a build tells its own failure in its status.
+            NoScheduleFoundException.class, ErrorCode.NO_WEEK_FOUND);
 
     @ExceptionHandler
     ProblemDetail invalidData(InvalidScheduleDataException invalid) {
@@ -77,7 +80,8 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     /** Refusals the client can act on; their messages hold ids only. */
     @ExceptionHandler({FormFullException.class, FormPausedException.class,
             ScheduleNotReadyException.class, RebuildNeededException.class,
-            TimetablesChangedException.class, WeekChangedException.class})
+            TimetablesChangedException.class, WeekChangedException.class,
+            NoScheduleFoundException.class})
     ProblemDetail refused(RuntimeException refusal) {
         // By exact class: a refusal handled here with no code is a bug, and fails loudly.
         ErrorCode code = Optional.ofNullable(REFUSALS.get(refusal.getClass()))
