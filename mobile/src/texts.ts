@@ -1,6 +1,7 @@
 import { ApiError } from "./api/client";
 import {
-    BuildFailure, Day, Grade, GroupPreference, TimetableChange, Trade, Window,
+    BuildFailure, Day, Grade, GroupPreference, LockedLesson, SetAsideReason, TimetableChange,
+    Trade, Window,
 } from "./api/types";
 import { minutesOf, timeOf } from "./time";
 
@@ -33,6 +34,16 @@ export const GROUP_NAMES: Record<GroupPreference, string> = {
 export function windowText(window: Window): string {
     return `${DAY_NAMES[window.day]} ${timeOf(minutesOf(window.start))}–`
         + timeOf(minutesOf(window.end));
+}
+
+/** "Τρίτη 16:00–17:00 · Αρχαία": a lesson, wherever its day is not a heading. */
+export function slotText(lesson: Window & { subject: string }): string {
+    return `${windowText(lesson)} · ${lesson.subject}`;
+}
+
+/** The same with the students, such as "Τρίτη 16:00–17:00 · Αρχαία · Άννα, Νίκος". */
+export function lockText(lock: LockedLesson): string {
+    return `${slotText(lock)} · ${lock.students.join(", ")}`;
 }
 
 const INVALID = "Κάτι δεν πάει καλά εδώ. Έλεγξέ το.";
@@ -133,6 +144,38 @@ export const BUILD_FAILURES: Record<BuildFailure, string> = {
     NO_BUILD: "Δεν υπάρχει πρόγραμμα ακόμα. Φτιάξε πρώτα ένα.",
     SERVER_ERROR: "Κάτι πήγε στραβά από τη δική μας πλευρά. Δοκίμασε ξανά σε λίγο.",
 };
+
+/** When the timetable the teacher acted on was replaced or changed; it is read again. */
+export const CHOICES_CHANGED_TEXT = "Οι επιλογές άλλαξαν στο μεταξύ. Δες τις όπως είναι τώρα και "
+    + "διάλεξε ξανά.";
+
+/**
+ * Why a build did not keep a lesson as the teacher asked.
+ *
+ * @param newer the newer lock that won, if the server named one and it is known
+ */
+export function setAsideText(reason: SetAsideReason, newer?: LockedLesson): string {
+    const other = newer === undefined ? "άλλο μάθημα που κράτησες μετά"
+        : `το μάθημα «${slotText(newer)}», που κράτησες μετά`;
+    switch (reason) {
+        case "NO_LONGER_FITS":
+            return "Δεν ταιριάζει πια με τα στοιχεία των μαθητών, τις ώρες σου ή τη διάρκεια των "
+                + "μαθημάτων.";
+        case "FORBIDDEN":
+            return "Έχεις ζητήσει και «Όχι αυτή την ώρα».";
+        case "NO_TIME_TO_TRAVEL_TO_SCHOOL":
+            return "Δεν προλαβαίνεις τη διαδρομή από ή προς το φροντιστήριο.";
+        case "OVERLAP":
+            return `Πέφτει στην ίδια ώρα με ${other}.`;
+        case "SAME_SUBJECT_SAME_DAY":
+            return `Ένας μαθητής θα έκανε δύο φορές το ίδιο μάθημα την ίδια μέρα, με ${other}.`;
+        case "MORE_THAN_LESSONS_PER_WEEK":
+            return "Με όσα κράτησες μετά, ένας μαθητής θα είχε παραπάνω μαθήματα από όσα κάνει την "
+                + "εβδομάδα.";
+        case "NO_TIME_TO_TRAVEL":
+            return `Δεν προλαβαίνεις τη διαδρομή από ή προς ${other}.`;
+    }
+}
 
 /** "1 μάθημα", "2 μαθήματα". */
 export function lessonsText(count: number): string {

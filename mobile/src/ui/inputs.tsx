@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ErrorText } from "./components";
 import { colors, sizes } from "./theme";
@@ -95,11 +95,17 @@ export function Section({ title, hint, children }: {
     );
 }
 
-/** A line of a list with its own small button, such as "Βγάλε". */
-export function ListRow({ text, action, onAction, error, children }: {
+/**
+ * A line of a list with its own small button, such as "Βγάλε". busy shows that this line's
+ * action is under way; disabled, that another one is.
+ */
+export function ListRow({ text, action, onAction, busy = false, disabled = false, error,
+    children }: {
     text: string;
     action?: string;
     onAction?: () => void;
+    busy?: boolean;
+    disabled?: boolean;
     error?: string;
     children?: ReactNode;
 }) {
@@ -108,10 +114,15 @@ export function ListRow({ text, action, onAction, error, children }: {
             <View style={styles.row}>
                 <Text style={styles.rowText}>{text}</Text>
                 {action !== undefined && onAction !== undefined && (
-                    <Pressable onPress={onAction} accessibilityRole="button"
-                        accessibilityLabel={`${action}: ${text}`}
-                        style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}>
-                        <Text style={styles.rowActionText}>{action}</Text>
+                    <Pressable onPress={onAction} disabled={busy || disabled}
+                        accessibilityRole="button" accessibilityLabel={`${action}: ${text}`}
+                        accessibilityState={{ disabled: busy || disabled, busy }}
+                        style={({ pressed }) => [
+                            styles.rowAction, disabled && !busy && styles.off,
+                            pressed && styles.pressed,
+                        ]}>
+                        {busy ? <ActivityIndicator color={colors.primary} />
+                            : <Text style={styles.rowActionText}>{action}</Text>}
                     </Pressable>
                 )}
             </View>

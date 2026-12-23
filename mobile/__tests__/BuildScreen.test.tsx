@@ -155,7 +155,7 @@ describe("BuildScreen", () => {
 
         expect(await screen.findByText(/Φτιάχνεται το πρόγραμμα/)).toBeTruthy();
         expect(fake.mock.calls.map(([url, init]) => `${init.method} ${new URL(url).pathname}`))
-            .toEqual([BUILD, ACTIVE, "POST /api/timetables/build", BUILD]);
+            .toEqual([BUILD, ACTIVE, "GET /api/adjustments", "POST /api/timetables/build", BUILD]);
     });
 
     it("offers to make one when there was never a build", async () => {
@@ -176,9 +176,10 @@ describe("BuildScreen", () => {
     });
 
     it("keeps asking after a network failure", async () => {
-        globalThis.fetch = jest.fn()
-            .mockRejectedValueOnce(new TypeError("Network request failed"))
-            .mockResolvedValue(answer(200, status("DONE", BEST))) as unknown as typeof fetch;
+        const routes = serverRoutes({ [BUILD]: answer(200, status("DONE", BEST)) });
+        globalThis.fetch = jest.fn(routes)
+            .mockRejectedValueOnce(new TypeError("Network request failed")) as unknown as
+            typeof fetch;
         await renderSignedIn(<BuildScreen />);
         expect(await screen.findByText(/Δεν υπάρχει σύνδεση/)).toBeTruthy();
 

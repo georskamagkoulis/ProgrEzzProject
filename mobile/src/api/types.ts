@@ -206,12 +206,59 @@ export interface Alternative {
     pays: Trade;
 }
 
+/** A lesson the teacher keeps where it is, in every build. */
+export interface LockedLesson {
+    id: number;
+    day: Day;
+    /** "HH:mm:ss". */
+    start: string;
+    end: string;
+    subject: string;
+    host: string;
+    region: string;
+    /** Names, host included. */
+    students: string[];
+}
+
+/** A time the teacher does not want for a student and subject, in any build. */
+export interface ForbiddenTime {
+    id: number;
+    day: Day;
+    start: string;
+    end: string;
+    student: string;
+    subject: string;
+}
+
+/** All that the teacher asked of the next builds, each list in the order it was asked. */
+export interface AdjustmentList {
+    locks: LockedLesson[];
+    forbidden: ForbiddenTime[];
+}
+
+export type SetAsideReason =
+    | "NO_LONGER_FITS"
+    | "FORBIDDEN"
+    | "NO_TIME_TO_TRAVEL_TO_SCHOOL"
+    | "OVERLAP"
+    | "SAME_SUBJECT_SAME_DAY"
+    | "MORE_THAN_LESSONS_PER_WEEK"
+    | "NO_TIME_TO_TRAVEL";
+
+/** A lock the build could not keep; it stays stored, and every build tries it again. */
+export interface SetAsideLock {
+    lock: LockedLesson;
+    reason: SetAsideReason;
+    /** The newer lock that won, if one alone did. */
+    conflictsWithLockIds: number[];
+}
+
 export interface TimetableChoices {
     best: Timetable;
     /** Cheapest first. */
     alternatives: Alternative[];
-    /** Locks of the assistant that the build set aside (stage 5e). */
-    setAsideLocks: unknown[];
+    /** Not known any more after a restart of the server: empty then. */
+    setAsideLocks: SetAsideLock[];
     /** Locked, forbidden or taken back since the build: it holds only in the next one. */
     adjustmentsChanged: boolean;
 }

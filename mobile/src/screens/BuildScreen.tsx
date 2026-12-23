@@ -1,8 +1,10 @@
+import { router } from "expo-router";
 import { useCallback, useState } from "react";
 
 import { startAnother, startBuild, startFailureText } from "../api/build";
 import { useLoadOnFocus } from "../api/hooks";
-import { BuildStatus, Timetable, TimetableChoices } from "../api/types";
+import { AdjustmentList, BuildStatus, Timetable, TimetableChoices } from "../api/types";
+import { useAdjust } from "../api/useAdjust";
 import { isUnderway, useBuildStatus } from "../api/useBuildStatus";
 import { useChoose } from "../api/useChoose";
 import { useSession } from "../auth/session";
@@ -10,6 +12,8 @@ import { BUILD_FAILURES, tradeText } from "../texts";
 import { ChangesNotice, hasNews } from "../ui/ChangesNotice";
 import { Button, ErrorText, Loading, Notice, Paragraph, Screen } from "../ui/components";
 import { Choices, Section } from "../ui/inputs";
+import { LessonActions } from "../ui/LessonActions";
+import { SetAsideNotice } from "../ui/SetAsideNotice";
 import { TimetableView } from "../ui/TimetableView";
 
 const DRAFTS = "/api/timetables/drafts";
@@ -66,17 +70,32 @@ function options(choices: TimetableChoices, newest: number | undefined) {
     ];
 }
 
-/** One of the choices in full: what it costs, what changed, and the button to use it. */
-function Choice({ choices, shownId, activeId, choosing }: {
+/** What the lessons of a choice need for their buttons. */
+interface Adjusting {
+    adjusting: ReturnType<typeof useAdjust>;
+    adjustments: AdjustmentList | undefined;
+    disabled: boolean;
+}
+
+/**
+ * One of the choices in full: what it costs, what changed, the button to use it, and what to
+ * ask about each lesson, unless adjust is undefined: while a build runs, a change would stop it.
+ */
+function Choice({ choices, shownId, activeId, choosing, adjust }: {
     choices: TimetableChoices;
     shownId: number;
     activeId: number | undefined;
     choosing: ReturnType<typeof useChoose>;
+    adjust: Adjusting | undefined;
 }) {
     const { choose, choosingId, error } = choosing;
     const alternative = choices.alternatives
         .find((candidate) => candidate.timetable.id === shownId);
     const timetable: Timetable = alternative?.timetable ?? choices.best;
+    // Beside its lesson, unless a new build took the lesson away meanwhile.
+    const lost = adjust?.adjusting.failure;
+    const lostText = timetable.lessons.some((lesson) => lesson.id === lost?.lessonId)
+        ? undefined : lost?.text;
     return (
         <>
             {alternative !== undefined && (
@@ -89,7 +108,9 @@ function Choice({ choices, shownId, activeId, choosing }: {
                     disabled={choosingId !== undefined}
                     onPress={() => void choose(timetable)} />}
             {error !== undefined && <ErrorText>{error}</ErrorText>}
-            <TimetableView timetable={timetable} />
+            {lostText !== undefined && <ErrorText>{lostText}</ErrorText>}
+            <TimetableView timetable={timetable} actions={adjust === undefined ? undefined
+                : (lesson) => <LessonActions lesson={lesson} {...adjust} />} />
         </>
     );
 }
@@ -97,7 +118,8 @@ function Choice({ choices, shownId, activeId, choosing }: {
 /**
  * The timetable being made, and then the choices of the latest build: how the build goes,
  * every few seconds; the best as soon as it is saved, then the alternatives, each with what
- * it costs; "one more"; and the button that makes one the timetable in use. When the server
+ * it costs; "one more"; the button that makes one the timetable in use; and, on each lesson,
+ * what to keep or avoid from the next build on, which the teacher starts. When the server
  * knows of no build since it started, or the build ended before it saved anything, the
  * choices are those of the last build in the database.
  */
@@ -112,6 +134,9 @@ export default function BuildScreen() {
     const active = useLoadOnFocus<Timetable>("/api/timetables/active", {
         absentIfNotFound: true,
     });
+    const choices = (fromDrafts ? drafts.data : status?.choices) ?? null;
+    const adjustments = useLoadOnFocus<AdjustmentList>(
+        choices === null ? null : "/api/adjustments");
     // What was shown when the teacher pressed a button: it stays busy until the server tells
     // something newer, so the old failure does not show again in between.
     const [pressedOn, setPressedOn] = useState<{
@@ -130,16 +155,28 @@ export default function BuildScreen() {
     }, [askAgain, reloadDrafts]);
     // Here, not in Choice: what it says must outlive the choices it was about.
     const choosing = useChoose(readAgain);
+    const { reload: reloadAdjustments } = adjustments;
+    // The choices shown when a change was made: they do not say so until they are read again.
+    const [adjustedOn, setAdjustedOn] = useState<TimetableChoices | null>(null);
+    const adjusting = useAdjust(useCallback(async (made: boolean) => {
+        if (made) {
+            setAdjustedOn(choices);
+        }
+        readAgain();
+        await reloadAdjustments();
+    }, [choices, readAgain, reloadAdjustments]));
 
     function pick(id: number) {
         setPickedId(id);
         choosing.forget();
+        adjusting.forget();
     }
 
     async function start(button: string, what: typeof startBuild) {
         setPressedOn({ button, status, none });
         setStartError(undefined);
         choosing.forget();
+        adjusting.forget();
         try {
             await what(call);
             askAgain();
@@ -157,7 +194,6 @@ export default function BuildScreen() {
     }
     const progress = status === undefined ? undefined : progressText(status);
     const failed = status?.state === "FAILED" ? status.failure ?? "SERVER_ERROR" : undefined;
-    const choices = (fromDrafts ? drafts.data : status?.choices) ?? null;
     const neverBuilt = none && drafts.absent;
     // What the teacher picked, while it exists: a new build replaces them all.
     const picked = choices?.alternatives.find(({ timetable }) => timetable.id === pickedId);
@@ -165,9 +201,15 @@ export default function BuildScreen() {
     const shownId = shown?.id;
     // About the one shown, as its notice is: it may say to make a new timetable.
     const outOfDate = shown !== undefined && !underway && hasNews(shown);
-    // The server refuses one more next to a best that lost lessons.
+    const lostLessons = choices?.best.needsRebuild ?? false;
+    const adjusted = !underway && choices !== null
+        && (choices.adjustmentsChanged || choices === adjustedOn);
+    // The server refuses one more next to a best that lost lessons, or once the teacher asked
+    // for something that this build does not know of.
     const canAskAnother = !underway && !(status?.noMoreAlternatives ?? false)
-        && !(choices?.best.needsRebuild ?? false);
+        && !lostLessons && !adjusted;
+    const hasAdjustments = adjustments.data !== undefined
+        && adjustments.data.locks.length + adjustments.data.forbidden.length > 0;
 
     return (
         <Screen>
@@ -179,23 +221,45 @@ export default function BuildScreen() {
             {failed !== undefined && startError === undefined && (
                 <ErrorText>{BUILD_FAILURES[failed]}</ErrorText>
             )}
-            {(none || failed !== undefined || outOfDate) && (
+            {/* Also after a student with a kept lesson was erased: true in both cases. */}
+            {adjusted && (
+                <Paragraph>
+                    Άλλαξε το τι κρατάς ή τι δεν θέλεις. Θα ισχύσει στο επόμενο πρόγραμμα.
+                </Paragraph>
+            )}
+            {(none || failed !== undefined || outOfDate || adjusted) && (
                 <Button title={neverBuilt ? "Φτιάξε πρόγραμμα" : "Φτιάξε νέο πρόγραμμα"}
-                    busy={busy("build")} onPress={() => void start("build", startBuild)} />
+                    busy={busy("build")} disabled={adjusting.sendingId !== undefined}
+                    onPress={() => void start("build", startBuild)} />
             )}
             {startError !== undefined && <ErrorText>{startError}</ErrorText>}
             {error !== undefined && <ErrorText>{error}</ErrorText>}
             {fromDrafts && drafts.error !== undefined && <ErrorText>{drafts.error}</ErrorText>}
+            {choices !== null && (
+                <SetAsideNotice setAside={choices.setAsideLocks}
+                    locks={adjustments.data?.locks ?? []} />
+            )}
+            {hasAdjustments && (
+                <Button title="Οι αλλαγές μου" secondary
+                    onPress={() => router.push("/adjustments")} />
+            )}
+            {adjustments.error !== undefined && error === undefined && (
+                <ErrorText>{adjustments.error}</ErrorText>
+            )}
             {choices !== null && shownId !== undefined && (
                 <Section title="Ποιο θέλεις;">
                     <Choices label="Δες" options={options(choices, newestId(status))}
                         value={shownId} onChange={pick} />
                     {canAskAnother && (
                         <Button title="Κι άλλη εναλλακτική" secondary busy={busy("another")}
+                            disabled={adjusting.sendingId !== undefined}
                             onPress={() => void start("another", startAnother)} />
                     )}
                     <Choice choices={choices} shownId={shownId} activeId={active.data?.id}
-                        choosing={choosing} />
+                        choosing={choosing} adjust={underway ? undefined : {
+                            adjusting, adjustments: adjustments.data,
+                            disabled: busy("build") || busy("another"),
+                        }} />
                 </Section>
             )}
         </Screen>

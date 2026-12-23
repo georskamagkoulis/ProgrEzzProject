@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 
 import { useSession } from "../auth/session";
-import { failureText } from "../texts";
+import { CHOICES_CHANGED_TEXT, failureText } from "../texts";
 import { ApiError } from "./client";
 import { Timetable } from "./types";
 
@@ -97,8 +97,7 @@ export function useChoose(onStale: () => void) {
             }
         } catch (failure) {
             if (isStale(failure)) {
-                setError("Οι επιλογές άλλαξαν στο μεταξύ. Δες τις όπως είναι τώρα και διάλεξε "
-                    + "ξανά.");
+                setError(CHOICES_CHANGED_TEXT);
                 onStale();
             } else {
                 setError(failureText(failure));

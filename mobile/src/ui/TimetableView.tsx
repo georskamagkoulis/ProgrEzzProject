@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Day, Timetable, TimetableLesson } from "../api/types";
@@ -22,24 +23,36 @@ export function lessonTitle(lesson: TimetableLesson): string {
         + lesson.subject;
 }
 
-function LessonCard({ lesson, changed }: { lesson: TimetableLesson; changed: boolean }) {
+function LessonCard({ lesson, changed, children }: {
+    lesson: TimetableLesson;
+    changed: boolean;
+    children?: ReactNode;
+}) {
     return (
-        <View style={[styles.card, changed && styles.changed]} accessible>
-            {changed && <Text style={styles.mark}>Άλλαξαν στοιχεία</Text>}
-            <Text style={styles.cardTitle}>{lessonTitle(lesson)}</Text>
-            <Text style={styles.text}>
-                {lesson.students.map((seat) => seat.fullName).join(", ")}
-            </Text>
-            <Text style={styles.muted}>{`Στο σπίτι: ${lesson.host}, ${lesson.region}`}</Text>
+        <View style={[styles.card, changed && styles.changed]}>
+            {/* Read as one; the buttons stay outside, or a screen reader could not reach them. */}
+            <View style={styles.about} accessible>
+                {changed && <Text style={styles.mark}>Άλλαξαν στοιχεία</Text>}
+                <Text style={styles.cardTitle}>{lessonTitle(lesson)}</Text>
+                <Text style={styles.text}>
+                    {lesson.students.map((seat) => seat.fullName).join(", ")}
+                </Text>
+                <Text style={styles.muted}>{`Στο σπίτι: ${lesson.host}, ${lesson.region}`}</Text>
+            </View>
+            {children}
         </View>
     );
 }
 
 /**
  * A whole timetable: a list that scrolls, a heading per day, and what did not fit. A lesson
- * that today's data no longer matches is marked.
+ * that today's data no longer matches is marked. actions() gives what goes under a lesson,
+ * such as its buttons.
  */
-export function TimetableView({ timetable }: { timetable: Timetable }) {
+export function TimetableView({ timetable, actions }: {
+    timetable: Timetable;
+    actions?: (lesson: TimetableLesson) => ReactNode;
+}) {
     const days = lessonsByDay(timetable.lessons);
     const changed = new Set(timetable.changes.flatMap((change) => change.lessonIds));
     return (
@@ -49,7 +62,9 @@ export function TimetableView({ timetable }: { timetable: Timetable }) {
                 <Section key={day} title={DAY_NAMES[day]}>
                     {lessons.map((lesson) => (
                         <LessonCard key={lesson.id} lesson={lesson}
-                            changed={changed.has(lesson.id)} />
+                            changed={changed.has(lesson.id)}>
+                            {actions?.(lesson)}
+                        </LessonCard>
                     ))}
                 </Section>
             ))}
@@ -72,6 +87,7 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: colors.border, borderRadius: sizes.radius, padding: 12,
         gap: 4,
     },
+    about: { gap: 4 },
     changed: { borderColor: colors.text, borderWidth: 3 },
     mark: { fontSize: sizes.text, fontWeight: "700", color: colors.text },
     cardTitle: { fontSize: sizes.text + 2, fontWeight: "700", color: colors.text },
