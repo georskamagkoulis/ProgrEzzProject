@@ -1,0 +1,31 @@
+# Weekly pull requests for newer versions; the CI checks each like any other change.
+# Known vulnerabilities get their own pull request as soon as GitHub learns of them, if
+# "Dependabot security updates" is on in the repository's settings.
+
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+      timezone: Europe/Athens
+    open-pull-requests-limit: 5
+    groups:
+      # Small updates together: one pull request to read instead of many.
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      timezone: Europe/Athens
+
+  # Expo decides which versions work together (npx expo install --check), so only security
+  # updates here: 0 turns off the ordinary ones.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      timezone: Europe/Athens
+    open-pull-requests-limit: 0
