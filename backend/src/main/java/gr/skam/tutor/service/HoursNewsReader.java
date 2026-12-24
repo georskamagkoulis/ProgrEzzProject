@@ -9,7 +9,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import gr.skam.tutor.entity.ActiveTimetable;
-import gr.skam.tutor.entity.EmailKind;
+import gr.skam.tutor.entity.EmailTopic;
 import gr.skam.tutor.entity.SavedTimetable;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.ToldHours;
@@ -73,7 +73,7 @@ class HoursNewsReader {
                 .orElseThrow(() -> new ResourceNotFoundException("active of " + teacherId));
         Map<Long, ToldHours> toldByStudent = told.findByTeacher(teacherId).stream()
                 .collect(Collectors.toMap(ToldHours::getStudentId, Function.identity()));
-        Set<Long> notArrived = emails.findStudentsOfGivenUp(teacherId, EmailKind.WEEKLY_HOURS);
+        Set<Long> notArrived = emails.findStudentsOfGivenUp(teacherId, EmailTopic.WEEKLY_HOURS);
         List<Untold> untold = students.findByTeacherIdOrderByContactFullNameAsc(teacherId)
                 .stream()
                 .map(student -> new Untold(student, WeeklyHours.of(student.getId(), timetable)))

@@ -41,6 +41,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         DefaultRearrangementService.class,
         WeekLessonsReader.class, WeekChangeStore.class, DefaultTeachingWeekService.class,
         DefaultHoursNewsService.class, HoursNewsReader.class, HoursMail.class,
+        DefaultWeekNewsService.class, WeekNewsReader.class, WeekMail.class,
+        DefaultUnsentEmails.class, EmailCleanup.class,
         Outbox.class, OutboxFixtures.class,
         StudentFixtures.class, AdjustmentFixtures.class, ActiveTimetableFixtures.class,
         LaterRearrangements.class, LaterTeachingWeeks.class})

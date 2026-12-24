@@ -28,6 +28,7 @@ async function showHome(routes: Parameters<typeof serverRoutes>[0] = {}) {
     const fake = serverRoutes({
         "GET /api/me": answer(200, PROFILE),
         "GET /api/readiness": answer(200, READY),
+        "GET /api/emails/unsent": answer(200, []),
         ...routes,
     });
     await renderSignedIn(<HomeScreen />);
@@ -177,6 +178,30 @@ describe("HomeScreen", () => {
             expect(await screen.findByText(/Δεν έγινε η αποσύνδεση παντού/)).toBeTruthy();
             expect(deleteToken).not.toHaveBeenCalled();
         });
+
+    it("shows which emails did not leave, and opens where to send them", async () => {
+        const email = { studentId: 7, fullName: "Άννα", kind: "WEEK_CHANGES",
+            weekStart: "2026-09-07", givenUp: true };
+        await showHome({ "GET /api/emails/unsent": answer(200, [email,
+            { ...email, studentId: 8, fullName: "Νίκος", kind: "WEEKLY_HOURS", weekStart: null,
+                givenUp: false }]) });
+
+        expect(await screen.findByText("Emails που μάλλον δεν έφτασαν")).toBeTruthy();
+        expect(screen.getByText("Άννα: οι αλλαγές για την εβδομάδα 7/9 – 13/9")).toBeTruthy();
+        expect(screen.getByText("Emails που καθυστερούν")).toBeTruthy();
+        expect(screen.getByText("Νίκος: οι ώρες του προγράμματος")).toBeTruthy();
+
+        await fireEvent.press(screen.getAllByText("Άνοιξε")[0]!);
+        expect(router.push).toHaveBeenLastCalledWith("/week-emails");
+        await fireEvent.press(screen.getAllByText("Άνοιξε")[1]!);
+        expect(router.push).toHaveBeenLastCalledWith("/hours-emails");
+    });
+
+    it("says nothing of emails while all of them leave", async () => {
+        await showHome();
+
+        expect(screen.queryByText(/^Emails/)).toBeNull();
+    });
 
     it("tells when the profile could not be read", async () => {
         serverRoutes({

@@ -1,5 +1,6 @@
 package gr.skam.tutor.web;
 
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,6 +31,15 @@ final class StudentMail {
         return text(address, EmailKind.WEEKLY_HOURS);
     }
 
+    /** The text of the email with the changes of one week to this address; empty if none. */
+    Optional<String> weekTo(String address, LocalDate weekStart) {
+        return jdbc.sql("""
+                select body from outgoing_email
+                where recipient = :address and kind = 'WEEK_CHANGES' and about_week = :week
+                """).param("address", address).param("week", weekStart.toString())
+                .query(String.class).optional();
+    }
+
     private Optional<String> text(String address, EmailKind kind) {
         return jdbc.sql("""
                 select body from outgoing_email where recipient = :address and kind = :kind
@@ -37,12 +47,12 @@ final class StudentMail {
                 .query(String.class).optional();
     }
 
-    /** As the sender does when it has tried the hours to this address for the last time. */
-    void giveUpHoursTo(String address) {
+    /** As the sender does when it has tried an email to this address for the last time. */
+    void giveUp(String address, EmailKind kind) {
         assertThat(jdbc.sql("""
                 update outgoing_email set given_up = true, body = ''
                 where recipient = :address and kind = :kind
-                """).param("address", address).param("kind", EmailKind.WEEKLY_HOURS.name())
+                """).param("address", address).param("kind", kind.name())
                 .update()).isEqualTo(1);
     }
 

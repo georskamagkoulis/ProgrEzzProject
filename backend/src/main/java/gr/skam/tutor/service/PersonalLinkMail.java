@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import gr.skam.tutor.entity.EmailKind;
+import gr.skam.tutor.entity.EmailTopic;
 import gr.skam.tutor.entity.Student;
 import org.springframework.stereotype.Component;
 
@@ -87,7 +87,7 @@ class PersonalLinkMail {
 
     private void put(Student student, String news) {
         String link = publicUrl.personalLink(links.emailTo(student).token());
-        outbox.put(student, EmailKind.PERSONAL_LINK, SUBJECT, String.join("\n\n",
+        outbox.put(student, EmailTopic.PERSONAL_LINK, SUBJECT, String.join("\n\n",
                 "Γεια σου,",
                 "Για τα ιδιαίτερα με: " + student.getTeacherName() + "\n" + news,
                 student.isEmailConfirmed() ? "Το link σου:" : CONFIRM,

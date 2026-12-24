@@ -90,6 +90,7 @@ describe("CancellationsScreen", () => {
         expect(await screen.findByText("Από: Τρίτη 8/9, 16:00–17:00")).toBeTruthy();
         expect(screen.getByText("Σε: Παρασκευή 11/9, 10:00–11:00")).toBeTruthy();
         expect(screen.getByText("Κανένα άλλο μάθημα δεν αλλάζει ώρα.")).toBeTruthy();
+        expect(screen.getByText(/Οι μαθητές δεν ειδοποιούνται μόνοι τους/)).toBeTruthy();
         expect(bodiesSentTo(fake, CONFIRM)).toEqual([]);
 
         await fireEvent.press(screen.getByText("Ναι, να γίνει"));
@@ -100,7 +101,9 @@ describe("CancellationsScreen", () => {
             seen: { before: BEFORE, after: [BEFORE[1], { lessonId: 3, ...FRIDAY }] } }]);
         expect(await screen.findByText("Αναπληρώσεις")).toBeTruthy();
         expect(screen.getByText("Αναπλήρωση")).toBeTruthy();
-        expect(screen.getByText(/Πες τους εσύ την αλλαγή/)).toBeTruthy();
+
+        await fireEvent.press(screen.getByText("Στείλε τις αλλαγές στους μαθητές"));
+        expect(router.push).toHaveBeenCalledWith("/week-emails");
     });
 
     it("leaves the week as it was when the teacher does not agree", async () => {

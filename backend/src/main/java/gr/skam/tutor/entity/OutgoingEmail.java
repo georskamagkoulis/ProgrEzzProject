@@ -6,9 +6,8 @@ import java.util.List;
 import java.util.Objects;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,9 +33,8 @@ public class OutgoingEmail {
     @Column(name = "student_id", nullable = false, updatable = false)
     private Long studentId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "kind", nullable = false, updatable = false, length = 20)
-    private EmailKind kind;
+    @Embedded
+    private EmailTopic topic;
 
     @Column(name = "recipient", nullable = false, updatable = false, length = 254)
     private String recipient;
@@ -67,16 +65,16 @@ public class OutgoingEmail {
      * Creates an email that is not yet saved, to be sent as soon as possible.
      *
      * @param student the saved student it goes to, at the address they have now
-     * @param kind what it is about
+     * @param topic what it is about
      * @param subject the subject line, up to 200 characters
      * @param body the text, up to 8000 characters
      * @param createdAt now, from the injected clock
      * @throws NullPointerException if an argument is {@code null}, or the student is not saved
      */
-    public OutgoingEmail(Student student, EmailKind kind, String subject, String body,
+    public OutgoingEmail(Student student, EmailTopic topic, String subject, String body,
             Instant createdAt) {
         this.studentId = Objects.requireNonNull(student.getId(), "student id");
-        this.kind = Objects.requireNonNull(kind, "kind");
+        this.topic = Objects.requireNonNull(topic, "topic");
         this.recipient = student.getEmail();
         this.subject = Objects.requireNonNull(subject, "subject");
         this.body = Objects.requireNonNull(body, "body");
@@ -115,8 +113,8 @@ public class OutgoingEmail {
         return studentId;
     }
 
-    public EmailKind getKind() {
-        return kind;
+    public EmailTopic getTopic() {
+        return topic;
     }
 
     public String getRecipient() {

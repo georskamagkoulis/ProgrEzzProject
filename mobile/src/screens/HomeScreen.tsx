@@ -5,13 +5,14 @@ import { Alert } from "react-native";
 import { startBuild, startFailureText } from "../api/build";
 import { ApiError } from "../api/client";
 import { useLoadOnFocus } from "../api/hooks";
-import { Readiness, TeacherProfile, Timetable } from "../api/types";
+import { Readiness, TeacherProfile, Timetable, UnsentEmail } from "../api/types";
 import { useSession } from "../auth/session";
 import { missingItems } from "../missing";
 import { failureText } from "../texts";
 import { hasNews } from "../ui/ChangesNotice";
 import { Button, ErrorText, Paragraph, Screen, Title } from "../ui/components";
 import { ListRow, Section } from "../ui/inputs";
+import { UnsentNotice } from "../ui/UnsentNotice";
 
 /** The first screen after signing in: what is missing, and where everything is set up. */
 export default function HomeScreen() {
@@ -26,6 +27,7 @@ export default function HomeScreen() {
     const active = useLoadOnFocus<Timetable>("/api/timetables/active", {
         absentIfNotFound: true,
     });
+    const unsent = useLoadOnFocus<UnsentEmail[]>("/api/emails/unsent");
 
     useEffect(() => {
         call<TeacherProfile>("GET", "/api/me")
@@ -135,6 +137,9 @@ export default function HomeScreen() {
                 <Button title="Επιλογές προγράμματος" secondary
                     onPress={() => router.push("/build")} />
             </Section>
+            {unsent.error !== undefined && readiness.error === undefined
+                && active.error === undefined && <ErrorText>{unsent.error}</ErrorText>}
+            {unsent.data !== undefined && <UnsentNotice emails={unsent.data} />}
             <Section title="Τα στοιχεία μου">
                 <Button title="Μαθητές" onPress={() => router.push("/students")} />
                 <Button title="Φόρμα για μαθητές" onPress={() => router.push("/form-link")} />

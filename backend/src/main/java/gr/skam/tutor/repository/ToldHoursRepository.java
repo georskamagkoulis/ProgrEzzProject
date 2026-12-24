@@ -1,5 +1,6 @@
 package gr.skam.tutor.repository;
 
+import java.time.Instant;
 import java.util.List;
 
 import gr.skam.tutor.entity.ToldHours;
@@ -42,4 +43,18 @@ public interface ToldHoursRepository extends Repository<ToldHours, Long> {
     @Query("update ToldHours t set t.address = '' where t.studentId = :studentId "
             + "and t.address <> :address")
     int forgetOtherAddress(@Param("studentId") Long studentId, @Param("address") String address);
+
+    /**
+     * Forgets where students were told their hours, if that email was given up long ago and is
+     * about to be deleted: they do not count as told without it either.
+     *
+     * @param before only emails written before this moment
+     * @return how many records changed
+     */
+    @Modifying
+    @Query("update ToldHours t set t.address = '' where exists (select e.id "
+            + "from OutgoingEmail e where e.studentId = t.studentId and e.givenUp = true "
+            + "and e.topic.kind = gr.skam.tutor.entity.EmailKind.WEEKLY_HOURS "
+            + "and e.createdAt < :before)")
+    int forgetGivenUp(@Param("before") Instant before);
 }

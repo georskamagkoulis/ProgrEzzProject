@@ -5,7 +5,9 @@ import java.util.List;
 
 import gr.skam.tutor.dto.CancellationInput;
 import gr.skam.tutor.dto.CancellationsInput;
+import gr.skam.tutor.dto.LessonTime;
 import gr.skam.tutor.dto.RearrangedWeek;
+import gr.skam.tutor.dto.SeenWeek;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.service.AssistantService;
@@ -52,6 +54,17 @@ class TimetableSteps {
     RearrangedWeek cancelFirstLesson(Long teacherId) {
         return rearrangements.rearrange(teacherId, new CancellationsInput(A_MONDAY_TO_COME,
                 List.of(new CancellationInput(firstLesson(teacherId), true))));
+    }
+
+    /** Cancels the first lesson in one week, exactly as the engine proposes. */
+    void confirmCancellation(Long teacherId, LocalDate weekStart, boolean makeUp) {
+        CancellationsInput input = new CancellationsInput(weekStart,
+                List.of(new CancellationInput(firstLesson(teacherId), makeUp)));
+        RearrangedWeek week = rearrangements.rearrange(teacherId, input);
+        List<LessonTime> after = week.lessons().stream()
+                .map(it -> new LessonTime(it.id(), it.day(), it.start(), it.end()))
+                .toList();
+        rearrangements.confirm(teacherId, input, new SeenWeek(week.before(), after));
     }
 
     private Long firstLesson(Long teacherId) {

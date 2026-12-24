@@ -13,9 +13,9 @@ import { ListRow, Section } from "../ui/inputs";
 import { LessonCard, lessonsByDay } from "../ui/TimetableView";
 import { ChangeList, NotHeldList, whoText } from "../ui/WeekChanges";
 
-/** The emails tell only the hours of every week: a change of one week is up to the teacher. */
-const TELL_THEM = "Για τις αλλαγές μιας εβδομάδας η εφαρμογή δεν στέλνει μήνυμα στους μαθητές. "
-    + "Πες τους εσύ την αλλαγή.";
+/** Emails leave only when the teacher asks for it. */
+const TELL_THEM = "Οι μαθητές δεν ειδοποιούνται μόνοι τους. Μετά, πάτησε «Στείλε τις αλλαγές "
+    + "στους μαθητές».";
 
 /** Asks whether the lesson is to be made up; a third button leaves everything as it is. */
 function askHow(lesson: TimetableLesson, weekStart: string,
@@ -97,8 +97,8 @@ function Confirmed({ week, cancelling }: {
     }
     function askToUndo() {
         Alert.alert(`Να γυρίσει όπως ήταν η ${weekDates(weekStart)};`,
-            "Βγαίνουν όλες οι αλλαγές της μαζί. Αν τις έχεις πει στους "
-                + "μαθητές, πρέπει να τους το ξαναπείς.", [
+            "Βγαίνουν όλες οι αλλαγές της μαζί. Αν τις έχεις στείλει ή "
+                + "πει στους μαθητές, πρέπει να τους ενημερώσεις ξανά.", [
                 { text: "Όχι", style: "cancel" },
                 { text: "Ναι, όπως ήταν", style: "destructive",
                     onPress: () => void cancelling.undo(weekStart) },
@@ -109,7 +109,6 @@ function Confirmed({ week, cancelling }: {
             <NotHeldList title="Δεν γίνονται" weekStart={weekStart} lessons={notHeld} />
             <ChangeList title="Αναπληρώσεις" weekStart={weekStart} changes={makeUps} />
             <ChangeList title="Άλλαξαν ώρα" weekStart={weekStart} changes={moves} />
-            <Paragraph>{TELL_THEM}</Paragraph>
             {canUndo
                 ? <Button title="Γύρνα την εβδομάδα όπως ήταν" secondary
                     disabled={cancelling.busy} onPress={askToUndo} />
@@ -231,6 +230,9 @@ export default function CancellationsScreen() {
                 <Failure failure={cancelling.failure} onFix={cancelling.forget} />
             )}
             <Confirmed week={week} cancelling={cancelling} />
+            {/* Without changes too: those taken back may have been told. */}
+            <Button title="Στείλε τις αλλαγές στους μαθητές" secondary disabled={cancelling.busy}
+                onPress={() => router.push("/week-emails")} />
             {limit !== undefined && <Paragraph>{limit}</Paragraph>}
             <WeekLessons week={week} cancelling={cancelling} />
         </Screen>

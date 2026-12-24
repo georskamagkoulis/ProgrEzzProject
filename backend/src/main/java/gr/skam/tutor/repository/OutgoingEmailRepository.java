@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import gr.skam.tutor.entity.EmailKind;
+import gr.skam.tutor.dto.UnsentEmail;
+import gr.skam.tutor.entity.EmailTopic;
 import gr.skam.tutor.entity.OutgoingEmail;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
@@ -59,15 +60,16 @@ public interface OutgoingEmailRepository extends JpaRepository<OutgoingEmail, Lo
     int deleteIfThere(@Param("id") Long id);
 
     /**
-     * Deletes the emails of one kind to a student, at once in the database.
+     * Deletes the emails about one topic to a student, at once in the database.
      *
      * @param studentId the student
-     * @param kind what they are about
+     * @param topic what they are about
      * @return how many were deleted
      */
     @Modifying
-    @Query("delete from OutgoingEmail e where e.studentId = :studentId and e.kind = :kind")
-    int deleteOfKind(@Param("studentId") Long studentId, @Param("kind") EmailKind kind);
+    @Query("delete from OutgoingEmail e where e.studentId = :studentId "
+            + "and e.topic = :topic")
+    int deleteAbout(@Param("studentId") Long studentId, @Param("topic") EmailTopic topic);
 
     /**
      * Deletes the emails to a student's earlier addresses, at once in the database.
@@ -83,15 +85,41 @@ public interface OutgoingEmailRepository extends JpaRepository<OutgoingEmail, Lo
             @Param("address") String address);
 
     /**
-     * Finds the students of a teacher whose last email of one kind was given up, so it most
+     * Finds the students of a teacher whose last email about a topic was given up, so it most
      * likely never arrived.
      *
      * @param teacherId the teacher
-     * @param kind what the emails are about
+     * @param topic what the emails are about
      * @return the students' ids
      */
     @Query("select e.studentId from OutgoingEmail e, Student s where s.id = e.studentId "
-            + "and s.teacher.id = :teacherId and e.kind = :kind and e.givenUp = true")
+            + "and s.teacher.id = :teacherId and e.topic = :topic and e.givenUp = true")
     Set<Long> findStudentsOfGivenUp(@Param("teacherId") Long teacherId,
-            @Param("kind") EmailKind kind);
+            @Param("topic") EmailTopic topic);
+
+    /**
+     * Finds the emails to a teacher's students that failed to leave. One whose first try may
+     * still be under way is not among them: that try counts from its start.
+     *
+     * @param teacherId the teacher
+     * @param week the Monday of this week as {@code yyyy-MM-dd}; emails about earlier ones are
+     *             left out
+     * @return those tried more than once and those given up, oldest first
+     */
+    @Query("select new gr.skam.tutor.dto.UnsentEmail(s.id, s.contact.fullName, e.topic.kind, "
+            + "e.topic.week, e.givenUp) from OutgoingEmail e, Student s "
+            + "where s.id = e.studentId and s.teacher.id = :teacherId "
+            + "and (e.givenUp = true or e.tries > 1) "
+            + "and (e.topic.week = '' or e.topic.week >= :week) order by e.createdAt, e.id")
+    List<UnsentEmail> findUnsent(@Param("teacherId") Long teacherId, @Param("week") String week);
+
+    /**
+     * Deletes the emails that were given up and written long ago.
+     *
+     * @param before only those written before this moment
+     * @return how many were deleted
+     */
+    @Modifying
+    @Query("delete from OutgoingEmail e where e.givenUp = true and e.createdAt < :before")
+    int deleteGivenUp(@Param("before") Instant before);
 }

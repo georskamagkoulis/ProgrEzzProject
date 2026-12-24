@@ -2,7 +2,7 @@ package gr.skam.tutor.service;
 
 import java.util.List;
 
-import gr.skam.tutor.entity.EmailKind;
+import gr.skam.tutor.entity.EmailTopic;
 import gr.skam.tutor.entity.OutgoingEmail;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.repository.OutgoingEmailRepository;
@@ -37,7 +37,7 @@ class OutboxFixtures {
     }
 
     private void put(Student student, String text) {
-        outbox.put(student, EmailKind.PERSONAL_LINK, "Η ώρα σου", text);
+        outbox.put(student, EmailTopic.PERSONAL_LINK, "Η ώρα σου", text);
     }
 
     void putAndCommit(Long studentId) {

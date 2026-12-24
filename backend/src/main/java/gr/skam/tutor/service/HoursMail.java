@@ -1,11 +1,9 @@
 package gr.skam.tutor.service;
 
-import java.time.format.TextStyle;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
-import gr.skam.tutor.entity.EmailKind;
+import gr.skam.tutor.entity.EmailTopic;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.ToldHours;
 import gr.skam.tutor.entity.WeeklyInterval;
@@ -25,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 class HoursMail {
 
-    private static final Locale GREEK = Locale.forLanguageTag("el");
     private static final String SUBJECT = "Οι ώρες σου για τα ιδιαίτερα";
     // Holds for a first email too: whether an earlier one arrived is never certain.
     private static final String HOURS = """
@@ -37,8 +34,6 @@ class HoursMail {
     private static final String WHOSE_HOME = """
             Για τα ομαδικά μαθήματα, ρώτα τον καθηγητή ή την καθηγήτριά σου σε ποιο σπίτι
             γίνονται, ακόμα και αν η ώρα είναι ίδια με πριν: μπορεί να άλλαξε το σπίτι.""";
-    private static final String QUESTIONS = """
-            Αν κάτι δεν σου ταιριάζει, μίλησε με τον καθηγητή ή την καθηγήτριά σου.""";
 
     private final Outbox outbox;
     private final ToldHoursRepository told;
@@ -55,11 +50,8 @@ class HoursMail {
         NameBook nameBook = names.of(teacherId);
         for (HoursNewsReader.Untold untold : students) {
             Student student = untold.student();
-            outbox.put(student, EmailKind.WEEKLY_HOURS, SUBJECT, String.join("\n\n",
-                    "Γεια σου,",
-                    "Για τα ιδιαίτερα με: " + student.getTeacherName(),
-                    news(untold.hours(), nameBook),
-                    QUESTIONS));
+            outbox.put(student, EmailTopic.WEEKLY_HOURS, SUBJECT,
+                    MailText.letter(student, news(untold.hours(), nameBook)));
             told.save(new ToldHours(student, untold.hours().summary()));
         }
     }
@@ -79,7 +71,7 @@ class HoursMail {
     /** For example {@code Τρίτη 17:00-18:30: Αρχαία, σε ομάδα (Γαλάτσι)}. */
     private static String line(WeeklyHours.Hour hour, NameBook names) {
         WeeklyInterval time = hour.time();
-        return time.day().getDisplayName(TextStyle.FULL_STANDALONE, GREEK) + " " + time.start()
+        return MailText.day(time.day()) + " " + time.start()
                 + "-" + time.end() + ": " + names.subject(hour.subjectId())
                 + (hour.inGroup() ? ", σε ομάδα" : "")
                 + " (" + names.region(hour.regionId()) + ")";

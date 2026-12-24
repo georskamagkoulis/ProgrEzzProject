@@ -5,11 +5,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import gr.skam.tutor.entity.EmailKind;
+import gr.skam.tutor.entity.EmailTopic;
 import gr.skam.tutor.entity.OutgoingEmail;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.repository.OutgoingEmailRepository;
 import gr.skam.tutor.repository.ToldHoursRepository;
+import gr.skam.tutor.repository.ToldWeekRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,36 +34,40 @@ class Outbox {
     private static final Limit PER_ROUND = Limit.of(100);
 
     private final OutgoingEmailRepository emails;
-    private final ToldHoursRepository told;
+    private final ToldHoursRepository toldHours;
+    private final ToldWeekRepository toldWeeks;
     private final Clock clock;
 
-    Outbox(OutgoingEmailRepository emails, ToldHoursRepository told, Clock clock) {
+    Outbox(OutgoingEmailRepository emails, ToldHoursRepository toldHours,
+            ToldWeekRepository toldWeeks, Clock clock) {
         this.emails = emails;
-        this.told = told;
+        this.toldHours = toldHours;
+        this.toldWeeks = toldWeeks;
         this.clock = clock;
     }
 
     /**
-     * Adds an email to a student, at the address they have now, in place of any of the same kind
+     * Adds an email to a student, at the address they have now, in place of any on the same topic
      * still waiting: an old hour that leaves late must never arrive after the new one. Runs in
      * the caller's transaction, and fails at once without one.
      *
      * @param student the student, already saved
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    void put(Student student, EmailKind kind, String subject, String text) {
-        emails.deleteOfKind(student.getId(), kind);
-        emails.save(new OutgoingEmail(student, kind, subject, text, Instant.now(clock)));
+    void put(Student student, EmailTopic topic, String subject, String text) {
+        emails.deleteAbout(student.getId(), topic);
+        emails.save(new OutgoingEmail(student, topic, subject, text, Instant.now(clock)));
     }
 
     /**
-     * Forgets what waits for a student's earlier addresses, which may be a stranger's. Hours told
+     * Forgets what waits for a student's earlier addresses, which may be a stranger's. Lessons told
      * there no longer count as told: their email may be one of those deleted here.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void keepOnlyThoseTo(Student student) {
         emails.deleteToOtherAddresses(student.getId(), student.getEmail());
-        told.forgetOtherAddress(student.getId(), student.getEmail());
+        toldHours.forgetOtherAddress(student.getId(), student.getEmail());
+        toldWeeks.forgetOtherAddress(student.getId(), student.getEmail());
     }
 
     /** Finds the emails to send now, longest waiting first. */

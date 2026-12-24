@@ -219,6 +219,30 @@ export interface HoursNews {
     unconfirmed: StudentToTell[];
 }
 
+/** A student who does not know how one week is; without changes, it is as usual again. */
+export interface StudentInWeek {
+    id: number;
+    fullName: string;
+    hasChanges: boolean;
+}
+
+/** Who must be told of one week, as HoursNews for the hours of every week. */
+export interface WeekNews {
+    weekStart: string;
+    toEmail: StudentInWeek[];
+    unconfirmed: StudentInWeek[];
+}
+
+/** An email that did not leave at the first try; given up, it will not be tried again. */
+export interface UnsentEmail {
+    studentId: number;
+    fullName: string;
+    kind: "PERSONAL_LINK" | "WEEKLY_HOURS" | "WEEK_CHANGES";
+    /** The Monday of the week it is about; null if it is not about one. */
+    weekStart: string | null;
+    givenUp: boolean;
+}
+
 // One week of the timetable in use, as GET /api/weeks/{monday} sends it.
 
 /** When a lesson takes place in one week, by its id in the timetable. */

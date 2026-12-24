@@ -3,6 +3,7 @@ package gr.skam.tutor.service;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 
 import gr.skam.tutor.engine.WeekWindow;
 import gr.skam.tutor.exception.ProblemCode;
@@ -15,6 +16,11 @@ final class WeekDates {
 
     private WeekDates() {
         // Static helper only.
+    }
+
+    /** The Monday of the week a date is in. */
+    static LocalDate mondayOf(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     /** The date and time a weekly time begins in the week of this Monday. */

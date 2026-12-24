@@ -27,6 +27,19 @@ public interface WeekLessonChangeRepository extends Repository<WeekLessonChange,
             Collection<Long> lessonIds);
 
     /**
+     * Finds the weeks in which the timetable a teacher uses has changes.
+     *
+     * @param teacherId the teacher
+     * @param from the Monday of the first week to look at
+     * @return the Mondays, each once, in no particular order
+     */
+    @Query("select distinct c.weekStart from WeekLessonChange c, SavedLesson l, ActiveTimetable a "
+            + "where l.id = c.lessonId and l.timetable.id = a.timetableId "
+            + "and a.teacherId = :teacherId and c.weekStart >= :from")
+    List<LocalDate> findWeeksInUse(@Param("teacherId") Long teacherId,
+            @Param("from") LocalDate from);
+
+    /**
      * Saves new changes.
      *
      * @param changes the changes; at most one per lesson and week

@@ -4,6 +4,7 @@ import java.io.UnsupportedEncodingException;
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
+import gr.skam.tutor.entity.EmailKind;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -194,7 +195,7 @@ class HoursNewsApiTest {
         send();
         assertNobodyToEmail();
 
-        logins.studentMail().giveUpHoursTo(ANNA);
+        logins.studentMail().giveUp(ANNA, EmailKind.WEEKLY_HOURS);
         assertThat(JsonPath.<List<Object>>read(news(), "$.toEmail")).hasSize(1);
         send();
 

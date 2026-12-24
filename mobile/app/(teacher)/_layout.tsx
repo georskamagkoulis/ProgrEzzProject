@@ -24,6 +24,7 @@ export default function TeacherLayout() {
             <Stack.Screen name="timetable" options={{ title: "Το πρόγραμμά μου" }} />
             <Stack.Screen name="hours-emails" options={{ title: "Ώρες στους μαθητές" }} />
             <Stack.Screen name="cancellations" options={{ title: "Ακυρώσεις" }} />
+            <Stack.Screen name="week-emails" options={{ title: "Αλλαγές στους μαθητές" }} />
             <Stack.Screen name="form-link" options={{ title: "Φόρμα για μαθητές" }} />
         </Stack>
     );

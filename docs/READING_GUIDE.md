@@ -225,6 +225,7 @@ RearrangementService.confirm(teacherId, input, seen)
 8. Tests: `StudentPagesTest`, `FormApiTest`, `AnswerAfterTimetableTest`, `ChangeWhileSolvingTest`, `RequestLimitsApiTest`.
 9. **Από το στάδιο 6:** `PersonalLinkMail` και `PersonalLink` (το link φτάνει με email και το κουμπί επιβεβαιώνει τη διεύθυνση), `Outbox` και `OutboxSender` (πώς φεύγουν τα emails). Tests: `EmailConfirmationApiTest`, `CommittedOutboxTest`.
 10. **Οι ώρες με email (στάδιο 6γ):** `DefaultHoursNewsService` → `HoursNewsReader` (ποιος δεν ξέρει την ώρα του) → `HoursMail` (το κείμενο, και τι ειπώθηκε). Το `WeeklyHours.summary()` είναι αυτό που συγκρίνεται. Test: `HoursNewsApiTest`.
+11. **Οι αλλαγές μιας εβδομάδας με email (στάδιο 6δ):** `DefaultWeekNewsService` → `WeekNewsReader` → `WeekMail`, όπως στο 10, με το `StudentWeek.summary()` να συγκρίνεται. `EmailTopic`: ποιο νεότερο email αντικαθιστά ποιο παλιότερο. `EmailCleanup`: τι σβήνεται μετά από 30 μέρες. Tests: `WeekNewsApiTest`, `CommittedEmailCleanupTest`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 
