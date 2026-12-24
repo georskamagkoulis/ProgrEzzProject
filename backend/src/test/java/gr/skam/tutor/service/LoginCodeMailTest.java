@@ -29,8 +29,9 @@ class LoginCodeMailTest {
         throw new MailSendException("Cannot send " + code + " to " + email);
     }
 
+    /** The subject and the first lines show on a locked phone, so the code is in neither. */
     @Test
-    void theMailGoesToTheTeacherWithTheCodeInTheSubjectAndTheText() {
+    void theMailGoesToTheTeacherWithTheCodeOnlyAtTheEndOfTheText() {
         KeepingMailSender mail = new KeepingMailSender();
 
         new MailLoginCodeSender(new SmtpLetterSender(mail, "app@example.gr"))
@@ -38,8 +39,9 @@ class LoginCodeMailTest {
 
         assertThat(mail.last.getTo()).containsExactly(TEACHER);
         assertThat(mail.last.getFrom()).isEqualTo("app@example.gr");
-        assertThat(mail.last.getSubject()).startsWith(CODE);
-        assertThat(mail.last.getText()).contains(CODE, "10 λεπτά");
+        assertThat(mail.last.getSubject()).isNotBlank().doesNotContain(CODE);
+        assertThat(mail.last.getText()).contains("10 λεπτά").endsWith(CODE)
+                .containsOnlyOnce(CODE);
     }
 
     @Test

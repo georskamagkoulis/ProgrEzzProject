@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 @Profile("!dev")
 class MailLoginCodeSender implements LoginCodeSender {
 
+    private static final String SUBJECT = "Κωδικός σύνδεσης";
+
     private final LetterSender letters;
 
     MailLoginCodeSender(LetterSender letters) {
@@ -17,12 +19,14 @@ class MailLoginCodeSender implements LoginCodeSender {
 
     @Override
     public void send(String email, String code) {
-        // The code comes first: it can be read from the notification, without opening the mail.
-        letters.send(new Letter(email, code + " είναι ο κωδικός σύνδεσής σου", String.join("\n",
-                "Ο κωδικός σύνδεσής σου είναι: " + code,
-                "",
+        // The code comes last, and never in the subject: a locked phone shows the subject and
+        // the first lines, and mail services keep the subject in their history.
+        letters.send(new Letter(email, SUBJECT, String.join("\n",
+                "Πιο κάτω είναι ο κωδικός για να συνδεθείς στο πρόγραμμα ιδιαιτέρων.",
                 "Ισχύει για " + LoginCode.LIFETIME.toMinutes()
                         + " λεπτά και χρησιμοποιείται μία φορά.",
-                "Μην τον δώσεις σε κανέναν. Αν δεν τον ζήτησες εσύ, αγνόησε αυτό το μήνυμα.")));
+                "Μην τον δώσεις σε κανέναν. Αν δεν τον ζήτησες εσύ, αγνόησε αυτό το μήνυμα.",
+                "",
+                "Ο κωδικός σου: " + code)));
     }
 }
