@@ -13,8 +13,9 @@ import { ListRow, Section } from "../ui/inputs";
 import { LessonCard, lessonsByDay } from "../ui/TimetableView";
 import { ChangeList, NotHeldList, whoText } from "../ui/WeekChanges";
 
-/** Until the emails of stage 6, telling the students is up to the teacher. */
-const TELL_THEM = "Η εφαρμογή δεν στέλνει μήνυμα στους μαθητές. Πες τους εσύ την αλλαγή.";
+/** The emails tell only the hours of every week: a change of one week is up to the teacher. */
+const TELL_THEM = "Για τις αλλαγές μιας εβδομάδας η εφαρμογή δεν στέλνει μήνυμα στους μαθητές. "
+    + "Πες τους εσύ την αλλαγή.";
 
 /** Asks whether the lesson is to be made up; a third button leaves everything as it is. */
 function askHow(lesson: TimetableLesson, weekStart: string,

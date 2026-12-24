@@ -224,6 +224,7 @@ RearrangementService.confirm(teacherId, input, seen)
 7. Η σελίδα, `resources/static/student-form/`: `hours.js` (ώρες, σκέτη λογική), `texts.js` (κείμενα), `form.js` (ξεκίνα από το `open()` στο τέλος, μετά `send()`).
 8. Tests: `StudentPagesTest`, `FormApiTest`, `AnswerAfterTimetableTest`, `ChangeWhileSolvingTest`, `RequestLimitsApiTest`.
 9. **Από το στάδιο 6:** `PersonalLinkMail` και `PersonalLink` (το link φτάνει με email και το κουμπί επιβεβαιώνει τη διεύθυνση), `Outbox` και `OutboxSender` (πώς φεύγουν τα emails). Tests: `EmailConfirmationApiTest`, `CommittedOutboxTest`.
+10. **Οι ώρες με email (στάδιο 6γ):** `DefaultHoursNewsService` → `HoursNewsReader` (ποιος δεν ξέρει την ώρα του) → `HoursMail` (το κείμενο, και τι ειπώθηκε). Το `WeeklyHours.summary()` είναι αυτό που συγκρίνεται. Test: `HoursNewsApiTest`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 

@@ -9,6 +9,7 @@ import gr.skam.tutor.entity.EmailKind;
 import gr.skam.tutor.entity.OutgoingEmail;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.repository.OutgoingEmailRepository;
+import gr.skam.tutor.repository.ToldHoursRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -32,10 +33,12 @@ class Outbox {
     private static final Limit PER_ROUND = Limit.of(100);
 
     private final OutgoingEmailRepository emails;
+    private final ToldHoursRepository told;
     private final Clock clock;
 
-    Outbox(OutgoingEmailRepository emails, Clock clock) {
+    Outbox(OutgoingEmailRepository emails, ToldHoursRepository told, Clock clock) {
         this.emails = emails;
+        this.told = told;
         this.clock = clock;
     }
 
@@ -52,10 +55,14 @@ class Outbox {
         emails.save(new OutgoingEmail(student, kind, subject, text, Instant.now(clock)));
     }
 
-    /** Forgets what waits for a student's earlier addresses, which may be a stranger's. */
+    /**
+     * Forgets what waits for a student's earlier addresses, which may be a stranger's. Hours told
+     * there no longer count as told: their email may be one of those deleted here.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     void keepOnlyThoseTo(Student student) {
         emails.deleteToOtherAddresses(student.getId(), student.getEmail());
+        told.forgetOtherAddress(student.getId(), student.getEmail());
     }
 
     /** Finds the emails to send now, longest waiting first. */

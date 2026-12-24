@@ -202,6 +202,23 @@ export interface Timetable {
     changes: TimetableChange[];
 }
 
+/** A student who does not know their weekly hours yet. */
+export interface StudentToTell {
+    id: number;
+    fullName: string;
+    /** False for one who was told hours before, and has no lesson any more. */
+    hasLessons: boolean;
+}
+
+/** Who must be told their hours in the timetable in use, by name. */
+export interface HoursNews {
+    timetableId: number;
+    needsRebuild: boolean;
+    toEmail: StudentToTell[];
+    /** They get no email until they confirm their address. */
+    unconfirmed: StudentToTell[];
+}
+
 // One week of the timetable in use, as GET /api/weeks/{monday} sends it.
 
 /** When a lesson takes place in one week, by its id in the timetable. */

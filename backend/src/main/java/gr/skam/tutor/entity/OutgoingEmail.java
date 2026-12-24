@@ -44,7 +44,7 @@ public class OutgoingEmail {
     @Column(name = "subject", nullable = false, updatable = false, length = 200)
     private String subject;
 
-    @Column(name = "body", nullable = false, length = 4000)
+    @Column(name = "body", nullable = false, length = 8000)
     private String body;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -69,7 +69,7 @@ public class OutgoingEmail {
      * @param student the saved student it goes to, at the address they have now
      * @param kind what it is about
      * @param subject the subject line, up to 200 characters
-     * @param body the text, up to 4000 characters
+     * @param body the text, up to 8000 characters
      * @param createdAt now, from the injected clock
      * @throws NullPointerException if an argument is {@code null}, or the student is not saved
      */

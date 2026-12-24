@@ -3,6 +3,7 @@ package gr.skam.tutor.repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import gr.skam.tutor.entity.EmailKind;
 import gr.skam.tutor.entity.OutgoingEmail;
@@ -80,4 +81,17 @@ public interface OutgoingEmailRepository extends JpaRepository<OutgoingEmail, Lo
             + "and e.recipient <> :address")
     int deleteToOtherAddresses(@Param("studentId") Long studentId,
             @Param("address") String address);
+
+    /**
+     * Finds the students of a teacher whose last email of one kind was given up, so it most
+     * likely never arrived.
+     *
+     * @param teacherId the teacher
+     * @param kind what the emails are about
+     * @return the students' ids
+     */
+    @Query("select e.studentId from OutgoingEmail e, Student s where s.id = e.studentId "
+            + "and s.teacher.id = :teacherId and e.kind = :kind and e.givenUp = true")
+    Set<Long> findStudentsOfGivenUp(@Param("teacherId") Long teacherId,
+            @Param("kind") EmailKind kind);
 }

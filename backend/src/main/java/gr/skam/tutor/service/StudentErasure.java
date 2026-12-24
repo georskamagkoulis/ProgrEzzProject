@@ -17,11 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Erases a student (GDPR), in the caller's transaction: without one it fails at once, as the
  * row lock and the deletions must be committed together.
  *
- * <p>The database deletes the student's subjects, preferences, seats, forbidden times and
- * emails not sent yet, and the locks at their home. A lock where the student is only a member
- * would be left with one student less, a lesson of another length that fits nowhere, so every
- * lock the student is in is deleted here, whole, and counted as a change of the teacher's
- * adjustments.
+ * <p>The database deletes the student's subjects, preferences, seats, forbidden times, emails
+ * not sent yet and the hours they were told, and the locks at their home. A lock where the
+ * student is only a member would be left with one student less, a lesson of another length that
+ * fits nowhere, so every lock the student is in is deleted here, whole, and counted as a change
+ * of the teacher's adjustments.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
