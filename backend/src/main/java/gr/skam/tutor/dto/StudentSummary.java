@@ -12,7 +12,9 @@ import gr.skam.tutor.entity.Grade;
  * @param changedSinceTimetable whether the student changed their answer after the data of the
  *                              active timetable was read, so that the timetable does not know;
  *                              {@code false} without an active timetable
+ * @param emailConfirmed whether the student confirmed that the email they have now is theirs;
+ *                       until then nothing about their lessons is sent to it
  */
 public record StudentSummary(Long id, String fullName, Grade grade, String region,
-        boolean changedSinceTimetable) {
+        boolean changedSinceTimetable, boolean emailConfirmed) {
 }

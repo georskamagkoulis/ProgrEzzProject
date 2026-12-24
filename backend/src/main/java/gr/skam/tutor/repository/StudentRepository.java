@@ -51,7 +51,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     boolean existsByTeacherIdAndContactEmail(Long teacherId, String email);
 
     /**
-     * The same, not counting one student: the one who is changing their own answer.
+     * Finds the student of a teacher who has this email.
+     *
+     * @param teacherId the teacher's id
+     * @param email the email in the form of {@link gr.skam.tutor.entity.Emails#normalize}
+     * @return the student; empty if the email is free among this teacher's students
+     */
+    Optional<Student> findByTeacherIdAndContactEmail(Long teacherId, String email);
+
+    /**
+     * Tells whether another student than this one has the email.
      *
      * @param teacherId the teacher's id
      * @param email the email in the form of {@link gr.skam.tutor.entity.Emails#normalize}
@@ -75,7 +84,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
      * @param tokenHash the hash of the secret part of the link
      * @return the student; empty if the link is unknown or was replaced
      */
-    Optional<Student> findByAnswerTokenHash(String tokenHash);
+    Optional<Student> findByLinkTokenHash(String tokenHash);
 
     /**
      * Finds the teacher of the student of a personal link, without loading either, so the
@@ -84,6 +93,6 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
      * @param tokenHash the hash of the secret part of the link
      * @return the teacher's id; empty if the link is unknown or was replaced
      */
-    @Query("select s.teacher.id from Student s where s.answerTokenHash = :tokenHash")
+    @Query("select s.teacher.id from Student s where s.link.tokenHash = :tokenHash")
     Optional<Long> findTeacherByAnswerTokenHash(@Param("tokenHash") String tokenHash);
 }

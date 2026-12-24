@@ -1,5 +1,7 @@
 package gr.skam.tutor.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.function.Supplier;
 
 import gr.skam.tutor.dto.AnswerLink;
@@ -16,11 +18,14 @@ class AnswerLinks {
     private final StudentRepository students;
     private final TeacherRepository teachers;
     private final Secrets secrets;
+    private final Clock clock;
 
-    AnswerLinks(StudentRepository students, TeacherRepository teachers, Secrets secrets) {
+    AnswerLinks(StudentRepository students, TeacherRepository teachers, Secrets secrets,
+            Clock clock) {
         this.students = students;
         this.teachers = teachers;
         this.secrets = secrets;
+        this.clock = clock;
     }
 
     /**
@@ -32,21 +37,36 @@ class AnswerLinks {
     record Owner(Long teacherId, Student student) {
     }
 
-    /** Gives a student a new link; saved with the student. */
+    /** Gives a student a new link, for the teacher to hand over; saved with the student. */
     AnswerLink giveTo(Student student) {
+        return newLink(student, false);
+    }
+
+    /** The same, for an email to the student: the caller must show the link to nobody else. */
+    AnswerLink emailTo(Student student) {
+        return newLink(student, true);
+    }
+
+    private AnswerLink newLink(Student student, boolean mailed) {
         String token = secrets.newToken();
-        student.answerLink(secrets.hashOfToken(token));
+        student.answerLink(secrets.hashOfToken(token), mailed);
         return new AnswerLink(token);
     }
 
     /**
-     * Replaces the link of one of the teacher's students. Under the lock: Hibernate writes every
-     * column, so without it a change saved meanwhile would be undone, or would undo this one.
+     * Finds one of the teacher's students, to replace their link. Under the lock: Hibernate
+     * writes every column, so without it a change saved meanwhile would be undone, or would
+     * undo this one.
      */
-    AnswerLink renew(Long teacherId, Long studentId) {
+    Student lockStudent(Long teacherId, Long studentId) {
         Teachers.lock(teachers, teacherId);
-        return giveTo(students.findByIdAndTeacherId(studentId, teacherId)
-                .orElseThrow(() -> new ResourceNotFoundException("student " + studentId)));
+        return students.findByIdAndTeacherId(studentId, teacherId)
+                .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
+    }
+
+    /** Confirms the email of the student of a link, if the link was emailed. */
+    void confirmEmail(String token) {
+        lockAndFind(token).student().confirmEmail(Instant.now(clock));
     }
 
     Owner find(String token) {
@@ -67,7 +87,7 @@ class AnswerLinks {
     }
 
     private Student studentOf(String hash) {
-        return students.findByAnswerTokenHash(hash).orElseThrow(unknownLink());
+        return students.findByLinkTokenHash(hash).orElseThrow(unknownLink());
     }
 
     private static Supplier<ResourceNotFoundException> unknownLink() {

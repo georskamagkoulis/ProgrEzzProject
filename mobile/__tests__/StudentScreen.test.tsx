@@ -102,4 +102,47 @@ describe("StudentScreen", () => {
             message: expect.stringContaining("https://api.test/answer#secret") as string,
         });
     });
+
+    /** Pressing the button only asks; the answer in the question sends. */
+    async function sendLinkByEmail() {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+        await renderSignedIn(<StudentScreen />);
+        await screen.findByDisplayValue("Άννα");
+        await fireEvent.changeText(screen.getByLabelText("Email"), "typing@example.gr");
+        await fireEvent.press(screen.getByText("Στείλε link με email"));
+        await act(async () => {
+            alert.mock.calls.at(-1)?.[2]?.find((button) => button.text === "Στείλ' το")?.onPress?.();
+        });
+    }
+
+    it("emails a link to the address stored, not to the one being typed", async () => {
+        params.id = "9";
+        serve({ "POST /api/students/9/answer-link/email": answer(202) });
+
+        await sendLinkByEmail();
+
+        expect(await screen.findByText("Το email φεύγει σε λίγο για το anna@example.gr."))
+            .toBeTruthy();
+    });
+
+    it("says what a new address needs, only while it is different", async () => {
+        params.id = "9";
+        serve();
+        await renderSignedIn(<StudentScreen />);
+        await screen.findByDisplayValue("Άννα");
+        expect(screen.queryByText(/Μετά την αποθήκευση/)).toBeNull();
+
+        await fireEvent.changeText(screen.getByLabelText("Email"), "new@example.gr");
+
+        expect(screen.getByText(/Μετά την αποθήκευση/)).toBeTruthy();
+    });
+
+    it("does not say the link left when the server refused", async () => {
+        params.id = "9";
+        serve({ "POST /api/students/9/answer-link/email": answer(500) });
+
+        await sendLinkByEmail();
+
+        expect(screen.queryByText(/φεύγει σε λίγο/)).toBeNull();
+    });
 });

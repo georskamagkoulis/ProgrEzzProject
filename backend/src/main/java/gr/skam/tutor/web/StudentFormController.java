@@ -1,6 +1,5 @@
 package gr.skam.tutor.web;
 
-import gr.skam.tutor.dto.AnswerLink;
 import gr.skam.tutor.dto.FormAnswer;
 import gr.skam.tutor.dto.StudentAnswer;
 import gr.skam.tutor.dto.StudentFormView;
@@ -38,10 +37,11 @@ class StudentFormController {
         return forms.form(token);
     }
 
+    /** The personal link goes only to the email, and the answer is the same for every email. */
     @PostMapping("/form/{token}")
-    @ResponseStatus(HttpStatus.CREATED)
-    AnswerLink submit(@PathVariable String token, @Valid @RequestBody FormAnswer answer) {
-        return forms.submit(token, answer);
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void submit(@PathVariable String token, @Valid @RequestBody FormAnswer answer) {
+        forms.submit(token, answer);
     }
 
     @GetMapping("/answer")
@@ -54,5 +54,12 @@ class StudentFormController {
     void change(@RequestHeader(ANSWER_TOKEN) String token,
             @Valid @RequestBody FormAnswer answer) {
         forms.change(token, answer);
+    }
+
+    /** Not done by opening the link: mail programs open links by themselves, to check them. */
+    @PostMapping("/answer/email-confirmation")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void confirmEmail(@RequestHeader(ANSWER_TOKEN) String token) {
+        forms.confirmEmail(token);
     }
 }

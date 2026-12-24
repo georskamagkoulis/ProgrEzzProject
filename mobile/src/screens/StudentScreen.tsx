@@ -52,6 +52,8 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
         makeup: saved.makeup.map(shortWindow),
     });
     const [linkError, setLinkError] = useState<string>();
+    const [linkSent, setLinkSent] = useState(false);
+    const [sendingLink, setSendingLink] = useState(false);
 
     /** Every edit makes the server's last problems out of date. */
     function change(part: Partial<StudentInput>) {
@@ -103,9 +105,36 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
         );
     }
 
+    /** To the address stored, not to one being typed above. */
+    async function emailNewLink() {
+        setLinkError(undefined);
+        setLinkSent(false);
+        setSendingLink(true);
+        try {
+            await call("POST", `/api/students/${studentId}/answer-link/email`);
+            setLinkSent(true);
+        } catch (failure) {
+            setLinkError(failure instanceof ApiError ? failureText(failure)
+                : "Δεν στάλθηκε. Πάτα ξανά «Στείλε link με email».");
+        } finally {
+            setSendingLink(false);
+        }
+    }
+
+    function askToEmailLink() {
+        Alert.alert(`Να σταλεί link στο ${saved.email};`,
+            "Με αυτό ο μαθητής επιβεβαιώνει το email του και αλλάζει τις ώρες του. Αν είχε άλλο "
+                + "link, θα σταματήσει να δουλεύει.",
+            [
+                { text: "Όχι", style: "cancel" },
+                { text: "Στείλ' το", onPress: () => void emailNewLink() },
+            ]);
+    }
+
     /** A new personal link replaces the old one, which stops working at once. */
     async function shareNewLink() {
         setLinkError(undefined);
+        setLinkSent(false);
         try {
             const link = await call<AnswerLink>("POST", `/api/students/${studentId}/answer-link`);
             await Share.share({
@@ -120,7 +149,8 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
 
     function askForNewLink() {
         Alert.alert("Νέο προσωπικό link;",
-            "Το παλιό link του μαθητή θα σταματήσει να δουλεύει. Μετά διαλέγεις πώς θα του το στείλεις.",
+            "Το παλιό link του μαθητή θα σταματήσει να δουλεύει. Μετά διαλέγεις πώς θα του το "
+                + "στείλεις. Αυτό το link δεν επιβεβαιώνει το email του.",
             [
                 { text: "Όχι", style: "cancel" },
                 { text: "Νέο link", onPress: () => void shareNewLink() },
@@ -134,6 +164,12 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
             <Field label="Email" value={student.email} onChangeText={(email) => change({ email })}
                 autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
                 error={problems.email} />
+            {studentId !== undefined && student.email !== saved.email && (
+                <Paragraph>
+                    Μετά την αποθήκευση, πάτα «Στείλε link με email» για να επιβεβαιώσει ο μαθητής
+                    τη νέα διεύθυνση. Ό,τι link είχε πάει στην παλιά δεν θα ισχύει.
+                </Paragraph>
+            )}
             <Choices<Grade> label="Τάξη" value={student.grade} error={problems.grade}
                 onChange={(grade) => change({ grade })}
                 options={(Object.keys(GRADE_NAMES) as Grade[])
@@ -184,6 +220,9 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
             {error !== undefined && <ErrorText>{error}</ErrorText>}
             <Button title="Αποθήκευση" onPress={() => void store()} busy={saving} />
             {studentId !== undefined && <>
+                <Button title="Στείλε link με email" secondary onPress={askToEmailLink}
+                    busy={sendingLink} />
+                {linkSent && <Paragraph>Το email φεύγει σε λίγο για το {saved.email}.</Paragraph>}
                 <Button title="Νέο προσωπικό link" secondary onPress={askForNewLink} />
                 {linkError !== undefined && <ErrorText>{linkError}</ErrorText>}
                 <Button title="Σβήσε τον μαθητή" secondary onPress={askToRemove}

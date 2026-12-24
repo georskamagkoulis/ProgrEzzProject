@@ -61,11 +61,19 @@ class StudentController {
         students.update(teacher.teacherId(), studentId, input);
     }
 
-    /** A new personal link for a student who lost theirs; the old one stops working. */
+    /** A new personal link, for the teacher to hand over; the old one stops working. */
     @PostMapping("/{studentId}/answer-link")
     AnswerLink renewAnswerLink(@AuthenticationPrincipal SignedInTeacher teacher,
             @PathVariable Long studentId) {
         return forms.renewAnswerLink(teacher.teacherId(), studentId);
+    }
+
+    /** The same, emailed to the student: accepted, as it leaves a little later. */
+    @PostMapping("/{studentId}/answer-link/email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void emailAnswerLink(@AuthenticationPrincipal SignedInTeacher teacher,
+            @PathVariable Long studentId) {
+        forms.emailAnswerLink(teacher.teacherId(), studentId);
     }
 
     /** Deletes everything stored about the student (GDPR). */

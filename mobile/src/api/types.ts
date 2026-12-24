@@ -8,7 +8,6 @@ export type ErrorCode =
     | "SUBJECT_IN_USE"
     | "CHANGED_MEANWHILE"
     | "FORM_FULL"
-    | "FORM_PAUSED"
     | "NOT_READY"
     | "NEEDS_REBUILD"
     | "NO_WEEK_FOUND"
@@ -109,6 +108,8 @@ export interface StudentSummary {
     grade: Grade;
     region: string;
     changedSinceTimetable: boolean;
+    /** Until the student confirms it, nothing about their lessons is sent to their email. */
+    emailConfirmed: boolean;
 }
 
 export interface PreferenceIssue {

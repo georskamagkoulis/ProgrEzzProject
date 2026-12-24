@@ -78,9 +78,8 @@ public class Student {
     @OrderBy("day, start")
     private List<WeeklyInterval> makeupWindows = new ArrayList<>();
 
-    // The personal link with which the student changes their answer; see V11.
-    @Column(name = "answer_token_hash", length = 64, unique = true)
-    private String answerTokenHash;
+    @Embedded
+    private PersonalLink link = PersonalLink.NONE;
 
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
@@ -181,10 +180,40 @@ public class Student {
      * Gives the student a personal link; an earlier one stops working.
      *
      * @param tokenHash the hash of the link's secret part, never the part itself
+     * @param mailed whether the link goes only to the student's email, and to nobody else
      * @throws NullPointerException if {@code tokenHash} is {@code null}
      */
-    public void answerLink(String tokenHash) {
-        this.answerTokenHash = Objects.requireNonNull(tokenHash, "tokenHash");
+    public void answerLink(String tokenHash, boolean mailed) {
+        this.link = link.replacedBy(Objects.requireNonNull(tokenHash, "tokenHash"), mailed);
+    }
+
+    /**
+     * Records that whoever has the personal link confirmed the email. Does nothing if the link
+     * was not emailed, as it then shows nothing about the email, or if it is confirmed already.
+     *
+     * @param moment when they did
+     * @throws NullPointerException if {@code moment} is {@code null}
+     */
+    public void confirmEmail(Instant moment) {
+        this.link = link.confirmedAt(Objects.requireNonNull(moment, "moment"));
+    }
+
+    /**
+     * Tells whether the personal link would confirm the email.
+     *
+     * @return {@code true} if the link was emailed and the email is not confirmed yet
+     */
+    public boolean isEmailToConfirm() {
+        return link.canConfirmEmail();
+    }
+
+    /**
+     * Tells whether the email is known to be the student's.
+     *
+     * @return {@code false} until they confirm the address they have now
+     */
+    public boolean isEmailConfirmed() {
+        return link.emailConfirmedAt() != null;
     }
 
     /**
@@ -192,13 +221,20 @@ public class Student {
      * preference and make-up window. Flush before adding the new ones: Hibernate inserts before
      * it deletes, and the new rows would collide with the old.
      *
+     * <p>A new email is not confirmed, and a link emailed to the old one stops working: the old
+     * one may have been a stranger's.
+     *
      * @param newContact the name and email from now on
      * @param newGrade the grade from now on
      * @param version the teacher's answers version of this change
      * @throws NullPointerException if {@code newContact} or {@code newGrade} is {@code null}
      */
     public void startOver(StudentContact newContact, Grade newGrade, int version) {
-        this.contact = Objects.requireNonNull(newContact, "newContact");
+        Objects.requireNonNull(newContact, "newContact");
+        if (!newContact.email().equals(getEmail())) {
+            link = link.afterNewEmail();
+        }
+        this.contact = newContact;
         this.grade = Objects.requireNonNull(newGrade, "newGrade");
         this.answerVersion = version;
         enrollments.clear();
@@ -269,6 +305,15 @@ public class Student {
      */
     public String getFullName() {
         return contact.fullName();
+    }
+
+    /**
+     * Returns the name of the student's teacher.
+     *
+     * @return the name as the teacher wrote it; reading it loads the teacher if it is lazy
+     */
+    public String getTeacherName() {
+        return teacher.getDisplayName();
     }
 
     /**

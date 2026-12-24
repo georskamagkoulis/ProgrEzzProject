@@ -444,6 +444,7 @@ class SchemaConstraintsTest {
         assertThat(columns).containsExactlyInAnyOrder(
                 "id", "teacher_id", "full_name", "email", "grade", "region_id", "created_at",
                 // The student form: a hash, a date and a count, no new fact about the person.
-                "answer_token_hash", "confirmed_at", "answer_version");
+                "answer_token_hash", "confirmed_at", "answer_version", "email_confirmed_at",
+                        "answer_link_mailed");
     }
 }

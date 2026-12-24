@@ -2,6 +2,7 @@ package gr.skam.tutor.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 import gr.skam.tutor.dto.EnrollmentInput;
@@ -44,6 +45,16 @@ class StudentRegistration {
     }
 
     /**
+     * What became of an answer to the form.
+     *
+     * @param student the student of the email in the answer
+     * @param isNew whether the answer was saved; otherwise the student was there already, and
+     *              nothing about them changed
+     */
+    record FromForm(Student student, boolean isNew) {
+    }
+
+    /**
      * Adds a student; an email already a student's is reported with every other problem.
      *
      * @param problems what the caller already found wrong, to be reported together
@@ -54,7 +65,7 @@ class StudentRegistration {
         // reported as a duplicate email.
         Teacher teacher = Teachers.lock(teachers, teacherId);
         problems.validate(validator, input);
-        if (isTaken(input.email(), email -> students.existsByTeacherIdAndContactEmail(
+        if (isWrong(input.email(), email -> students.existsByTeacherIdAndContactEmail(
                 teacherId, email))) {
             problems.add("email", ProblemCode.DUPLICATE);
         }
@@ -62,23 +73,24 @@ class StudentRegistration {
     }
 
     /**
-     * Adds a student who filled in the form, and records the confirmation. The email is
-     * checked last, by {@code checkEmail}, only when nothing else is wrong: an answer refused
-     * anyway must not tell whether an email is a student's.
+     * Adds a student who filled in the form, and records the confirmation. If the email is a
+     * student's already, changes nothing and gives that student: never a problem to report, as
+     * it would tell anyone with the form who has lessons with the teacher.
      *
      * @param problems what the caller already found wrong, to be reported together
-     * @param checkEmail checks the email, with the teacher's row locked; may throw
-     * @return the saved student
      */
-    Student registerFromForm(Long teacherId, StudentInput input, Problems problems,
-            Runnable checkEmail) {
+    FromForm registerFromForm(Long teacherId, StudentInput input, Problems problems) {
         Teacher teacher = Teachers.lock(teachers, teacherId);
         problems.validate(validator, input);
         StudentChecks.Resolved resolved = checks.resolve(problems, teacherId, input);
-        checkEmail.run();
+        Optional<Student> known = students.findByTeacherIdAndContactEmail(teacherId,
+                Emails.normalize(input.email()));
+        if (known.isPresent()) {
+            return new FromForm(known.get(), false);
+        }
         Student student = save(teacher, input, resolved);
         student.confirm(Instant.now(clock));
-        return student;
+        return new FromForm(student, true);
     }
 
     private Student save(Teacher teacher, StudentInput input, StudentChecks.Resolved resolved) {
@@ -95,23 +107,23 @@ class StudentRegistration {
     /**
      * Replaces a student's answer with another, checked by the same rules. The region stays: a
      * lesson of the active timetable may be at the student's home, and a new region without
-     * travel times would stop the teacher from cancelling any lesson.
+     * travel times would stop the teacher from cancelling any lesson. So does the email: a new
+     * one would need confirming, and refusing one that is taken would tell who has lessons.
      *
-     * <p>The caller has locked the teacher's row, and only then loaded the student. As in
-     * {@link #registerFromForm}, the email is checked last. A confirmation the caller asked
-     * for is recorded, even with the same answer.
+     * <p>The caller has locked the teacher's row, and only then loaded the student. A
+     * confirmation the caller asked for is recorded, even with the same answer.
      *
      * @param problems what the caller already found wrong, to be reported together
-     * @param checkEmail checks the email, with the teacher's row locked; may throw
      */
-    void change(Long teacherId, Student student, StudentInput input, Problems problems,
-            Runnable checkEmail) {
+    void change(Long teacherId, Student student, StudentInput input, Problems problems) {
         problems.validate(validator, input);
         if (input.regionId() != null && !input.regionId().equals(student.getRegionId())) {
             problems.add("regionId", ProblemCode.CANNOT_CHANGE);
         }
+        if (isWrong(input.email(), email -> !email.equals(student.getEmail()))) {
+            problems.add("email", ProblemCode.CANNOT_CHANGE);
+        }
         StudentChecks.Resolved resolved = checks.resolve(problems, teacherId, input);
-        checkEmail.run();
         if (!student.isConfirmed()) {
             student.confirm(Instant.now(clock));
         }
@@ -124,25 +136,27 @@ class StudentRegistration {
      * student, the teacher may move them to another region. Records no confirmation: that is
      * the student's, or their parent's, to give.
      *
+     * @return the student, as corrected
      * @throws ResourceNotFoundException if the student does not exist or is another teacher's
      */
-    void edit(Long teacherId, Long studentId, StudentInput input) {
+    Student edit(Long teacherId, Long studentId, StudentInput input) {
         Teachers.lock(teachers, teacherId);
         Student student = students.findByIdAndTeacherId(studentId, teacherId)
                 .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
         Problems problems = new Problems();
         problems.validate(validator, input);
-        if (isTaken(input.email(), email -> students.existsByTeacherIdAndContactEmailAndIdNot(
+        if (isWrong(input.email(), email -> students.existsByTeacherIdAndContactEmailAndIdNot(
                 teacherId, email, studentId))) {
             problems.add("email", ProblemCode.DUPLICATE);
         }
         replace(teacherId, student, input, checks.resolve(problems, teacherId, input));
+        return student;
     }
 
-    /** Asks only for an email that may be valid; a blank one is reported as required. */
-    private static boolean isTaken(String email, Predicate<String> takenByAnother) {
+    /** Asks only about an email that may be valid; a blank one is reported as required. */
+    private static boolean isWrong(String email, Predicate<String> refused) {
         return email != null && !email.isBlank()
-                && takenByAnother.test(Emails.normalize(email));
+                && refused.test(Emails.normalize(email));
     }
 
     private void replace(Long teacherId, Student student, StudentInput input,

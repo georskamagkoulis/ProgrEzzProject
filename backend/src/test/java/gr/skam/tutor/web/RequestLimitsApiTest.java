@@ -127,6 +127,17 @@ class RequestLimitsApiTest {
     }
 
     @Test
+    void confirmationsAreLimitedWhateverTheLink() {
+        String path = "/api/answer/email-confirmation";
+        for (int i = 0; i < 60; i++) {
+            post(ipv4(7), path, "{}");
+        }
+
+        assertRefused(post(ipv4(7), path, "{}"), HttpStatus.TOO_MANY_REQUESTS,
+                ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
     void aRequestLargerThanAnyRealOneIsRefused() {
         assertRefused(post(ipv4(4), LOGIN, " ".repeat(64 * 1024 + 1)),
                 HttpStatus.CONTENT_TOO_LARGE, ErrorCode.TOO_LARGE);

@@ -17,6 +17,7 @@ final class FormApi {
     static final String FORM_LINK = "/api/form-link";
 
     private static final String ANSWER_PATH = "/api/answer";
+    private static final String ANSWER_TOKEN = "X-Answer-Token";
 
     private final MockMvcTester mvc;
     private final LoginSteps anyone;
@@ -45,9 +46,16 @@ final class FormApi {
         return anyone.post("/api/form/" + link, answer(student, confirmed));
     }
 
-    /** Fills in the form and returns the secret part of the student's personal link. */
-    String join(String link, String student) throws UnsupportedEncodingException {
-        return token(submit(link, student, true), HttpStatus.CREATED);
+    /**
+     * Fills in the form and returns the secret part of the student's personal link, after
+     * confirming the email with it.
+     */
+    String join(String link, String student) {
+        assertThat(submit(link, student, true)).hasStatus(HttpStatus.NO_CONTENT);
+        String personalLink = anyone.studentMail().linkTo(JsonPath.read(student, "$.email"));
+        assertThat(mvc.post().uri(ANSWER_PATH + "/email-confirmation")
+                .header(ANSWER_TOKEN, personalLink)).hasStatus(HttpStatus.NO_CONTENT);
+        return personalLink;
     }
 
     MvcTestResult answer(String personalLink) {
@@ -68,7 +76,7 @@ final class FormApi {
     }
 
     private MvcTestResult send(HttpMethod method, String personalLink, String json) {
-        return mvc.method(method).uri(ANSWER_PATH).header("X-Answer-Token", personalLink)
+        return mvc.method(method).uri(ANSWER_PATH).header(ANSWER_TOKEN, personalLink)
                 .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 }

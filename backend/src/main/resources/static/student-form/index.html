@@ -20,6 +20,16 @@
     <div id="message" class="message" role="status">Φορτώνει…</div>
     <noscript><p class="message">Η φόρμα χρειάζεται JavaScript για να δουλέψει.</p></noscript>
 
+    <section id="confirm-email" hidden>
+        <h2 id="confirm-email-title" tabindex="-1">Κάνεις μάθημα εδώ;</h2>
+        <p><strong>Αν ναι</strong>, πάτα το κουμπί: στο email που άνοιξες θα σου έρθει και η ώρα
+            του μαθήματος.</p>
+        <p><strong>Αν όχι</strong>, κάποιος έγραψε το email σου κατά λάθος. Κλείσε τη σελίδα
+            χωρίς να πατήσεις τίποτα.</p>
+        <p id="confirm-email-error" class="message error" role="alert" hidden></p>
+        <button id="confirm-email-button" class="primary" type="button">Επιβεβαίωση</button>
+    </section>
+
     <form id="form" novalidate hidden>
         <section aria-labelledby="about-title">
             <h2 id="about-title">Εσύ</h2>
@@ -30,7 +40,8 @@
             </div>
             <div class="field" data-field="email">
                 <label for="email">Email</label>
-                <p class="hint" id="email-hint">Εδώ θα σου έρθει η ώρα του μαθήματος.</p>
+                <p class="hint" id="email-hint">Θα σου στείλουμε εκεί ένα link, και
+                    αργότερα την ώρα του μαθήματος.</p>
                 <input id="email" type="email" autocomplete="email" maxlength="254"
                        aria-describedby="email-hint">
             </div>
@@ -85,14 +96,14 @@
     </form>
 
     <section id="done" hidden>
-        <h2 id="done-title" tabindex="-1">Έτοιμο, οι ώρες σου στάλθηκαν</h2>
-        <p>Αυτό είναι το προσωπικό σου link. Κράτησέ το: με αυτό αλλάζεις τις ώρες σου, και
-            <strong>δεν θα το ξαναδείς εδώ</strong>.</p>
-        <p id="link" class="link"></p>
-        <button id="copy" class="primary" type="button">Αντιγραφή του link</button>
-        <p id="copied" role="status"></p>
-        <p>Μην το δώσεις σε άλλους, γιατί ανοίγει τα στοιχεία σου. Αν το χάσεις, ζήτα νέο από τον
-            καθηγητή σου.</p>
+        <h2 id="done-title" tabindex="-1">Ένα βήμα ακόμα: δες το email σου</h2>
+        <p>Σου στέλνουμε σε λίγο ένα link εδώ:</p>
+        <p id="sent-to" class="link"></p>
+        <p><strong>Άνοιξέ το και πάτα «Επιβεβαίωση».</strong> Αλλιώς δεν θα σου έρθει η ώρα του
+            μαθήματος. Με το ίδιο link αλλάζεις και τις ώρες σου.</p>
+        <p>Δεν ήρθε σε λίγα λεπτά; Κοίτα στα ανεπιθύμητα (spam). Αν έγραψες λάθος το email,
+            πες το στον καθηγητή σου για να το διορθώσει. Μην ξαναστείλεις τη φόρμα: θα
+            γραφτείς δύο φορές.</p>
     </section>
 </main>
 </body>

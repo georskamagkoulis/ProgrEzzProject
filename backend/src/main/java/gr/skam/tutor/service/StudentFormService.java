@@ -27,17 +27,19 @@ public interface StudentFormService {
     StudentFormView form(String formToken);
 
     /**
-     * Adds the student who filled in the form.
+     * Adds the student who filled in the form and emails them their personal link. If a student
+     * of the teacher has this email already, their answer stays as it was and the email says
+     * so. The caller cannot tell the two apart, and must not: it would show who has lessons.
      *
      * @param formToken the secret part of the teacher's link
      * @param answer the answer; its student must not be {@code null}
-     * @return the student's personal link
      * @throws ResourceNotFoundException if the link is unknown, replaced or closed
      * @throws FormFullException if the teacher has as many students as the form accepts
      * @throws InvalidScheduleDataException listing every problem, as
-     *         {@link StudentService#register} does, and {@code confirmed} if it is not true
+     *         {@link StudentService#register} does, except an email that is a student's
+     *         already, and {@code confirmed} if it is not true
      */
-    AnswerLink submit(String formToken, FormAnswer answer);
+    void submit(String formToken, FormAnswer answer);
 
     /**
      * Returns a student's stored answer. Works also while the form is closed.
@@ -54,16 +56,26 @@ public interface StudentFormService {
      * checked all the same: the teacher's hours may have changed in the meantime.
      *
      * @param answerToken the secret part of the student's personal link
-     * @param answer the whole new answer, with the same region; its student must not be
-     *               {@code null}
+     * @param answer the whole new answer, with the same region and email; its student
+     *               must not be {@code null}
      * @throws ResourceNotFoundException if the link is unknown or was replaced
-     * @throws InvalidScheduleDataException listing every problem; the region cannot change,
-     *         and a student who never confirmed must do it now
+     * @throws InvalidScheduleDataException listing every problem; the region and the
+     *         email cannot change, and a student who never confirmed must do it now
      */
     void change(String answerToken, FormAnswer answer);
 
     /**
-     * Makes a new personal link for a student who lost theirs; the old one stops working.
+     * Confirms that a student's email is theirs. Does nothing if the link was not emailed or
+     * the email is confirmed already.
+     *
+     * @param answerToken the secret part of the student's personal link
+     * @throws ResourceNotFoundException if the link is unknown or was replaced
+     */
+    void confirmEmail(String answerToken);
+
+    /**
+     * Makes a new personal link for the teacher to hand to a student who lost theirs; the old
+     * one stops working. This link does not confirm the student's email.
      *
      * @param teacherId the teacher who asks
      * @param studentId the student
@@ -71,4 +83,14 @@ public interface StudentFormService {
      * @throws ResourceNotFoundException if the student does not exist or is another teacher's
      */
     AnswerLink renewAnswerLink(Long teacherId, Long studentId);
+
+    /**
+     * Emails a student a new personal link, which also confirms their email; the old one stops
+     * working.
+     *
+     * @param teacherId the teacher who asks
+     * @param studentId the student
+     * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     */
+    void emailAnswerLink(Long teacherId, Long studentId);
 }

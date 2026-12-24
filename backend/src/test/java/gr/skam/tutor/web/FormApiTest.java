@@ -1,7 +1,6 @@
 package gr.skam.tutor.web;
 
 import java.io.UnsupportedEncodingException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,14 +37,12 @@ class FormApiTest {
     private final LoginSteps logins;
     private final JdbcClient jdbc;
     private final FormApi forms;
-    private final MovableClock clock;
 
     private TeacherApi maria;
     private TeacherApi nikos;
     private long subjectId;
 
-    FormApiTest(MockMvcTester mvc, LoginSteps logins, JdbcClient jdbc, MovableClock clock) {
-        this.clock = clock;
+    FormApiTest(MockMvcTester mvc, LoginSteps logins, JdbcClient jdbc) {
         this.mvc = mvc;
         this.logins = logins;
         this.jdbc = jdbc;
@@ -204,7 +201,7 @@ class FormApiTest {
             taps.add(() -> forms.submit(link, student, true).getResponse().getStatus());
         }
 
-        assertThat(AtOnce.run(taps)).containsExactlyInAnyOrder(201, 400);
+        assertThat(AtOnce.run(taps)).containsExactly(204, 204);
         assertStudents(1);
     }
 
@@ -221,8 +218,11 @@ class FormApiTest {
                     """).param("email", i + ELENI).param("first", ANNA).update();
         }
 
-        assertError(forms.submit(link, maria.student(ELENI, subjectId), true),
-                HttpStatus.CONFLICT, ErrorCode.FORM_FULL);
+        // The known email too: a different answer would tell who has lessons.
+        for (String email : List.of(ELENI, ANNA)) {
+            assertError(forms.submit(link, maria.student(email, subjectId), true),
+                    HttpStatus.CONFLICT, ErrorCode.FORM_FULL);
+        }
     }
 
     /** The same subject and the same hours, kept in another order: no unique key in the way. */
@@ -245,95 +245,13 @@ class FormApiTest {
         assertStudents(1);
     }
 
-    /** Otherwise an answer refused anyway would tell, leaving no trace, who has lessons. */
-    @Test
-    void aTakenEmailIsSaidOnlyWhenNothingElseIsWrong() throws Exception {
-        String link = FormApi.open(maria);
-        maria.addStudent(ANNA, subjectId);
-
-        MvcTestResult unconfirmed = forms.submit(link, maria.student(ANNA, subjectId), false);
-        assertProblem(unconfirmed, "confirmed", "REQUIRED");
-        assertThat(unconfirmed).bodyJson().extractingPath("$.problems").asArray().hasSize(1);
-        assertProblem(forms.submit(link, maria.student(ANNA, subjectId), true), "email",
-                "DUPLICATE");
-    }
-
-    /**
-     * Each try tells whoever asks something; after ten, every new student and new email gets
-     * the same answer, taken or not. Answers without a new email still go through.
-     */
-    @Test
-    void afterTenTriesOfEmailsTheFormPausesForEveryEmail() throws Exception {
-        String link = FormApi.open(maria);
-        maria.addStudent(ANNA, subjectId);
-        String eleni = forms.join(link, maria.student(ELENI, subjectId));
-        useTheTriesOfADay(link, eleni);
-
-        assertPaused(forms.submit(link, maria.student(ANNA, subjectId), true));
-        assertPaused(forms.submit(link, maria.student("free@example.gr", subjectId), true));
-        assertPaused(forms.change(eleni, maria.student("other@example.gr", subjectId)));
-        assertThat(forms.change(eleni, maria.student("new@example.gr", subjectId)))
-                .hasStatus(HttpStatus.NO_CONTENT);
-
-        clock.advance(Duration.ofHours(24));
-        assertProblem(forms.submit(link, maria.student(ANNA, subjectId), true), "email",
-                "DUPLICATE");
-    }
-
-    /** Whoever paused the form with its link has no new link to pause it again. */
-    @Test
-    void aNewLinkGivesTheFormItsTriesAgain() throws Exception {
-        String link = FormApi.open(maria);
-        maria.addStudent(ANNA, subjectId);
-        String eleni = forms.join(link, maria.student(ELENI, subjectId));
-        useTheTriesOfADay(link, eleni);
-
-        String renewed = FormApi.token(maria.post(FORM_LINK + "/renewal", ""), HttpStatus.OK);
-
-        assertProblem(forms.submit(renewed, maria.student(ANNA, subjectId), true), "email",
-                "DUPLICATE");
-    }
-
-    /** A new link does not give a personal link back its new emails of the day. */
-    @Test
-    void aPersonalLinkTriesThreeNewEmailsADayWhateverTheLinkOfTheForm() throws Exception {
-        String eleni = forms.join(FormApi.open(maria), maria.student(ELENI, subjectId));
-        for (int i = 1; i <= 3; i++) {
-            assertThat(forms.change(eleni, maria.student("new" + i + "@example.gr", subjectId)))
-                    .hasStatus(HttpStatus.NO_CONTENT);
-        }
-
-        FormApi.token(maria.post(FORM_LINK + "/renewal", ""), HttpStatus.OK);
-
-        assertPaused(forms.change(eleni, maria.student("new4@example.gr", subjectId)));
-        assertThat(forms.change(eleni, maria.student("new3@example.gr", subjectId)))
-                .hasStatus(HttpStatus.NO_CONTENT);
-    }
-
-    /** Nine emails found taken, and a new email of a personal link that goes through. */
-    private void useTheTriesOfADay(String link, String personal)
-            throws UnsupportedEncodingException {
-        String anna = maria.student(ANNA, subjectId);
-        for (int i = 0; i < 9; i++) {
-            assertProblem(forms.submit(link, anna, true), "email", "DUPLICATE");
-        }
-        assertThat(forms.change(personal, maria.student("new@example.gr", subjectId)))
-                .hasStatus(HttpStatus.NO_CONTENT);
-        assertPaused(forms.change(personal, maria.student(ELENI, subjectId)));
-    }
-
-    private static void assertPaused(MvcTestResult result) {
-        assertError(result, HttpStatus.CONFLICT, ErrorCode.FORM_PAUSED);
-    }
-
     @Test
     void aRefusedChangeKeepsTheOldAnswer() throws Exception {
         String personal = forms.join(FormApi.open(maria), maria.student(ANNA, subjectId));
-        maria.addStudent(ELENI, subjectId);
         String before = forms.answer(personal).getResponse().getContentAsString();
 
         assertProblem(forms.change(personal, maria.student(ELENI, subjectId)), "email",
-                "DUPLICATE");
+                "CANNOT_CHANGE");
         assertProblem(forms.change(personal, maria.student(ANNA, subjectId)
                 .replaceAll("\"regionId\": \\d+", "\"regionId\": " + anotherRegion())),
                 "regionId", "CANNOT_CHANGE");

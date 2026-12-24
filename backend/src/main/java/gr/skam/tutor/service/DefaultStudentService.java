@@ -24,13 +24,16 @@ class DefaultStudentService implements StudentService {
     private final StudentErasure erasure;
     private final StudentRepository students;
     private final ActiveTimetableRepository activeTimetables;
+    private final Outbox outbox;
 
     DefaultStudentService(StudentRegistration registration, StudentErasure erasure,
-            StudentRepository students, ActiveTimetableRepository activeTimetables) {
+            StudentRepository students, ActiveTimetableRepository activeTimetables,
+            Outbox outbox) {
         this.registration = registration;
         this.erasure = erasure;
         this.students = students;
         this.activeTimetables = activeTimetables;
+        this.outbox = outbox;
     }
 
     @Override
@@ -43,7 +46,7 @@ class DefaultStudentService implements StudentService {
         Objects.requireNonNull(teacherId, TEACHER_ID);
         Objects.requireNonNull(studentId, STUDENT_ID);
         Objects.requireNonNull(input, "input");
-        registration.edit(teacherId, studentId, input);
+        outbox.keepOnlyThoseTo(registration.edit(teacherId, studentId, input));
     }
 
     @Override
@@ -71,7 +74,8 @@ class DefaultStudentService implements StudentService {
         return students.findByTeacherIdOrderByContactFullNameAsc(teacherId).stream()
                 .map(student -> new StudentSummary(student.getId(), student.getFullName(),
                         student.getGrade(), student.getRegionName(),
-                        known.filter(student::changedAfter).isPresent()))
+                        known.filter(student::changedAfter).isPresent(),
+                        student.isEmailConfirmed()))
                 .sorted(Comparator.comparing(StudentSummary::fullName, GreekOrder.names()))
                 .toList();
     }

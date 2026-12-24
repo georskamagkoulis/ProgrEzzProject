@@ -46,8 +46,6 @@ const PROBLEMS = {
 
 /** The same codes, where the general words would not help. */
 const PROBLEMS_OF_FIELDS = {
-    "email DUPLICATE": "Υπάρχει ήδη απάντηση με αυτό το email. Αν είναι δική σου, ζήτα από τον "
-        + "καθηγητή σου το προσωπικό σου link για να την αλλάξεις.",
     "enrollments REQUIRED": "Διάλεξε τουλάχιστον ένα μάθημα.",
     "enrollments TOO_LONG": "Διάλεξε έως 5 μαθήματα.",
     "preferences REQUIRED": "Διάλεξε τουλάχιστον μία ώρα και πάτα «Πρόσθεσε αυτή την ώρα».",
@@ -60,18 +58,19 @@ export function problemText(field, code) {
     return PROBLEMS_OF_FIELDS[`${field} ${code}`] ?? PROBLEMS[code] ?? PROBLEMS.INVALID;
 }
 
-/** What to tell the student about a failed request; retryAfter is in seconds, 0 if unknown. */
-export function failureText(status, code, retryAfter) {
+/** What to tell the student about a failed request; retryAfter is in seconds, 0 if unknown. A
+ * personal link is replaced by each newer email. */
+export function failureText(status, code, retryAfter, personal) {
+    if (status === 404 && personal) {
+        return "Αυτό το link δεν ισχύει πια. Δες αν σου ήρθε νεότερο email με άλλο link. Αλλιώς, "
+            + "ζήτα νέο από τον καθηγητή σου.";
+    }
     if (status === 404) {
         return "Αυτό το link δεν ισχύει πια. Ζήτα νέο από τον καθηγητή σου.";
     }
     if (status === 429) {
         return "Έγιναν πολλές προσπάθειες από τη σύνδεσή σου. Δοκίμασε ξανά "
             + `${wait(retryAfter)}.`;
-    }
-    if (code === "FORM_PAUSED") {
-        return "Η φόρμα σταμάτησε για σήμερα, γιατί έγιναν πολλές δοκιμές με emails. Μίλα με "
-            + "τον καθηγητή σου.";
     }
     if (code === "FORM_FULL") {
         return "Η φόρμα δεν δέχεται άλλους μαθητές. Μίλα με τον καθηγητή σου.";

@@ -56,7 +56,8 @@ class SecurityConfig {
                         // Students have no account: the secret is in the link. Anything opened
                         // here needs a limit in RequestLimits.
                         .requestMatchers(HttpMethod.GET, "/api/form/*", "/api/answer").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/form/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/form/*",
+                                "/api/answer/email-confirmation").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/answer").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())

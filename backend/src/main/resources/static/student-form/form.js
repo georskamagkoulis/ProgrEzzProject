@@ -37,12 +37,12 @@ class Failure extends Error {
     constructor(status, {code, problems = []} = {}, retryAfter = 0) {
         super(`status ${status}`);
         this.problems = problems;
-        this.text = failureText(status, code, retryAfter);
+        this.text = failureText(status, code, retryAfter, changing);
     }
 }
 
-async function call(method, body) {
-    const path = changing ? "/api/answer" : `/api/form/${encodeURIComponent(token)}`;
+async function call(method, body, part = "") {
+    const path = changing ? `/api/answer${part}` : `/api/form/${encodeURIComponent(token)}`;
     const headers = changing ? {"X-Answer-Token": token} : {};
     if (body) {
         headers["Content-Type"] = "application/json";
@@ -364,13 +364,13 @@ async function send(event) {
     submit.disabled = true;
     submit.textContent = "Στέλνεται…";
     try {
-        const {token: personal} = await call(changing ? "PUT" : "POST", answer());
+        await call(changing ? "PUT" : "POST", answer());
         byId("form").hidden = true;
         byId("intro").hidden = true;
         if (changing) {
             showChanged();
         } else {
-            showPersonalLink(`${location.origin}/answer#${personal}`);
+            showSent();
         }
         scrollTo(0, 0);
     } catch (failure) {
@@ -392,21 +392,10 @@ function showChanged() {
     byId("title").focus();
 }
 
-function showPersonalLink(link) {
-    const copied = byId("copied");
+/** The same whether the email was new or not: only its owner may find out. */
+function showSent() {
     byId("title").hidden = true;
-    byId("link").textContent = link;
-    byId("copy").onclick = async () => {
-        try {
-            await navigator.clipboard.writeText(link);
-            copied.textContent = "Αντιγράφηκε. Στείλ' το στον εαυτό σου για να μην το χάσεις.";
-        } catch {
-            // Not allowed in some apps' own browsers: select it all, to copy by hand.
-            getSelection().selectAllChildren(byId("link"));
-            copied.textContent = "Δεν αντιγράφηκε μόνο του. Το link είναι επιλεγμένο: κράτα το "
-                + "πατημένο και πάτα «Αντιγραφή».";
-        }
-    };
+    byId("sent-to").textContent = byId("email").value;
     byId("done").hidden = false;
     byId("done-title").focus();
 }
@@ -428,6 +417,8 @@ function fillAnswer({student, confirmed}) {
     byId("email").value = student.email;
     byId("grade").value = student.grade;
     byId("regionId").value = student.regionId;
+    byId("email").disabled = true;
+    byId("email-hint").textContent = "Αν άλλαξε, πες το στον καθηγητή σου.";
     byId("regionId").disabled = true;
     byId("region-hint").textContent = "Αν άλλαξες περιοχή, πες το στον καθηγητή σου.";
     student.enrollments.forEach(({subjectId, ...choice}) =>
@@ -459,16 +450,58 @@ function shortestOf(form) {
     return form.shortestLessonMinutes ?? QUARTER;
 }
 
+/**
+ * Shows only the question whose the email is, and ends when the student has confirmed it.
+ * Opening the link is not enough: mail programs open links too, to check them.
+ */
+function confirmEmail() {
+    const button = byId("confirm-email-button");
+    const error = byId("confirm-email-error");
+    byId("title").hidden = true;
+    byId("message").hidden = true;
+    byId("confirm-email").hidden = false;
+    byId("confirm-email-title").focus();
+    return new Promise((confirmed, broken) => {
+        button.onclick = async () => {
+            button.disabled = true;
+            error.hidden = true;
+            try {
+                await call("POST", undefined, "/email-confirmation");
+                byId("confirm-email").hidden = true;
+                byId("title").hidden = false;
+                byId("intro").textContent = "Το email σου επιβεβαιώθηκε.";
+                byId("intro").hidden = false;
+                confirmed();
+            } catch (failure) {
+                if (!(failure instanceof Failure)) {
+                    broken(failure);
+                    return;
+                }
+                error.textContent = failure.text;
+                error.hidden = false;
+            } finally {
+                button.disabled = false;
+            }
+        };
+    });
+}
+
 async function open() {
     if (!token) {
         showMessage("Λείπει ένα κομμάτι από το link. Άνοιξέ το ολόκληρο, όπως σου το έστειλαν.");
         return;
     }
     try {
-        const opened = await call("GET");
+        let opened = await call("GET");
+        const confirming = opened.emailToConfirm;
         const form = changing ? opened.form : opened;
         byId("teacher").textContent = `Ιδιαίτερα με: ${form.teacherName}`;
         byId("teacher").hidden = false;
+        if (confirming) {
+            await confirmEmail();
+            // Only now does the server give the student's data.
+            opened = await call("GET");
+        }
         const hours = join(form.hours.map(fromServer));
         if (daysOf(hours, shortestOf(form)).length === 0 || form.subjects.length === 0) {
             showMessage("Η φόρμα δεν είναι έτοιμη ακόμα. Δοκίμασε ξανά αργότερα.");
@@ -484,6 +517,11 @@ async function open() {
             byId("intro").hidden = false;
         }
         showForm(form, hours);
+        if (confirming) {
+            byId("intro").textContent = "Το email σου επιβεβαιώθηκε, δεν χρειάζεται τίποτα άλλο. "
+                + "Αν θέλεις να αλλάξεις τις ώρες σου, κάν' το εδώ.";
+            byId("title").focus();
+        }
     } catch (failure) {
         if (!(failure instanceof Failure)) {
             throw failure;

@@ -31,11 +31,6 @@ public enum ErrorCode {
     /** The teacher has as many students as the form accepts. */
     FORM_FULL,
     /**
-     * The form has had too many tries of emails today: no new student and no new email until
-     * the next day, or until the teacher makes a new link.
-     */
-    FORM_PAUSED,
-    /**
      * Too many requests from this address, or for weeks being worked out; the
      * {@code Retry-After} header says when to retry.
      */

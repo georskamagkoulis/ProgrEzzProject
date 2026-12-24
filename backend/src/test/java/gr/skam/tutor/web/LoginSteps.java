@@ -77,6 +77,10 @@ class LoginSteps {
         return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
     }
 
+    StudentMail studentMail() {
+        return new StudentMail(jdbc);
+    }
+
     MvcTestResult me(String token) {
         return mvc.get().uri("/api/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
@@ -87,10 +91,5 @@ class LoginSteps {
                 select count(*) from login_code c join teacher t on t.id = c.teacher_id
                 where t.email in (:emails)
                 """).param("emails", EMAILS).query(Integer.class).single();
-    }
-
-    /** Another code than this one. */
-    static String wrong(String code) {
-        return "%08d".formatted((Integer.parseInt(code) + 1) % 100_000_000);
     }
 }

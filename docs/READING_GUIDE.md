@@ -223,6 +223,7 @@ RearrangementService.confirm(teacherId, input, seen)
 6. `config/RequestLimits`, `RequestCounter`: όρια ανά διεύθυνση, πριν από κάθε άλλη δουλειά.
 7. Η σελίδα, `resources/static/student-form/`: `hours.js` (ώρες, σκέτη λογική), `texts.js` (κείμενα), `form.js` (ξεκίνα από το `open()` στο τέλος, μετά `send()`).
 8. Tests: `StudentPagesTest`, `FormApiTest`, `AnswerAfterTimetableTest`, `ChangeWhileSolvingTest`, `RequestLimitsApiTest`.
+9. **Από το στάδιο 6:** `PersonalLinkMail` και `PersonalLink` (το link φτάνει με email και το κουμπί επιβεβαιώνει τη διεύθυνση), `Outbox` και `OutboxSender` (πώς φεύγουν τα emails). Tests: `EmailConfirmationApiTest`, `CommittedOutboxTest`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 

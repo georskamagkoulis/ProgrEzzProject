@@ -7,7 +7,6 @@ import java.util.Optional;
 import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.FormFullException;
-import gr.skam.tutor.exception.FormPausedException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.RebuildNeededException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
@@ -50,7 +49,6 @@ class ApiErrors extends ResponseEntityExceptionHandler {
      */
     // Visible for testing: RefusalCodesTest checks it against the handler's list.
     static final Map<Class<? extends RuntimeException>, ErrorCode> REFUSALS = Map.of(
-            FormPausedException.class, ErrorCode.FORM_PAUSED,
             FormFullException.class, ErrorCode.FORM_FULL,
             ScheduleNotReadyException.class, ErrorCode.NOT_READY,
             RebuildNeededException.class, ErrorCode.NEEDS_REBUILD,
@@ -78,8 +76,8 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     }
 
     /** Refusals the client can act on; their messages hold ids only. */
-    @ExceptionHandler({FormFullException.class, FormPausedException.class,
-            ScheduleNotReadyException.class, RebuildNeededException.class,
+    @ExceptionHandler({FormFullException.class, ScheduleNotReadyException.class,
+            RebuildNeededException.class,
             TimetablesChangedException.class, WeekChangedException.class,
             NoScheduleFoundException.class})
     ProblemDetail refused(RuntimeException refusal) {
@@ -87,8 +85,8 @@ class ApiErrors extends ResponseEntityExceptionHandler {
         ErrorCode code = Optional.ofNullable(REFUSALS.get(refusal.getClass()))
                 .orElseThrow(() -> new IllegalStateException(
                         "No code for " + refusal.getClass().getName(), refusal));
-        // A paused or full form may be someone trying emails: worth a look in the log.
-        if (code == ErrorCode.FORM_PAUSED || code == ErrorCode.FORM_FULL) {
+        // A full form may be someone flooding it: worth a look in the log.
+        if (code == ErrorCode.FORM_FULL) {
             LOG.warn("Refused: {}", refusal.getMessage());
         } else {
             LOG.info("Refused: {}", refusal.getMessage());

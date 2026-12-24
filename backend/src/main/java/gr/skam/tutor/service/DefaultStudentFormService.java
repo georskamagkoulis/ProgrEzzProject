@@ -20,15 +20,15 @@ class DefaultStudentFormService implements StudentFormService {
     private final StudentFormReader reader;
     private final StudentRegistration registration;
     private final AnswerLinks links;
-    private final FormEmails emails;
+    private final PersonalLinkMail mail;
 
     DefaultStudentFormService(OpenForms openForms, StudentFormReader reader,
-            StudentRegistration registration, AnswerLinks links, FormEmails emails) {
+            StudentRegistration registration, AnswerLinks links, PersonalLinkMail mail) {
         this.openForms = openForms;
         this.reader = reader;
         this.registration = registration;
         this.links = links;
-        this.emails = emails;
+        this.mail = mail;
     }
 
     @Override
@@ -38,20 +38,28 @@ class DefaultStudentFormService implements StudentFormService {
     }
 
     @Override
-    public AnswerLink submit(String formToken, FormAnswer answer) {
+    public void submit(String formToken, FormAnswer answer) {
         StudentInput input = Objects.requireNonNull(answer.student(), "student");
         Long teacherId = openForms.lockForAnswer(formToken);
-        Student student = registration.registerFromForm(teacherId, input,
-                requireConfirmation(answer), () -> emails.checkNew(teacherId, input.email()));
-        return links.giveTo(student);
+        StudentRegistration.FromForm result = registration.registerFromForm(teacherId, input,
+                requireConfirmation(answer));
+        // Whoever sent it learns nothing about the difference: only the owner of the email does.
+        if (result.isNew()) {
+            mail.welcome(result.student());
+        } else {
+            mail.alreadyAnswered(result.student());
+        }
     }
 
     @Override
     @Transactional(readOnly = true)
     public StudentAnswer answer(String answerToken) {
         AnswerLinks.Owner owner = links.find(answerToken);
+        Student student = owner.student();
+        boolean mayBeAStranger = student.isEmailToConfirm();
         return new StudentAnswer(reader.read(owner.teacherId()),
-                StudentInputs.of(owner.student()), owner.student().isConfirmed());
+                mayBeAStranger ? null : StudentInputs.of(student), student.isConfirmed(),
+                mayBeAStranger);
     }
 
     @Override
@@ -61,8 +69,12 @@ class DefaultStudentFormService implements StudentFormService {
         Student student = owner.student();
         Long teacherId = owner.teacherId();
         Problems problems = student.isConfirmed() ? new Problems() : requireConfirmation(answer);
-        registration.change(teacherId, student, input, problems,
-                () -> emails.checkChange(teacherId, student, input.email()));
+        registration.change(teacherId, student, input, problems);
+    }
+
+    @Override
+    public void confirmEmail(String answerToken) {
+        links.confirmEmail(answerToken);
     }
 
     private static Problems requireConfirmation(FormAnswer answer) {
@@ -77,6 +89,13 @@ class DefaultStudentFormService implements StudentFormService {
     public AnswerLink renewAnswerLink(Long teacherId, Long studentId) {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(studentId, "studentId");
-        return links.renew(teacherId, studentId);
+        return links.giveTo(links.lockStudent(teacherId, studentId));
+    }
+
+    @Override
+    public void emailAnswerLink(Long teacherId, Long studentId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        Objects.requireNonNull(studentId, "studentId");
+        mail.askedByTheTeacher(links.lockStudent(teacherId, studentId));
     }
 }

@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import gr.skam.tutor.entity.EmailKind;
 import gr.skam.tutor.entity.OutgoingEmail;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.repository.OutgoingEmailRepository;
@@ -39,14 +40,22 @@ class Outbox {
     }
 
     /**
-     * Adds an email to a student, at the address they have now. Runs in the caller's
-     * transaction, and fails at once without one.
+     * Adds an email to a student, at the address they have now, in place of any of the same kind
+     * still waiting: an old hour that leaves late must never arrive after the new one. Runs in
+     * the caller's transaction, and fails at once without one.
      *
      * @param student the student, already saved
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    void put(Student student, String subject, String text) {
-        emails.save(new OutgoingEmail(student, subject, text, Instant.now(clock)));
+    void put(Student student, EmailKind kind, String subject, String text) {
+        emails.deleteOfKind(student.getId(), kind);
+        emails.save(new OutgoingEmail(student, kind, subject, text, Instant.now(clock)));
+    }
+
+    /** Forgets what waits for a student's earlier addresses, which may be a stranger's. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void keepOnlyThoseTo(Student student) {
+        emails.deleteToOtherAddresses(student.getId(), student.getEmail());
     }
 
     /** Finds the emails to send now, longest waiting first. */

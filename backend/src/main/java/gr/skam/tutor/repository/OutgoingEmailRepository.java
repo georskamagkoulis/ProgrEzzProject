@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import gr.skam.tutor.entity.EmailKind;
 import gr.skam.tutor.entity.OutgoingEmail;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
@@ -55,4 +56,28 @@ public interface OutgoingEmailRepository extends JpaRepository<OutgoingEmail, Lo
     @Modifying
     @Query("delete from OutgoingEmail e where e.id = :id")
     int deleteIfThere(@Param("id") Long id);
+
+    /**
+     * Deletes the emails of one kind to a student, at once in the database.
+     *
+     * @param studentId the student
+     * @param kind what they are about
+     * @return how many were deleted
+     */
+    @Modifying
+    @Query("delete from OutgoingEmail e where e.studentId = :studentId and e.kind = :kind")
+    int deleteOfKind(@Param("studentId") Long studentId, @Param("kind") EmailKind kind);
+
+    /**
+     * Deletes the emails to a student's earlier addresses, at once in the database.
+     *
+     * @param studentId the student
+     * @param address the only address whose emails stay
+     * @return how many were deleted
+     */
+    @Modifying
+    @Query("delete from OutgoingEmail e where e.studentId = :studentId "
+            + "and e.recipient <> :address")
+    int deleteToOtherAddresses(@Param("studentId") Long studentId,
+            @Param("address") String address);
 }

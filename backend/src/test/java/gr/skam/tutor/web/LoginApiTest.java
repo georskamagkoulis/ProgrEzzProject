@@ -53,6 +53,11 @@ class LoginApiTest {
         api.deleteTeachers();
     }
 
+    /** Another code than this one. */
+    private static String wrong(String code) {
+        return "%08d".formatted((Integer.parseInt(code) + 1) % 100_000_000);
+    }
+
     @Test
     void theCodeFromTheEmailOpensTheTeachersOwnAccount() throws Exception {
         String mine = api.signIn(EMAIL);
@@ -115,7 +120,7 @@ class LoginApiTest {
     void afterFiveWrongTriesTheRightCodeIsRefusedToo() throws Exception {
         String code = api.receiveCode(EMAIL);
         for (int i = 0; i < 5; i++) {
-            assertThat(api.login(EMAIL, LoginSteps.wrong(code))).hasStatus(HttpStatus.UNAUTHORIZED);
+            assertThat(api.login(EMAIL, wrong(code))).hasStatus(HttpStatus.UNAUTHORIZED);
         }
 
         assertThat(api.login(EMAIL, code)).hasStatus(HttpStatus.UNAUTHORIZED);
@@ -125,7 +130,7 @@ class LoginApiTest {
     void theFifthTryStillCounts() throws Exception {
         String code = api.receiveCode(EMAIL);
         for (int i = 0; i < 4; i++) {
-            api.login(EMAIL, LoginSteps.wrong(code));
+            api.login(EMAIL, wrong(code));
         }
 
         assertThat(api.login(EMAIL, code)).hasStatus(HttpStatus.OK);

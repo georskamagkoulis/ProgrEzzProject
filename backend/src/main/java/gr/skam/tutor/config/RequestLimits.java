@@ -62,6 +62,8 @@ class RequestLimits extends OncePerRequestFilter {
             new Rule("login", matcher(HttpMethod.POST, "/api/login"), 30, HOUR),
             new Rule("answer", matcher(HttpMethod.POST, "/api/form/*"), 60, HOUR),
             new Rule("change", matcher(HttpMethod.PUT, "/api/answer"), 60, HOUR),
+            new Rule("change", matcher(HttpMethod.POST, "/api/answer/email-confirmation"), 60,
+                    HOUR),
             new Rule("read", matcher(HttpMethod.GET, "/api/form/*"), 300, HOUR),
             new Rule("read", matcher(HttpMethod.GET, "/api/answer"), 300, HOUR));
 

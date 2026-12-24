@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
 
+import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.entity.OutgoingEmail;
 import gr.skam.tutor.entity.Student;
 import org.junit.jupiter.api.AfterEach;
@@ -217,6 +218,34 @@ class CommittedOutboxTest {
 
         sendAfterMinutes(1);
         assertThat(server.takenAddresses()).containsExactly(ANNA);
+    }
+
+    /** An old hour that waits for its next try must never arrive after the new one. */
+    @Test
+    void aNewerEmailTakesThePlaceOfTheOneStillWaiting() {
+        emails.putAndCommit(nikosId);
+        server.refuse(ANNA);
+        emails.putAndCommit(annaId);
+        sendAfterMinutes(0);
+
+        emails.putAndCommit(annaId, "Πέμπτη 18:00");
+
+        assertThat(waiting()).extracting(OutgoingEmail::getBody).containsExactly("Πέμπτη 18:00");
+        assertThat(server.takenAddresses()).containsExactly(NIKOS);
+    }
+
+    /** The old address may be a stranger's. */
+    @Test
+    void anotherAddressStopsTheEmailsToTheOldOne() {
+        emails.putAndCommit(annaId);
+        emails.putAndCommit(nikosId);
+        StudentInput anna = students.details(teacherId, annaId);
+
+        students.update(teacherId, annaId, new StudentInput(anna.fullName(),
+                "new-" + ANNA, anna.grade(), anna.regionId(), anna.enrollments(),
+                anna.preferences(), anna.makeup()));
+
+        assertThat(waiting()).extracting(OutgoingEmail::getRecipient).containsExactly(NIKOS);
     }
 
     @Test
