@@ -9,6 +9,7 @@ import gr.skam.tutor.dto.StudentFormView;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.exception.ProblemCode;
+import gr.skam.tutor.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,6 +68,11 @@ class DefaultStudentFormService implements StudentFormService {
         StudentInput input = Objects.requireNonNull(answer.student(), "student");
         AnswerLinks.Owner owner = links.lockAndFind(answerToken);
         Student student = owner.student();
+        // Before any check of the data, whose problems would tell a stranger of the answer.
+        // The page never gets here: it asks to confirm first.
+        if (student.isEmailToConfirm()) {
+            throw new ResourceNotFoundException("answer of a link not confirmed yet");
+        }
         Long teacherId = owner.teacherId();
         Problems problems = student.isConfirmed() ? new Problems() : requireConfirmation(answer);
         registration.change(teacherId, student, input, problems);

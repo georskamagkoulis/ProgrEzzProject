@@ -118,6 +118,24 @@ class EmailConfirmationApiTest {
         assertThat(confirmEmail("unknown")).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    /** Not even which data would be accepted: the region could be guessed, one by one. */
+    @Test
+    void aStrangerWithTheLinkChangesNothingBeforeConfirming() throws Exception {
+        String anna = maria.student(ANNA, subjectId);
+        String link = answerForm(anna);
+
+        assertThat(forms.change(link, anna.replace("Άννα", "Κάποιος"), true))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(forms.change(link, anna.replaceAll("\"regionId\": \\d+", "\"regionId\": 2"),
+                true)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(maria.get(STUDENTS)).bodyJson().extractingPath("$[0].fullName")
+                .isEqualTo("Άννα");
+
+        assertThat(confirmEmail(link)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(forms.change(link, anna.replace("Άννα", "Άννα Μαρία")))
+                .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
     /** The teacher may have sent it to anyone: it says nothing about the email. */
     @Test
     void aLinkFromTheTeacherOpensTheAnswerButConfirmsNothing() throws Exception {

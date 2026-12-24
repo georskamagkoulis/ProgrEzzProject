@@ -58,7 +58,8 @@ public interface StudentFormService {
      * @param answerToken the secret part of the student's personal link
      * @param answer the whole new answer, with the same region and email; its student
      *               must not be {@code null}
-     * @throws ResourceNotFoundException if the link is unknown or was replaced
+     * @throws ResourceNotFoundException if the link is unknown or was replaced, or it was
+     *         emailed and the email is not confirmed yet: a stranger may hold it
      * @throws InvalidScheduleDataException listing every problem; the region and the
      *         email cannot change, and a student who never confirmed must do it now
      */
