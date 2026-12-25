@@ -1,4 +1,4 @@
-import { ApiError, request } from "../src/api/client";
+import { ApiError, request, TIMEOUT_MS } from "../src/api/client";
 import { answer, serverAnswers } from "../testing/fakeFetch";
 
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
@@ -49,6 +49,22 @@ describe("request", () => {
         expect(error.status).toBe(429);
         expect(error.body.code).toBe("TOO_MANY_REQUESTS");
         expect(error.retryAfter).toBe(120);
+    });
+
+    it("gives up on a server that never answers", async () => {
+        jest.useFakeTimers();
+        try {
+            const fake = jest.fn((_url: string, _init: RequestInit) => new Promise(() => undefined));
+            globalThis.fetch = fake as unknown as typeof fetch;
+            const error = failure(request("GET", "/api/me"));
+
+            jest.advanceTimersByTime(TIMEOUT_MS);
+
+            expect((await error).status).toBe(0);
+            expect(fake.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it("tells a server that cannot be reached by status 0", async () => {

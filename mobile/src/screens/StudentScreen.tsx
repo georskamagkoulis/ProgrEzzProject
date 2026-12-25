@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Alert, Share } from "react-native";
 
 import { ApiError } from "../api/client";
-import { useLoad, useSave } from "../api/hooks";
+import { useLoad, useLoadOnFocus, useSave } from "../api/hooks";
 import {
-    AnswerLink, Enrollment, Grade, GroupPreference, Region, StudentInput, Subject,
+    AnswerLink, Enrollment, Grade, GroupPreference, Region, StudentInput, StudentSummary,
+    Subject,
 } from "../api/types";
 import { useSession } from "../auth/session";
 import { apiUrl } from "../config";
@@ -28,14 +29,17 @@ export default function StudentScreen() {
     const subjects = useLoad<Subject[]>("/api/subjects");
     const regions = useLoad<Region[]>("/api/regions");
     const student = useLoad<StudentInput>(isNew ? null : `/api/students/${id}`);
+    // Only the list says whether the email is confirmed. The screen opens without waiting for it.
+    const students = useLoadOnFocus<StudentSummary[]>(isNew ? null : "/api/students");
+    const emailConfirmed = students.data?.find((it) => String(it.id) === id)?.emailConfirmed;
     const saved = isNew ? EMPTY : student.data;
     if (subjects.data === undefined || regions.data === undefined || saved === undefined) {
         return <Loading error={subjects.error ?? regions.error ?? student.error}
             onRetry={() => void Promise.all([subjects.reload(), regions.reload(),
-                student.reload()])} />;
+                student.reload(), students.reload()])} />;
     }
     return <StudentEditor studentId={isNew ? undefined : id} subjects={subjects.data}
-        regions={regions.data} saved={saved} />;
+        regions={regions.data} saved={saved} emailConfirmed={emailConfirmed} />;
 }
 
 /** Why the link did not leave by email; the server allows only a few in a day. */
@@ -49,11 +53,13 @@ function notSentText(failure: unknown): string {
         : "Δεν στάλθηκε. Πάτα ξανά «Στείλε link με email».";
 }
 
-function StudentEditor({ studentId, subjects, regions, saved }: {
+/** emailConfirmed is of the address stored; undefined while it is not known. */
+function StudentEditor({ studentId, subjects, regions, saved, emailConfirmed }: {
     studentId?: string;
     subjects: Subject[];
     regions: Region[];
     saved: StudentInput;
+    emailConfirmed?: boolean;
 }) {
     const { call } = useSession();
     const { saving, problems, error, save, forget } = useSave();
@@ -178,6 +184,13 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
                 <Paragraph>
                     Μετά την αποθήκευση, πάτα «Στείλε link με email» για να επιβεβαιώσει ο μαθητής
                     τη νέα διεύθυνση. Ό,τι link είχε πάει στην παλιά δεν θα ισχύει.
+                </Paragraph>
+            )}
+            {emailConfirmed !== undefined && student.email === saved.email && (
+                <Paragraph>
+                    {emailConfirmed ? "Έχει επιβεβαιώσει το email του."
+                        : "Δεν έχει επιβεβαιώσει το email του. Μέχρι τότε δεν του στέλνονται οι "
+                            + "ώρες του. Αν δεν έχει link, πάτα «Στείλε link με email» πιο κάτω."}
                 </Paragraph>
             )}
             <Choices<Grade> label="Τάξη" value={student.grade} error={problems.grade}

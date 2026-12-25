@@ -17,9 +17,10 @@ interface Session {
     /**
      * Sends a request with the teacher's token. A 401 means the token no longer works (signed
      * out on another device, or unused for 60 days): the phone forgets it, and the app goes
-     * back to the sign-in screen.
+     * back to the sign-in screen. timeoutMs is for work that takes the server longer, or
+     * shorter, than most.
      */
-    call<T>(method: Method, path: string, body?: unknown): Promise<T>;
+    call<T>(method: Method, path: string, body?: unknown, timeoutMs?: number): Promise<T>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -53,9 +54,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await deleteToken();
     }, [remember]);
 
-    const call = useCallback(async <T,>(method: Method, path: string, body?: unknown) => {
+    const call = useCallback(async <T,>(method: Method, path: string, body?: unknown,
+        timeoutMs?: number) => {
         try {
-            return await request<T>(method, path, { body, token: token ?? undefined });
+            return await request<T>(method, path, {
+                body, token: token ?? undefined, timeoutMs,
+            });
         } catch (error) {
             // A late 401 for an old token must not sign out a newer one.
             if (error instanceof ApiError && error.signedOut && current.current === token) {

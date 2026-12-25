@@ -9,6 +9,9 @@ import { BuildStatus } from "./types";
 /** How often the app asks how the build is going: a build takes about a minute. */
 export const POLL_MS = 3000;
 
+/** Shorter than for other requests: it only reads, and the app asks again by itself. */
+export const ASK_TIMEOUT_MS = 10_000;
+
 /** Whether the server is still working on it, so the app should ask again. */
 export function isUnderway(status: BuildStatus): boolean {
     return status.state === "QUEUED" || status.state === "RUNNING";
@@ -40,7 +43,8 @@ export function useBuildStatus() {
         const isOld = (asked: number) => stopped || asked !== round;
         async function ask(asked: number) {
             try {
-                const now = await call<BuildStatus>("GET", "/api/timetables/build");
+                const now = await call<BuildStatus>("GET", "/api/timetables/build",
+                    undefined, ASK_TIMEOUT_MS);
                 if (isOld(asked)) {
                     return;
                 }

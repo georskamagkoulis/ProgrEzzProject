@@ -2,7 +2,7 @@ import { Alert } from "react-native";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 
 import { BuildStatus, Timetable } from "../src/api/types";
-import { POLL_MS } from "../src/api/useBuildStatus";
+import { ASK_TIMEOUT_MS, POLL_MS } from "../src/api/useBuildStatus";
 import BuildScreen, { newestId } from "../src/screens/BuildScreen";
 import { lessonsByDay } from "../src/ui/TimetableView";
 import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
@@ -173,6 +173,51 @@ describe("BuildScreen", () => {
 
         expect(await screen.findByText(/Οι επιλογές του τελευταίου προγράμματος/)).toBeTruthy();
         expect(screen.getByText("16:00–17:00 · Αρχαία")).toBeTruthy();
+    });
+
+    it("says so when the server stops answering during a build, and recovers", async () => {
+        const routes = serverRoutes({
+            [BUILD]: [answer(200, status("RUNNING", null)), answer(200, status("DONE", BEST))],
+        });
+        let off = false;
+        // A server that is off gives no answer at all, not even a refusal.
+        globalThis.fetch = jest.fn((url: string, init: { method: string }) =>
+            (off ? new Promise(() => undefined) : routes(url, init))) as unknown as typeof fetch;
+        await renderSignedIn(<BuildScreen />);
+        await screen.findByText(/Φτιάχνεται το πρόγραμμα/);
+
+        off = true;
+        await aRoundLater();
+        await act(async () => {
+            jest.advanceTimersByTime(ASK_TIMEOUT_MS);
+        });
+
+        expect(await screen.findByText(/Δεν υπάρχει σύνδεση/)).toBeTruthy();
+        expect(screen.queryByText(/Φτιάχνεται το πρόγραμμα/)).toBeNull();
+
+        off = false;
+        await aRoundLater();
+
+        expect(await screen.findByText("Το πρόγραμμα είναι έτοιμο.")).toBeTruthy();
+        expect(screen.queryByText(/Δεν υπάρχει σύνδεση/)).toBeNull();
+    });
+
+    it("finds the build that started although the answer was lost", async () => {
+        const routes = serverRoutes({
+            [BUILD]: [
+                answer(200, status("FAILED", BEST, "CHANGED_MEANWHILE")),
+                answer(200, status("RUNNING", null)),
+            ],
+        });
+        globalThis.fetch = jest.fn((url: string, init: { method: string }) =>
+            (init.method === "POST" ? Promise.reject(new TypeError("Network request failed"))
+                : routes(url, init))) as unknown as typeof fetch;
+        await renderSignedIn(<BuildScreen />);
+
+        await fireEvent.press(await screen.findByText("Φτιάξε νέο πρόγραμμα"));
+
+        expect(await screen.findByText(/Φτιάχνεται το πρόγραμμα/)).toBeTruthy();
+        expect(screen.queryByText(/Δεν υπάρχει σύνδεση/)).toBeNull();
     });
 
     it("keeps asking after a network failure", async () => {

@@ -9,11 +9,17 @@ import { colors, sizes } from "./theme";
 
 /**
  * A whole screen: scrolls, and keeps the fields above the keyboard. The footer stays in view
- * below a long list, such as the button for what was chosen in it.
+ * below a long list, such as the button for what was chosen in it. The navigator's header keeps
+ * the top clear of the clock and the camera; withoutHeader, the screen does.
  */
-export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+export function Screen({ children, footer, withoutHeader = false }: {
+    children: ReactNode;
+    footer?: ReactNode;
+    withoutHeader?: boolean;
+}) {
     return (
-        <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
+        <SafeAreaView style={styles.safe}
+            edges={withoutHeader ? undefined : ["bottom", "left", "right"]}>
             <KeyboardAvoidingView style={styles.safe}
                 behavior={Platform.OS === "ios" ? "padding" : undefined}>
                 <ScrollView contentContainerStyle={styles.content}

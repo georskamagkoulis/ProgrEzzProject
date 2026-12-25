@@ -27,7 +27,7 @@ describe("StudentsScreen", () => {
         await renderSignedIn(<StudentsScreen />);
 
         expect(await screen.findByText("Άννα, Γ΄ Λυκείου, Γαλάτσι")).toBeTruthy();
-        expect(screen.getByText(
-            "Νίκος, Γ΄ Λυκείου, Γαλάτσι. Δεν έχει επιβεβαιώσει το email του.")).toBeTruthy();
+        expect(screen.getByText("Νίκος, Γ΄ Λυκείου, Γαλάτσι")).toBeTruthy();
+        expect(screen.getAllByText("Δεν έχει επιβεβαιώσει το email του.")).toHaveLength(1);
     });
 });

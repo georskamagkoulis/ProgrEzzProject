@@ -31,11 +31,14 @@ export default function StudentsScreen() {
             {students.data.map((student) => (
                 <ListRow key={student.id}
                     text={`${student.fullName}, ${GRADE_NAMES[student.grade]}, ${student.region}`
-                        + (student.changedSinceTimetable ? ". Άλλαξε μετά το πρόγραμμα." : "")
-                        + (student.emailConfirmed ? "" : ". Δεν έχει επιβεβαιώσει το email του.")}
+                        + (student.changedSinceTimetable ? ". Άλλαξε μετά το πρόγραμμα." : "")}
                     action="Άνοιξε" onAction={() => router.push({
                         pathname: "/students/[id]", params: { id: String(student.id) },
-                    })} />
+                    })}>
+                    {!student.emailConfirmed && (
+                        <Paragraph>Δεν έχει επιβεβαιώσει το email του.</Paragraph>
+                    )}
+                </ListRow>
             ))}
         </Screen>
     );

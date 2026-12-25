@@ -84,6 +84,9 @@ function timesOf(lessons: TimetableLesson[]): LessonTime[] {
     return lessons.map(({ id, day, start, end }) => ({ lessonId: id, day, start, end }));
 }
 
+/** The server works the week out while the app waits, and may first wait for its turn. */
+const WORK_OUT_TIMEOUT_MS = 60_000;
+
 /**
  * Cancels lessons of one week in two steps, as the server does: propose() shows what would
  * change, and confirm() saves exactly that. undo() takes back all the changes of a week.
@@ -137,7 +140,8 @@ export function useCancel(read: () => Promise<boolean>) {
         setProposingId(lesson.id);
         try {
             const week = await call<RearrangedWeek>("POST", "/api/weeks/proposals",
-                { weekStart, cancellations: [{ lessonId: lesson.id, makeUp }] });
+                { weekStart, cancellations: [{ lessonId: lesson.id, makeUp }] },
+                WORK_OUT_TIMEOUT_MS);
             // Its time as the server knows it: the screen may be older than the proposal.
             const { day, start, end } = week.before.find((time) => time.lessonId === lesson.id)
                 ?? lesson;
@@ -177,7 +181,7 @@ export function useCancel(read: () => Promise<boolean>) {
             weekStart: week.weekStart,
             cancellations: [{ lessonId: cancelled.id, makeUp }],
             seen: { before: week.before, after: timesOf(week.lessons) },
-        }), "Η αλλαγή αποθηκεύτηκε."), [call, save]);
+        }, WORK_OUT_TIMEOUT_MS), "Η αλλαγή αποθηκεύτηκε."), [call, save]);
 
     const undo = useCallback((weekStart: string) =>
         save(() => call("DELETE", `/api/weeks/${weekStart}/changes`),

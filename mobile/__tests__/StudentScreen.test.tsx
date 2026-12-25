@@ -125,6 +125,20 @@ describe("StudentScreen", () => {
             .toBeTruthy();
     });
 
+    it("says that the student did not confirm the email stored", async () => {
+        params.id = "9";
+        serve({ "GET /api/students": answer(200, [
+            { id: 8, emailConfirmed: true }, { id: 9, emailConfirmed: false },
+        ]) });
+        await renderSignedIn(<StudentScreen />);
+        await screen.findByDisplayValue("Άννα");
+        expect(await screen.findByText(/Δεν έχει επιβεβαιώσει το email του/)).toBeTruthy();
+
+        await fireEvent.changeText(screen.getByLabelText("Email"), "new@example.gr");
+
+        expect(screen.queryByText(/Δεν έχει επιβεβαιώσει/)).toBeNull();
+    });
+
     it("says what a new address needs, only while it is different", async () => {
         params.id = "9";
         serve();

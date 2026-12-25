@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 
+import { ApiError } from "../api/client";
 import { startAnother, startBuild, startFailureText } from "../api/build";
 import { useLoadOnFocus } from "../api/hooks";
 import { AdjustmentList, BuildStatus, Timetable, TimetableChoices } from "../api/types";
@@ -183,7 +184,16 @@ export default function BuildScreen() {
         } catch (failure) {
             setStartError(startFailureText(failure));
             setPressedOn(undefined);
+            if (failure instanceof ApiError && failure.status === 0) {
+                // Only the answer may be lost: ask whether the build started.
+                askAgain();
+            }
         }
+    }
+
+    if (underway && startError !== undefined) {
+        // It started after all.
+        setStartError(undefined);
     }
 
     if (status === undefined && !none) {
@@ -217,7 +227,15 @@ export default function BuildScreen() {
             {fromDrafts && choices !== null && (
                 <Paragraph>Οι επιλογές του τελευταίου προγράμματος που έφτιαξες.</Paragraph>
             )}
-            {progress !== undefined && <Notice>{progress}</Notice>}
+            {/* Never both: without an answer, nobody knows that it is still being made. */}
+            {error !== undefined && <ErrorText>{error}</ErrorText>}
+            {error !== undefined && underway && (
+                <Paragraph>
+                    Δεν ξέρω αν το πρόγραμμα φτιάχνεται ακόμα. Η εφαρμογή θα ξαναρωτήσει μόνη της
+                    σε λίγο.
+                </Paragraph>
+            )}
+            {error === undefined && progress !== undefined && <Notice>{progress}</Notice>}
             {failed !== undefined && startError === undefined && (
                 <ErrorText>{BUILD_FAILURES[failed]}</ErrorText>
             )}
@@ -232,8 +250,9 @@ export default function BuildScreen() {
                     busy={busy("build")} disabled={adjusting.sendingId !== undefined}
                     onPress={() => void start("build", startBuild)} />
             )}
-            {startError !== undefined && <ErrorText>{startError}</ErrorText>}
-            {error !== undefined && <ErrorText>{error}</ErrorText>}
+            {startError !== undefined && startError !== error && (
+                <ErrorText>{startError}</ErrorText>
+            )}
             {fromDrafts && drafts.error !== undefined && <ErrorText>{drafts.error}</ErrorText>}
             {choices !== null && (
                 <SetAsideNotice setAside={choices.setAsideLocks}

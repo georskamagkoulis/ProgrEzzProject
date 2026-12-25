@@ -75,6 +75,8 @@ describe("missingItems", () => {
 });
 
 describe("HomeScreen", () => {
+    afterEach(() => jest.useRealTimers());
+
     it("opens the screen that fixes what is missing", async () => {
         await showHome({ "GET /api/readiness": answer(200, { ...READY, durationsMissing: true }) });
 
@@ -144,6 +146,8 @@ describe("HomeScreen", () => {
 
     it("signs out of this phone without waiting for the server", async () => {
         await showHome();
+        // The request waits for its time limit, which must not outlive the test.
+        jest.useFakeTimers();
         const silent = jest.fn(() => new Promise(() => undefined));
         globalThis.fetch = silent as unknown as typeof fetch;
 

@@ -4,6 +4,9 @@ import { StatusBar } from "expo-status-bar";
 import { SessionProvider, useSession } from "../src/auth/session";
 import { colors, sizes } from "../src/ui/theme";
 
+/** Without it, a fault while a screen is drawn would close the app of a release build. */
+export { ErrorScreen as ErrorBoundary } from "../src/screens/ErrorScreen";
+
 export default function RootLayout() {
     return (
         <SessionProvider>
