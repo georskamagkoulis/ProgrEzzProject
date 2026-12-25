@@ -18,6 +18,14 @@ function isUnconfirmed(student: StudentSummary): boolean {
     return student.fromForm && !student.emailConfirmed;
 }
 
+/**
+ * Whom the button ticks. Not those in the timetable, made up or not: without them it needs
+ * building again, so the teacher chooses them one by one.
+ */
+function isSuspect(student: StudentSummary): boolean {
+    return isUnconfirmed(student) && !student.inTimetable;
+}
+
 /** What tells a made-up student from a real one, and what deleting them would cost. */
 function detailsText(student: StudentSummary): string {
     return [
@@ -54,7 +62,7 @@ export default function DeleteStudentsScreen() {
     const newestFirst = [...students.data].sort((a, b) => b.id - a.id);
     // Of the list as it is now: one of those ticked may have been deleted meanwhile.
     const chosen = newestFirst.filter(({ id }) => ticked.has(id));
-    const unconfirmed = newestFirst.filter(isUnconfirmed);
+    const suspects = newestFirst.filter(isSuspect);
 
     function tick(ids: ReadonlySet<number>) {
         forget();
@@ -111,16 +119,17 @@ export default function DeleteStudentsScreen() {
                 {newestFirst.length === 0 ? "Δεν έχεις μαθητές."
                     : "Διάλεξε ποιους θέλεις να σβήσεις. Πρώτοι είναι οι πιο πρόσφατοι."}
             </Paragraph>
-            {unconfirmed.length > 0 && (
+            {suspects.length > 0 && (
                 <>
-                    <Button title={`Διάλεξε όσους δεν επιβεβαίωσαν (${unconfirmed.length})`}
+                    <Button title={`Διάλεξε όσους δεν επιβεβαίωσαν (${suspects.length})`}
                         secondary disabled={saving}
                         onPress={() => tick(new Set([
-                            ...ticked, ...unconfirmed.map(({ id }) => id),
+                            ...ticked, ...suspects.map(({ id }) => id),
                         ]))} />
                     <Paragraph>
                         Κάποιοι από αυτούς μπορεί να είναι πραγματικοί μαθητές που δεν επιβεβαίωσαν
-                        ακόμα το email τους. Δες τα ονόματα πριν σβήσεις.
+                        ακόμα το email τους. Δες τα ονόματα πριν σβήσεις. Όσους
+                        είναι στο πρόγραμμά σου τους διαλέγεις εσύ, έναν έναν.
                     </Paragraph>
                 </>
             )}

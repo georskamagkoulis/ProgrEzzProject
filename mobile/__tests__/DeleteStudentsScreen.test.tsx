@@ -73,6 +73,18 @@ describe("DeleteStudentsScreen", () => {
         expect(router.back).toHaveBeenCalled();
     });
 
+    it("leaves out who is in the timetable, who can still be ticked by hand", async () => {
+        const real = { ...FAKE, id: 5, fullName: "Κώστας", inTimetable: true };
+        serverRoutes({ [LIST]: answer(200, [...ALL, real]) });
+        await renderSignedIn(<DeleteStudentsScreen />);
+
+        await fireEvent.press(await screen.findByText("Διάλεξε όσους δεν επιβεβαίωσαν (2)"));
+        expect(row("Κώστας")).not.toBeChecked();
+
+        await fireEvent.press(row("Κώστας"));
+        expect(screen.getByText("Σβήσε 3 μαθητές")).toBeTruthy();
+    });
+
     it("says how many of the chosen are in the timetable", async () => {
         serverRoutes({ [LIST]: answer(200, ALL) });
         await renderSignedIn(<DeleteStudentsScreen />);
