@@ -31,6 +31,11 @@ public enum ErrorCode {
     /** The teacher has as many students as allowed. */
     FORM_FULL,
     /**
+     * The form took many answers in the last hour, from any address; the {@code Retry-After}
+     * header says when to send the same answer again.
+     */
+    FORM_BUSY,
+    /**
      * Too many requests from this address, for weeks being worked out, or for emails with a
      * link; the {@code Retry-After} header says when to retry.
      */

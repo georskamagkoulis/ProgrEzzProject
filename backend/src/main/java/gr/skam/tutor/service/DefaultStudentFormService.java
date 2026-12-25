@@ -44,6 +44,7 @@ class DefaultStudentFormService implements StudentFormService {
         Long teacherId = openForms.lockForAnswer(formToken);
         StudentRegistration.FromForm result = registration.registerFromForm(teacherId, input,
                 requireConfirmation(answer));
+        openForms.answered(formToken);
         // Whoever sent it learns nothing about the difference: only the owner of the email does.
         if (result.isNew()) {
             mail.welcome(teacherId, result.student());

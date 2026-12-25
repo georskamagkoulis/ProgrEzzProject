@@ -1,5 +1,7 @@
 package gr.skam.tutor.dto;
 
+import java.time.Instant;
+
 import gr.skam.tutor.entity.Grade;
 
 /**
@@ -14,7 +16,11 @@ import gr.skam.tutor.entity.Grade;
  *                              {@code false} without an active timetable
  * @param emailConfirmed whether the student confirmed that the email they have now is theirs;
  *                       until then nothing about their lessons is sent to it
+ * @param addedAt when the student was added
+ * @param fromForm whether the student was added by filling in the form, and not by the teacher
+ * @param inTimetable whether the student has a lesson in the active timetable
  */
 public record StudentSummary(Long id, String fullName, Grade grade, String region,
-        boolean changedSinceTimetable, boolean emailConfirmed) {
+        boolean changedSinceTimetable, boolean emailConfirmed, Instant addedAt,
+        boolean fromForm, boolean inTimetable) {
 }

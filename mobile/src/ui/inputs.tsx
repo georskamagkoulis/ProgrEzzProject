@@ -132,7 +132,41 @@ export function ListRow({ text, action, onAction, busy = false, disabled = false
     );
 }
 
+/** A line of a list to tick, pressed anywhere: easier to hit than a small box. */
+export function CheckRow({ title, details, checked, onToggle, disabled = false }: {
+    title: string;
+    details: string;
+    checked: boolean;
+    onToggle: () => void;
+    disabled?: boolean;
+}) {
+    return (
+        <Pressable onPress={onToggle} disabled={disabled} accessibilityRole="checkbox"
+            accessibilityLabel={`${title}. ${details}`}
+            accessibilityState={{ checked, disabled }}
+            style={({ pressed }) => [styles.checkRow, pressed && styles.pressed]}>
+            <View style={[styles.box, checked && styles.chosen]}>
+                {checked && <Text style={styles.tick}>✓</Text>}
+            </View>
+            <View style={styles.checkText}>
+                <Text style={styles.label}>{title}</Text>
+                <Text style={styles.hint}>{details}</Text>
+            </View>
+        </Pressable>
+    );
+}
+
 const styles = StyleSheet.create({
+    checkRow: {
+        flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.touch,
+        paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#e4e1d6",
+    },
+    box: {
+        width: 32, height: 32, borderRadius: 6, borderWidth: 2, borderColor: colors.border,
+        alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff",
+    },
+    tick: { fontSize: 20, fontWeight: "700", color: colors.onPrimary },
+    checkText: { flex: 1, gap: 2 },
     stepper: { gap: 6 },
     label: { fontSize: sizes.text, fontWeight: "600", color: colors.text },
     row: { flexDirection: "row", alignItems: "center", gap: 12 },

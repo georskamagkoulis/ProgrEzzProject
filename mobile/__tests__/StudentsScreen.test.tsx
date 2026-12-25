@@ -14,7 +14,7 @@ jest.mock("expo-router", () => jest.requireActual("../testing/router").expoRoute
 
 const ANNA = {
     id: 1, fullName: "Άννα", grade: "LYK_C", region: "Γαλάτσι", changedSinceTimetable: false,
-    emailConfirmed: true,
+    emailConfirmed: true, addedAt: "2026-12-24T16:05:00Z", fromForm: true, inTimetable: false,
 };
 
 describe("StudentsScreen", () => {

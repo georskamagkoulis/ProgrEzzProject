@@ -4,6 +4,7 @@ import gr.skam.tutor.dto.AnswerLink;
 import gr.skam.tutor.dto.FormAnswer;
 import gr.skam.tutor.dto.StudentAnswer;
 import gr.skam.tutor.dto.StudentFormView;
+import gr.skam.tutor.exception.FormBusyException;
 import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
@@ -36,6 +37,7 @@ public interface StudentFormService {
      * @param answer the answer; its student must not be {@code null}
      * @throws ResourceNotFoundException if the link is unknown, replaced or closed
      * @throws FormFullException if the teacher has as many students as the form accepts
+     * @throws FormBusyException if the form took as many answers as it may in an hour
      * @throws InvalidScheduleDataException listing every problem, as
      *         {@link StudentService#register} does, except an email that is a student's
      *         already, and {@code confirmed} if it is not true

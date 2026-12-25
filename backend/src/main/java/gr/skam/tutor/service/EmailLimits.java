@@ -41,13 +41,15 @@ class EmailLimits {
     /** All the students of a teacher, once. */
     static final int FROM_TEACHER = 100;
 
+    private static final Duration DAY = Duration.ofHours(24);
     private static final Logger LOG = LoggerFactory.getLogger(EmailLimits.class);
 
-    private final DayCounts<Recipient> formToStudent = new DayCounts<>(FORM_TO_STUDENT);
-    private final DayCounts<String> formToPerson = new DayCounts<>(FORM_TO_PERSON);
-    private final DayCounts<Long> fromForm = new DayCounts<>(FROM_FORM);
-    private final DayCounts<Recipient> teacherToStudent = new DayCounts<>(TEACHER_TO_STUDENT);
-    private final DayCounts<Long> fromTeacher = new DayCounts<>(FROM_TEACHER);
+    private final PeriodCounts<Recipient> formToStudent = new PeriodCounts<>(FORM_TO_STUDENT, DAY);
+    private final PeriodCounts<String> formToPerson = new PeriodCounts<>(FORM_TO_PERSON, DAY);
+    private final PeriodCounts<Long> fromForm = new PeriodCounts<>(FROM_FORM, DAY);
+    private final PeriodCounts<Recipient> teacherToStudent =
+            new PeriodCounts<>(TEACHER_TO_STUDENT, DAY);
+    private final PeriodCounts<Long> fromTeacher = new PeriodCounts<>(FROM_TEACHER, DAY);
     private final DailySlots fromAllForms;
     private final Object lock = new Object();
     private final Clock clock;

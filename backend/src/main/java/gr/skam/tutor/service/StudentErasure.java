@@ -1,5 +1,6 @@
 package gr.skam.tutor.service;
 
+import java.util.Collection;
 import java.util.List;
 
 import gr.skam.tutor.entity.LockedLesson;
@@ -14,10 +15,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Erases a student (GDPR), in the caller's transaction: without one it fails at once, as the
+ * Erases students (GDPR), in the caller's transaction: without one it fails at once, as the
  * row lock and the deletions must be committed together.
  *
- * <p>The database deletes the student's subjects, preferences, seats, forbidden times, emails
+ * <p>The database deletes each student's subjects, preferences, seats, forbidden times, emails
  * not sent yet and what they were told by email, and the locks at their home. A lock where the
  * student is only a member would be left with one student less, a lesson of another length that
  * fits nowhere, so every lock the student is in is deleted here, whole, and counted as a change
@@ -38,13 +39,31 @@ class StudentErasure {
         this.locks = locks;
     }
 
+    /**
+     * Erases one student.
+     *
+     * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     */
     void erase(Long teacherId, Long studentId) {
         // The row lock orders this after any change of the adjustments, so the count is exact.
         Teacher teacher = Teachers.lock(teachers, teacherId);
         Student student = students.findByIdAndTeacherId(studentId, teacherId)
                 .orElseThrow(() -> new ResourceNotFoundException("student " + studentId));
-        List<LockedLesson> theirLocks = locks.findByTeacherIdOrderById(teacherId).stream()
-                .filter(lock -> lock.includes(studentId))
+        erase(teacher, List.of(student));
+    }
+
+    /**
+     * Erases the students with these ids. An id that is not one of the teacher's students is
+     * skipped: they may have been erased by a first request whose answer was lost.
+     */
+    void eraseAll(Long teacherId, Collection<Long> studentIds) {
+        Teacher teacher = Teachers.lock(teachers, teacherId);
+        erase(teacher, students.findByTeacherIdAndIdIn(teacherId, studentIds));
+    }
+
+    private void erase(Teacher teacher, List<Student> erased) {
+        List<LockedLesson> theirLocks = locks.findByTeacherIdOrderById(teacher.getId()).stream()
+                .filter(lock -> erased.stream().map(Student::getId).anyMatch(lock::includes))
                 .toList();
         // Locks first: Hibernate deletes in the order it is asked, and the database deletes the
         // locks at the student's home with the student, so the other order would find them gone.
@@ -52,6 +71,6 @@ class StudentErasure {
             locks.deleteAll(theirLocks);
             teacher.adjustmentsChanged();
         }
-        students.delete(student);
+        students.deleteAll(erased);
     }
 }

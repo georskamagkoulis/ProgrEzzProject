@@ -68,6 +68,11 @@ export function failureText(status, code, retryAfter, personal) {
     if (status === 404) {
         return "Αυτό το link δεν ισχύει πια. Ζήτα νέο από τον καθηγητή σου.";
     }
+    if (code === "FORM_BUSY") {
+        return "Η φόρμα δέχτηκε πολλές απαντήσεις μαζεμένες, και η δική σου δεν στάλθηκε ακόμα. "
+            + "Ό,τι έγραψες είναι εδώ: άσε τη σελίδα ανοιχτή και ξαναπάτα το κουμπί "
+            + `${wait(retryAfter)}.`;
+    }
     if (status === 429) {
         return "Έγιναν πολλές προσπάθειες από τη σύνδεσή σου. Δοκίμασε ξανά "
             + `${wait(retryAfter)}.`;

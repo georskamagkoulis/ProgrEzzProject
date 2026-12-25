@@ -110,6 +110,12 @@ export interface StudentSummary {
     changedSinceTimetable: boolean;
     /** Until the student confirms it, nothing about their lessons is sent to their email. */
     emailConfirmed: boolean;
+    /** A moment in UTC, such as "2026-12-25T10:05:00Z". */
+    addedAt: string;
+    /** Added by filling in the form, and not by the teacher. */
+    fromForm: boolean;
+    /** Has a lesson in the timetable in use. */
+    inTimetable: boolean;
 }
 
 export interface PreferenceIssue {

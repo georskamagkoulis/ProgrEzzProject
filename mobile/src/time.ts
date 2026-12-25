@@ -33,6 +33,13 @@ export function dateOf(weekStart: string, day: Day): string {
     return `${Number(dayOfMonth)}/${Number(month)}`;
 }
 
+/** "στις 25/12, 12:05": a moment of the server, in the phone's time zone. */
+export function momentText(moment: string): string {
+    const local = new Date(moment);
+    return `στις ${local.getDate()}/${local.getMonth() + 1}, `
+        + timeOf(local.getHours() * 60 + local.getMinutes());
+}
+
 /** The window as the server accepts it, without seconds. */
 export function shortWindow(window: Window): Window {
     return { day: window.day, start: timeOf(minutesOf(window.start)),

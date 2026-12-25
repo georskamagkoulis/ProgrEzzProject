@@ -19,6 +19,10 @@ export default function StudentsScreen() {
             <Button title="Νέος μαθητής" onPress={() => router.push({
                 pathname: "/students/[id]", params: { id: "new" },
             })} />
+            {students.data.length > 1 && (
+                <Button title="Σβήσε πολλούς" secondary
+                    onPress={() => router.push("/students/delete")} />
+            )}
             {students.data.length === 0 && (
                 <Paragraph>
                     Δεν έχεις ακόμα μαθητές. Στείλε τους τη φόρμα, ή πρόσθεσέ τους εδώ.

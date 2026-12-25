@@ -1,5 +1,6 @@
 package gr.skam.tutor.service;
 
+import java.util.Collection;
 import java.util.List;
 
 import gr.skam.tutor.dto.StudentInput;
@@ -64,6 +65,17 @@ public interface StudentService {
      * @throws ResourceNotFoundException if the student does not exist or is another teacher's
      */
     void delete(Long teacherId, Long studentId);
+
+    /**
+     * Deletes several students together, each as {@link #delete} does: all of them, or none if
+     * something fails. An id that is not one of the teacher's students is skipped, so the same
+     * request can be sent again when its answer was lost.
+     *
+     * @param teacherId the teacher
+     * @param studentIds the students
+     * @throws ResourceNotFoundException if the teacher does not exist
+     */
+    void deleteAll(Long teacherId, Collection<Long> studentIds);
 
     /**
      * Returns everything stored about a student, as {@link #register} takes it.

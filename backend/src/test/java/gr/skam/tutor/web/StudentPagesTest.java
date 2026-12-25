@@ -72,6 +72,13 @@ class StudentPagesTest {
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
+    /** The general words would blame the student's connection, or say that something broke. */
+    @Test
+    void thePageHasWordsForAFormThatTakesNoMoreAnswers() throws IOException {
+        assertThat(texts()).contains("\"" + ErrorCode.FORM_FULL + "\"",
+                "\"" + ErrorCode.FORM_BUSY + "\"");
+    }
+
     /** Without its own words, the page could only say that something is wrong. */
     @Test
     void thePageHasWordsForEveryProblem() throws IOException {

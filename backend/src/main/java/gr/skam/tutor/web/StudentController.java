@@ -7,8 +7,10 @@ import gr.skam.tutor.dto.CreatedId;
 import gr.skam.tutor.dto.SignedInTeacher;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
+import gr.skam.tutor.dto.StudentsToDelete;
 import gr.skam.tutor.service.StudentFormService;
 import gr.skam.tutor.service.StudentService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -84,5 +86,16 @@ class StudentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal SignedInTeacher teacher, @PathVariable Long studentId) {
         students.delete(teacher.teacherId(), studentId);
+    }
+
+    /**
+     * The same for several students, all or none. Not a DELETE, whose body proxies may drop.
+     * Those already deleted are skipped, so it can be sent again.
+     */
+    @PostMapping("/deletions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteAll(@AuthenticationPrincipal SignedInTeacher teacher,
+            @Valid @RequestBody StudentsToDelete chosen) {
+        students.deleteAll(teacher.teacherId(), chosen.studentIds());
     }
 }

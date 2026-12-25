@@ -2,6 +2,7 @@ package gr.skam.tutor.web;
 
 import java.time.Duration;
 
+import gr.skam.tutor.exception.FormBusyException;
 import gr.skam.tutor.exception.SolverBusyException;
 import gr.skam.tutor.exception.TooManyEmailsException;
 import org.slf4j.Logger;
@@ -27,23 +28,35 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 class BusyAnswers {
 
     private static final Logger LOG = LoggerFactory.getLogger(BusyAnswers.class);
+    private static final String REFUSED = "Refused: {}";
 
     @ExceptionHandler
     ResponseEntity<ProblemDetail> busy(SolverBusyException busy) {
-        return comeBackAfter(busy.getRetryAfter(), busy);
+        LOG.info(REFUSED, busy.getMessage());
+        return comeBackAfter(busy.getRetryAfter(), ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> formBusy(FormBusyException busy) {
+        // Someone may be flooding the form: worth a look.
+        LOG.warn(REFUSED, busy.getMessage());
+        return comeBackAfter(roundedUp(busy.getRetryAfter()), ErrorCode.FORM_BUSY);
     }
 
     @ExceptionHandler
     ResponseEntity<ProblemDetail> tooManyEmails(TooManyEmailsException tooMany) {
-        // Rounded up, so that whoever waits exactly this long is let in.
-        return comeBackAfter(tooMany.getRetryAfter().plusSeconds(1), tooMany);
+        LOG.info(REFUSED, tooMany.getMessage());
+        return comeBackAfter(roundedUp(tooMany.getRetryAfter()), ErrorCode.TOO_MANY_REQUESTS);
     }
 
-    private static ResponseEntity<ProblemDetail> comeBackAfter(Duration wait,
-            RuntimeException refusal) {
-        LOG.info("Refused: {}", refusal.getMessage());
+    /** So that whoever waits exactly this many seconds is let in. */
+    private static Duration roundedUp(Duration wait) {
+        return wait.plusSeconds(1);
+    }
+
+    private static ResponseEntity<ProblemDetail> comeBackAfter(Duration wait, ErrorCode code) {
         ProblemDetail answer = ProblemDetail.forStatus(HttpStatus.TOO_MANY_REQUESTS);
-        answer.setProperty("code", ErrorCode.TOO_MANY_REQUESTS);
+        answer.setProperty("code", code);
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER,
                         Long.toString(wait.toSeconds()))

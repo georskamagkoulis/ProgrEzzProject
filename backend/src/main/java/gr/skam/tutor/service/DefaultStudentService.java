@@ -1,9 +1,11 @@
 package gr.skam.tutor.service;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
@@ -57,6 +59,13 @@ class DefaultStudentService implements StudentService {
     }
 
     @Override
+    public void deleteAll(Long teacherId, Collection<Long> studentIds) {
+        Objects.requireNonNull(teacherId, TEACHER_ID);
+        Objects.requireNonNull(studentIds, "studentIds");
+        erasure.eraseAll(teacherId, studentIds);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public StudentInput details(Long teacherId, Long studentId) {
         Objects.requireNonNull(teacherId, TEACHER_ID);
@@ -71,11 +80,13 @@ class DefaultStudentService implements StudentService {
     public List<StudentSummary> list(Long teacherId) {
         Objects.requireNonNull(teacherId, TEACHER_ID);
         Optional<Integer> known = activeTimetables.findAnswersVersion(teacherId);
+        Set<Long> inTimetable = activeTimetables.findStudentIds(teacherId);
         return students.findByTeacherIdOrderByContactFullNameAsc(teacherId).stream()
                 .map(student -> new StudentSummary(student.getId(), student.getFullName(),
                         student.getGrade(), student.getRegionName(),
                         known.filter(student::changedAfter).isPresent(),
-                        student.isEmailConfirmed()))
+                        student.isEmailConfirmed(), student.getCreatedAt(),
+                        student.isFromForm(), inTimetable.contains(student.getId())))
                 .sorted(Comparator.comparing(StudentSummary::fullName, GreekOrder.names()))
                 .toList();
     }

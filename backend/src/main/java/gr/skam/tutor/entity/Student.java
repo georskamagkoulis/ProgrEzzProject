@@ -168,6 +168,17 @@ public class Student {
     }
 
     /**
+     * Tells whether the student was added by their own answer to the form, which cannot be sent
+     * without confirming: they confirmed at the very moment they were added.
+     *
+     * @return {@code false} for a student the teacher added, also after they confirmed: that
+     *         was later, when they first changed their answer
+     */
+    public boolean isFromForm() {
+        return createdAt.equals(confirmedAt);
+    }
+
+    /**
      * Tells whether the student has confirmed being 15 or older, or that a parent knows.
      *
      * @return {@code false} for a student the teacher added who has not changed their answer

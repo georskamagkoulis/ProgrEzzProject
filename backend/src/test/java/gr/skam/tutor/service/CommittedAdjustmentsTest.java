@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
 
+import gr.skam.tutor.dto.StudentSummary;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
@@ -147,6 +148,20 @@ class CommittedAdjustmentsTest {
 
         assertThat(adjustments.locksOf(teacherId)).isEmpty();
         assertThat(adjustments.versionOf(teacherId)).isEqualTo(before + 1);
+    }
+
+    /** Both are in the one lock, which is deleted, and counted, once. */
+    @Test
+    void erasingAWholeLockedGroupTogetherCountsOneChange() {
+        List<Long> pair = lockAPairAtTheHomeOfTheSecond();
+        int before = adjustments.versionOf(teacherId);
+
+        students.deleteAll(teacherId, pair);
+
+        assertThat(adjustments.locksOf(teacherId)).isEmpty();
+        assertThat(adjustments.versionOf(teacherId)).isEqualTo(before + 1);
+        assertThat(students.list(teacherId)).extracting(StudentSummary::id)
+                .doesNotContainAnyElementsOf(pair);
     }
 
     @Test

@@ -90,7 +90,8 @@ class StudentRegistration {
             return new FromForm(known.get(), false);
         }
         Student student = save(teacher, input, resolved);
-        student.confirm(Instant.now(clock));
+        // The same moment, not another reading of the clock: Student.isFromForm compares them.
+        student.confirm(student.getCreatedAt());
         return new FromForm(student, true);
     }
 

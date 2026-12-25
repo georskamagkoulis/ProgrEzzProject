@@ -226,7 +226,8 @@ RearrangementService.confirm(teacherId, input, seen)
 9. **Από το στάδιο 6:** `PersonalLinkMail` και `PersonalLink` (το link φτάνει με email και το κουμπί επιβεβαιώνει τη διεύθυνση), `Outbox` και `OutboxSender` (πώς φεύγουν τα emails). Tests: `EmailConfirmationApiTest`, `CommittedOutboxTest`.
 10. **Οι ώρες με email (στάδιο 6γ):** `DefaultHoursNewsService` → `HoursNewsReader` (ποιος δεν ξέρει την ώρα του) → `HoursMail` (το κείμενο, και τι ειπώθηκε). Το `WeeklyHours.summary()` είναι αυτό που συγκρίνεται. Test: `HoursNewsApiTest`.
 11. **Οι αλλαγές μιας εβδομάδας με email (στάδιο 6δ):** `DefaultWeekNewsService` → `WeekNewsReader` → `WeekMail`, όπως στο 10, με το `StudentWeek.summary()` να συγκρίνεται. `EmailTopic`: ποιο νεότερο email αντικαθιστά ποιο παλιότερο. `EmailCleanup`: τι σβήνεται μετά από 30 μέρες. Tests: `WeekNewsApiTest`, `CommittedEmailCleanupTest`.
-12. **Τα όρια στα emails:** `EmailLimits` (ποιος δικαιούται άλλο ένα σήμερα), με το `DayCounts` να μετρά και αρνείται και το `DailySlots` να αναβάλλει για την πρώτη μέρα με χώρο. Σκέψου γιατί όποιος έχει ήδη link δεν πρέπει να περιμένει (`mayWait`). `EmailLimitsTest`: διάβασέ το πρώτο, λέει κάθε όριο με ένα παράδειγμα.
+12. **Τα όρια στα emails:** `EmailLimits` (ποιος δικαιούται άλλο ένα σήμερα), με το `PeriodCounts` να μετρά και αρνείται και το `DailySlots` να αναβάλλει για την πρώτη μέρα με χώρο. Σκέψου γιατί όποιος έχει ήδη link δεν πρέπει να περιμένει (`mayWait`). `EmailLimitsTest`: διάβασέ το πρώτο, λέει κάθε όριο με ένα παράδειγμα.
+13. **Όταν κάποιος γεμίζει τη φόρμα με ψεύτικους:** `AnswerLimit` (40 απαντήσεις την ώρα ανά link). Σκέψου γιατί μετρά και η απάντηση με γνωστό email. `StudentErasure.eraseAll`: μία συναλλαγή, άρα όλοι ή κανένας, και πρώτα τα κλειδώματα. Στην εφαρμογή, `DeleteStudentsScreen`. Tests: `FormBusyApiTest`, `StudentDeletionsApiTest`.
 
 ## Σταθμός 6: έλεγχος ποιότητας και CI (30')
 

@@ -7,8 +7,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors, sizes } from "./theme";
 
-/** A whole screen: scrolls, and keeps the fields above the keyboard. */
-export function Screen({ children }: { children: ReactNode }) {
+/**
+ * A whole screen: scrolls, and keeps the fields above the keyboard. The footer stays in view
+ * below a long list, such as the button for what was chosen in it.
+ */
+export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
     return (
         <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
             <KeyboardAvoidingView style={styles.safe}
@@ -17,6 +20,7 @@ export function Screen({ children }: { children: ReactNode }) {
                     keyboardShouldPersistTaps="handled">
                     {children}
                 </ScrollView>
+                {footer !== undefined && <View style={styles.footer}>{footer}</View>}
             </KeyboardAvoidingView>
         </SafeAreaView>
     );
@@ -117,6 +121,9 @@ export function Field({ label, error, ...input }: TextInputProps & {
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     content: { padding: sizes.gap * 1.5, gap: sizes.gap },
+    footer: {
+        padding: sizes.gap, gap: sizes.gap / 2, borderTopWidth: 1, borderTopColor: colors.border,
+    },
     title: { fontSize: sizes.title, fontWeight: "700", color: colors.text },
     text: { fontSize: sizes.text, lineHeight: sizes.text * 1.4, color: colors.text },
     error: { fontSize: sizes.text, color: colors.error },

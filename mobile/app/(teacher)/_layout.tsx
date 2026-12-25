@@ -19,6 +19,7 @@ export default function TeacherLayout() {
             <Stack.Screen name="travel" options={{ title: "Χρόνοι μετακίνησης" }} />
             <Stack.Screen name="students/index" options={{ title: "Μαθητές" }} />
             <Stack.Screen name="students/[id]" options={{ title: "Μαθητής" }} />
+            <Stack.Screen name="students/delete" options={{ title: "Σβήσε μαθητές" }} />
             <Stack.Screen name="build" options={{ title: "Επιλογές προγράμματος" }} />
             <Stack.Screen name="adjustments" options={{ title: "Οι αλλαγές μου" }} />
             <Stack.Screen name="timetable" options={{ title: "Το πρόγραμμά μου" }} />
