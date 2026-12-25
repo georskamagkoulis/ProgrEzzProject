@@ -114,7 +114,10 @@ describe("DurationsScreen", () => {
 describe("FormLinkScreen", () => {
     it("opens a closed form and then shares its address", async () => {
         const fake = serverRoutes({
-            "GET /api/form-link": answer(200, { token: null, open: false }),
+            "GET /api/form-link": [
+                answer(200, { token: null, open: false }),
+                answer(200, { token: "abc", open: true }),
+            ],
             "PUT /api/form-link": answer(200, { token: "abc", open: true }),
         });
         const share = jest.spyOn(Share, "share")
