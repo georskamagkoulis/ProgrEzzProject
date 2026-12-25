@@ -16,6 +16,10 @@ describe("failureText", () => {
         expect(failureText(new ApiError(500))).toContain("δική μας πλευρά");
         expect(failureText(new TypeError())).toContain("εφαρμογή");
     });
+
+    it("says that there is no room for another student", () => {
+        expect(failureText(new ApiError(409, { code: "FORM_FULL" }))).toContain("100 μαθητές");
+    });
 });
 
 describe("tradeText", () => {

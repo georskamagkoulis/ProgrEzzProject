@@ -28,11 +28,11 @@ public enum ErrorCode {
      * hours: the teacher should make a new timetable.
      */
     NO_WEEK_FOUND,
-    /** The teacher has as many students as the form accepts. */
+    /** The teacher has as many students as allowed. */
     FORM_FULL,
     /**
-     * Too many requests from this address, or for weeks being worked out; the
-     * {@code Retry-After} header says when to retry.
+     * Too many requests from this address, for weeks being worked out, or for emails with a
+     * link; the {@code Retry-After} header says when to retry.
      */
     TOO_MANY_REQUESTS,
     /** The request is larger than any real one. */

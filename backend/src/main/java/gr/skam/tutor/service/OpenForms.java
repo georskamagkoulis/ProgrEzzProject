@@ -11,9 +11,6 @@ import org.springframework.stereotype.Component;
 @Component
 class OpenForms {
 
-    /** Far above a real teacher's, so that only someone flooding the form meets it. */
-    static final int MAX_STUDENTS = 100;
-
     private final StudentFormRepository forms;
     private final TeacherRepository teachers;
     private final StudentRepository students;
@@ -40,15 +37,13 @@ class OpenForms {
      * student can be added until the answer is saved.
      *
      * @throws ResourceNotFoundException if the link is unknown, replaced or closed
-     * @throws FormFullException if the teacher already has {@link #MAX_STUDENTS}
+     * @throws FormFullException if the teacher already has as many students as allowed
      */
     Long lockForAnswer(String token) {
         Teachers.lock(teachers, teacherOf(token));
         // Again: the teacher may have closed the form while this waited for the lock.
         Long teacherId = teacherOf(token);
-        if (students.countByTeacherId(teacherId) >= MAX_STUDENTS) {
-            throw new FormFullException(teacherId);
-        }
+        StudentLimit.requireRoom(students, teacherId);
         return teacherId;
     }
 }

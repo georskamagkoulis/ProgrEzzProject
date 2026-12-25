@@ -15,6 +15,8 @@ final class StudentMail {
 
     private static final Pattern PERSONAL_LINK = Pattern.compile("/answer#(\\S+)");
 
+    private static final String ADDRESS = "address";
+
     private final JdbcClient jdbc;
 
     StudentMail(JdbcClient jdbc) {
@@ -36,14 +38,22 @@ final class StudentMail {
         return jdbc.sql("""
                 select body from outgoing_email
                 where recipient = :address and kind = 'WEEK_CHANGES' and about_week = :week
-                """).param("address", address).param("week", weekStart.toString())
+                """).param(ADDRESS, address).param("week", weekStart.toString())
                 .query(String.class).optional();
+    }
+
+    /** How many emails with the personal link wait for this address. */
+    int linksTo(String address) {
+        return jdbc.sql("""
+                select count(*) from outgoing_email
+                where recipient = :address and kind = 'PERSONAL_LINK'
+                """).param(ADDRESS, address).query(Integer.class).single();
     }
 
     private Optional<String> text(String address, EmailKind kind) {
         return jdbc.sql("""
                 select body from outgoing_email where recipient = :address and kind = :kind
-                """).param("address", address).param("kind", kind.name())
+                """).param(ADDRESS, address).param("kind", kind.name())
                 .query(String.class).optional();
     }
 
@@ -52,7 +62,7 @@ final class StudentMail {
         assertThat(jdbc.sql("""
                 update outgoing_email set given_up = true, body = ''
                 where recipient = :address and kind = :kind
-                """).param("address", address).param("kind", kind.name())
+                """).param(ADDRESS, address).param("kind", kind.name())
                 .update()).isEqualTo(1);
     }
 

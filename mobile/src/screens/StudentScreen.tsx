@@ -9,7 +9,7 @@ import {
 } from "../api/types";
 import { useSession } from "../auth/session";
 import { apiUrl } from "../config";
-import { GRADE_NAMES, GROUP_NAMES, failureText } from "../texts";
+import { GRADE_NAMES, GROUP_NAMES, failureText, waitText } from "../texts";
 import { shortWindow } from "../time";
 import { Button, ErrorText, Field, Loading, Paragraph, Screen } from "../ui/components";
 import { Choices, Section, Stepper } from "../ui/inputs";
@@ -36,6 +36,17 @@ export default function StudentScreen() {
     }
     return <StudentEditor studentId={isNew ? undefined : id} subjects={subjects.data}
         regions={regions.data} saved={saved} />;
+}
+
+/** Why the link did not leave by email; the server allows only a few in a day. */
+function notSentText(failure: unknown): string {
+    if (failure instanceof ApiError && failure.status === 429) {
+        return "Έφυγαν ήδη πολλά emails με link σήμερα. Αν του έχει σταλεί, πες στον μαθητή να "
+            + "κοιτάξει και στα ανεπιθύμητα. Αλλιώς, δοκίμασε ξανά "
+            + `${waitText(failure.retryAfter)}.`;
+    }
+    return failure instanceof ApiError ? failureText(failure)
+        : "Δεν στάλθηκε. Πάτα ξανά «Στείλε link με email».";
 }
 
 function StudentEditor({ studentId, subjects, regions, saved }: {
@@ -114,8 +125,7 @@ function StudentEditor({ studentId, subjects, regions, saved }: {
             await call("POST", `/api/students/${studentId}/answer-link/email`);
             setLinkSent(true);
         } catch (failure) {
-            setLinkError(failure instanceof ApiError ? failureText(failure)
-                : "Δεν στάλθηκε. Πάτα ξανά «Στείλε link με email».");
+            setLinkError(notSentText(failure));
         } finally {
             setSendingLink(false);
         }

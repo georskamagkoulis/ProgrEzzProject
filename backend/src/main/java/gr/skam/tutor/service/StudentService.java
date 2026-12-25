@@ -4,6 +4,7 @@ import java.util.List;
 
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.StudentSummary;
+import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 
@@ -30,6 +31,7 @@ public interface StudentService {
      *         repeated subject, preferences that overlap each other, fall outside the offered
      *         hours or are shorter than the shortest lesson, and the same for the windows
      *         for lessons made up, which must lie inside the teacher's spare hours
+     * @throws FormFullException if the teacher has as many students as allowed
      */
     Long register(Long teacherId, StudentInput input);
 

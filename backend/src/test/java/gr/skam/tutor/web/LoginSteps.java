@@ -1,6 +1,7 @@
 package gr.skam.tutor.web;
 
 import java.io.UnsupportedEncodingException;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -30,15 +31,20 @@ class LoginSteps {
     private final CodeInbox inbox;
     private final TeacherService teachers;
     private final JdbcClient jdbc;
+    private final MovableClock clock;
 
-    LoginSteps(MockMvcTester mvc, CodeInbox inbox, TeacherService teachers, JdbcClient jdbc) {
+    LoginSteps(MockMvcTester mvc, CodeInbox inbox, TeacherService teachers, JdbcClient jdbc,
+            MovableClock clock) {
         this.mvc = mvc;
         this.inbox = inbox;
         this.teachers = teachers;
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
+    /** A day later, as the emails a student got in an earlier test still count for that day. */
     void registerTeachers() {
+        clock.advance(Duration.ofDays(1));
         teachers.register(new TeacherInput("Μαρία", EMAIL));
         teachers.register(new TeacherInput("Νίκος", OTHER_EMAIL));
     }

@@ -1,5 +1,6 @@
 package gr.skam.tutor.service;
 
+import java.time.Instant;
 import java.util.List;
 
 import gr.skam.tutor.entity.EmailTopic;
@@ -46,6 +47,12 @@ class OutboxFixtures {
 
     void putAndCommit(Long studentId, String text) {
         transaction.executeWithoutResult(status -> put(student(studentId), text));
+    }
+
+    /** Puts an email that must not leave before this moment. */
+    void putAndCommitUntil(Long studentId, Instant leavesAt) {
+        transaction.executeWithoutResult(status -> outbox.put(student(studentId),
+                EmailTopic.PERSONAL_LINK, "Το link σου", "Άνοιξέ το", leavesAt));
     }
 
     void putAndRollBack(Long studentId) {

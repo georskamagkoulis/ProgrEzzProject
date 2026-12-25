@@ -141,6 +141,9 @@ export function failureText(error: unknown): string {
     if (error.status === 404) {
         return "Αυτό δεν υπάρχει πια. Γύρνα πίσω και ξαναδοκίμασε.";
     }
+    if (error.body.code === "FORM_FULL") {
+        return "Έφτασες τους 100 μαθητές, που είναι το όριο. Σβήσε όσους δεν κάνουν πια μάθημα.";
+    }
     if (error.body.code === "CHANGED_MEANWHILE") {
         return "Κάτι άλλαξε την ίδια στιγμή. Δοκίμασε ξανά.";
     }

@@ -137,6 +137,19 @@ describe("StudentScreen", () => {
         expect(screen.getByText(/Μετά την αποθήκευση/)).toBeTruthy();
     });
 
+    it("says where to look and when to try again after too many links in a day", async () => {
+        params.id = "9";
+        serve({
+            "POST /api/students/9/answer-link/email":
+                answer(429, { code: "TOO_MANY_REQUESTS" }, { "Retry-After": "7200" }),
+        });
+
+        await sendLinkByEmail();
+
+        expect(await screen.findByText(/ανεπιθύμητα.*σε 2 ώρες/)).toBeTruthy();
+        expect(screen.queryByText(/φεύγει σε λίγο/)).toBeNull();
+    });
+
     it("does not say the link left when the server refused", async () => {
         params.id = "9";
         serve({ "POST /api/students/9/answer-link/email": answer(500) });

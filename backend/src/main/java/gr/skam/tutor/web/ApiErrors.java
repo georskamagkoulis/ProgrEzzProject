@@ -85,7 +85,7 @@ class ApiErrors extends ResponseEntityExceptionHandler {
         ErrorCode code = Optional.ofNullable(REFUSALS.get(refusal.getClass()))
                 .orElseThrow(() -> new IllegalStateException(
                         "No code for " + refusal.getClass().getName(), refusal));
-        // A full form may be someone flooding it: worth a look in the log.
+        // As many students as allowed may be someone flooding the form: worth a look.
         if (code == ErrorCode.FORM_FULL) {
             LOG.warn("Refused: {}", refusal.getMessage());
         } else {

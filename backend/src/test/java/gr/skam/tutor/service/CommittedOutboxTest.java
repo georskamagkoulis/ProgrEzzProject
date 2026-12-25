@@ -234,6 +234,20 @@ class CommittedOutboxTest {
         assertThat(server.takenAddresses()).containsExactly(NIKOS);
     }
 
+    /** Such as when the forms sent all their emails of the day: the others leave as usual. */
+    @Test
+    void anEmailThatMustWaitLeavesOnItsDayAndHoldsUpNoOther() {
+        emails.putAndCommitUntil(annaId, ServiceTestConfig.NOW.plus(Duration.ofMinutes(60)));
+        emails.putAndCommit(nikosId);
+
+        sendAfterMinutes(0);
+        sendAfterMinutes(59);
+        assertThat(server.takenAddresses()).containsExactly(NIKOS);
+
+        sendAfterMinutes(60);
+        assertThat(server.takenAddresses()).containsExactly(NIKOS, ANNA);
+    }
+
     /** The old address may be a stranger's. */
     @Test
     void anotherAddressStopsTheEmailsToTheOldOne() {

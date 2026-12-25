@@ -188,6 +188,16 @@ public class Student {
     }
 
     /**
+     * Tells whether a personal link was made for the student and still opens. They may never have
+     * received it: its email may be waiting, or have been given up.
+     *
+     * @return {@code false} if they never had one, or it stopped working with their old email
+     */
+    public boolean hasLink() {
+        return link.tokenHash() != null;
+    }
+
+    /**
      * Records that whoever has the personal link confirmed the email. Does nothing if the link
      * was not emailed, as it then shows nothing about the email, or if it is confirmed already.
      *

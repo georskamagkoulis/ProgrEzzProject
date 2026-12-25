@@ -64,6 +64,7 @@ class StudentRegistration {
         // So that no subject is deleted between the check and the insert, and a double tap is
         // reported as a duplicate email.
         Teacher teacher = Teachers.lock(teachers, teacherId);
+        StudentLimit.requireRoom(students, teacherId);
         problems.validate(validator, input);
         if (isWrong(input.email(), email -> students.existsByTeacherIdAndContactEmail(
                 teacherId, email))) {

@@ -46,9 +46,9 @@ class DefaultStudentFormService implements StudentFormService {
                 requireConfirmation(answer));
         // Whoever sent it learns nothing about the difference: only the owner of the email does.
         if (result.isNew()) {
-            mail.welcome(result.student());
+            mail.welcome(teacherId, result.student());
         } else {
-            mail.alreadyAnswered(result.student());
+            mail.alreadyAnswered(teacherId, result.student());
         }
     }
 
@@ -95,13 +95,13 @@ class DefaultStudentFormService implements StudentFormService {
     public AnswerLink renewAnswerLink(Long teacherId, Long studentId) {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(studentId, "studentId");
-        return links.giveTo(links.lockStudent(teacherId, studentId));
+        return mail.handOver(links.lockStudent(teacherId, studentId));
     }
 
     @Override
     public void emailAnswerLink(Long teacherId, Long studentId) {
         Objects.requireNonNull(teacherId, "teacherId");
         Objects.requireNonNull(studentId, "studentId");
-        mail.askedByTheTeacher(links.lockStudent(teacherId, studentId));
+        mail.askedByTheTeacher(teacherId, links.lockStudent(teacherId, studentId));
     }
 }

@@ -7,6 +7,7 @@ import gr.skam.tutor.dto.StudentFormView;
 import gr.skam.tutor.exception.FormFullException;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
+import gr.skam.tutor.exception.TooManyEmailsException;
 
 /**
  * What students do without an account, with a link only: fill in their teacher's form, and later
@@ -92,6 +93,8 @@ public interface StudentFormService {
      * @param teacherId the teacher who asks
      * @param studentId the student
      * @throws ResourceNotFoundException if the student does not exist or is another teacher's
+     * @throws TooManyEmailsException if the student, or all the students together, had too many
+     *         such emails today; the last link stays
      */
     void emailAnswerLink(Long teacherId, Long studentId);
 }

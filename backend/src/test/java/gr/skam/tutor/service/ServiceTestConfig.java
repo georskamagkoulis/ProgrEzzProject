@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
         DefaultLessonSetupService.class, DefaultTravelService.class,
         DefaultStudentService.class, StudentRegistration.class, StudentErasure.class,
         StudentChecks.class, DefaultStudentFormService.class, OpenForms.class, PublicUrl.class,
-        PersonalLinkMail.class,
+        PersonalLinkMail.class, EmailLimits.class,
         StudentFormReader.class, AnswerLinks.class, Secrets.class, DefaultFormLinkService.class,
         DefaultReadinessService.class, TravelGaps.class, SavedBuildReader.class,
         AdjustmentsLoader.class, ScheduleProblemLoader.class, ScheduleInputReader.class,

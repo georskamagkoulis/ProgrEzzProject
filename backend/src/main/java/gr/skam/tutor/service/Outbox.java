@@ -55,8 +55,27 @@ class Outbox {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void put(Student student, EmailTopic topic, String subject, String text) {
+        put(student, topic, subject, text, Instant.now(clock));
+    }
+
+    /**
+     * The same, for an email that must wait.
+     *
+     * @param leavesAt it does not leave before this moment
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void put(Student student, EmailTopic topic, String subject, String text, Instant leavesAt) {
         emails.deleteAbout(student.getId(), topic);
-        emails.save(new OutgoingEmail(student, topic, subject, text, Instant.now(clock)));
+        OutgoingEmail email = new OutgoingEmail(student, topic, subject, text,
+                Instant.now(clock));
+        email.waitUntil(leavesAt);
+        emails.save(email);
+    }
+
+    /** Forgets what waits for a student about a topic, as it is no longer true. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void forget(Student student, EmailTopic topic) {
+        emails.deleteAbout(student.getId(), topic);
     }
 
     /**

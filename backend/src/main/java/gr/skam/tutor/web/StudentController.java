@@ -45,7 +45,7 @@ class StudentController {
         return students.details(teacher.teacherId(), studentId);
     }
 
-    /** For a student who cannot fill in the form themselves. */
+    /** For a student who cannot fill in the form themselves. 409 {@code FORM_FULL} at the limit. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     CreatedId add(@AuthenticationPrincipal SignedInTeacher teacher,
@@ -68,7 +68,10 @@ class StudentController {
         return forms.renewAnswerLink(teacher.teacherId(), studentId);
     }
 
-    /** The same, emailed to the student: accepted, as it leaves a little later. */
+    /**
+     * The same, emailed to the student: accepted, as it leaves a little later. 429 after too
+     * many in a day.
+     */
     @PostMapping("/{studentId}/answer-link/email")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void emailAnswerLink(@AuthenticationPrincipal SignedInTeacher teacher,

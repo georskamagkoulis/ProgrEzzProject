@@ -83,6 +83,16 @@ public class OutgoingEmail {
     }
 
     /**
+     * Puts off the first try.
+     *
+     * @param leavesAt the email is not due before this moment
+     * @throws NullPointerException if {@code leavesAt} is {@code null}
+     */
+    public void waitUntil(Instant leavesAt) {
+        nextTryAt = Objects.requireNonNull(leavesAt, "leavesAt");
+    }
+
+    /**
      * Counts one try and sets the time of the next. Call it, and commit it, before sending: if
      * the application stops halfway, the email waits like after a failure instead of being
      * lost or sent over and over. The last try also empties the text, which nobody will need

@@ -7,17 +7,28 @@ import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** A clock that stands still until a test moves it, so that nothing waits for real time. */
-final class MovableClock extends Clock {
+public final class MovableClock extends Clock {
 
     private final AtomicReference<Instant> now;
     private final ZoneId zone;
 
-    MovableClock(Instant start, ZoneId zone) {
+    /**
+     * Creates a clock that stands still.
+     *
+     * @param start the time it shows
+     * @param zone its time zone
+     */
+    public MovableClock(Instant start, ZoneId zone) {
         this.now = new AtomicReference<>(start);
         this.zone = zone;
     }
 
-    void advance(Duration duration) {
+    /**
+     * Moves the clock forward.
+     *
+     * @param duration by how much
+     */
+    public void advance(Duration duration) {
         now.updateAndGet(instant -> instant.plus(duration));
     }
 

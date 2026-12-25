@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -179,6 +180,38 @@ class EmailConfirmationApiTest {
 
         clock.advance(Duration.ofHours(24));
         assertThat(answerForm(maria.student(ANNA, subjectId))).isNotEqualTo(third);
+    }
+
+    /** The page says the same, and the teacher sees who did not confirm. */
+    @Test
+    void theFormWritesToAPersonFiveTimesADayWhateverFollowsThePlus() throws Exception {
+        for (int i = 1; i <= 5; i++) {
+            answerForm(maria.student("anna+%d@example.gr".formatted(i), subjectId));
+        }
+        String sixth = "anna+6@example.gr";
+
+        assertThat(forms.submit(form, maria.student(sixth, subjectId), true))
+                .hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
+
+        assertThat(logins.studentMail().linksTo(sixth)).isZero();
+        assertThat(maria.get(STUDENTS)).bodyJson().extractingPath("$").asArray().hasSize(6);
+    }
+
+    @Test
+    void theTeacherEmailsALinkThreeTimesADayAndTheLastOneStays() throws Exception {
+        String path = linkPath(maria.addStudent(ANNA, subjectId)) + "/email";
+        for (int i = 0; i < 3; i++) {
+            assertThat(maria.post(path, "")).hasStatus(HttpStatus.ACCEPTED);
+        }
+        String third = logins.studentMail().linkTo(ANNA);
+
+        assertThat(maria.post(path, "")).hasStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .hasHeader(HttpHeaders.RETRY_AFTER, "86401")
+                .bodyText().contains(ErrorCode.TOO_MANY_REQUESTS.name());
+        assertThat(forms.answer(third)).hasStatus(HttpStatus.OK);
+
+        clock.advance(Duration.ofHours(24));
+        assertThat(maria.post(path, "")).hasStatus(HttpStatus.ACCEPTED);
     }
 
     /** Or a stranger could send words of their own to any address. */

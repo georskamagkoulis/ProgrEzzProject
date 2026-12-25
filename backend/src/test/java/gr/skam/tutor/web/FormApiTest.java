@@ -206,7 +206,7 @@ class FormApiTest {
     }
 
     @Test
-    void theFormTakesNoMoreThanAHundredStudents() throws Exception {
+    void aTeacherHasNoMoreThanAHundredStudentsHoweverTheyAreAdded() throws Exception {
         String link = FormApi.open(maria);
         forms.join(link, maria.student(ANNA, subjectId));
         for (int i = 1; i < 100; i++) {
@@ -223,6 +223,8 @@ class FormApiTest {
             assertError(forms.submit(link, maria.student(email, subjectId), true),
                     HttpStatus.CONFLICT, ErrorCode.FORM_FULL);
         }
+        assertError(maria.post(TeacherApi.STUDENTS, maria.student(ELENI, subjectId)),
+                HttpStatus.CONFLICT, ErrorCode.FORM_FULL);
     }
 
     /** The same subject and the same hours, kept in another order: no unique key in the way. */
