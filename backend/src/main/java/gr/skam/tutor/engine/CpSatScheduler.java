@@ -1,7 +1,9 @@
 package gr.skam.tutor.engine;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.google.ortools.Loader;
 import com.google.ortools.sat.CpModel;
@@ -44,6 +46,11 @@ import org.slf4j.LoggerFactory;
  * decides it: over the limit, lessons start on the hour only, and if they are still too many
  * there is no build ({@link LessonOptions}).
  *
+ * <p>With very many options the work may run out before the solver finds any timetable. Only
+ * then does it start again from one made without it ({@link SimpleTimetable}): measured, that
+ * start finds and proves the best placement of thirty students free at any time, but gives
+ * worse timetables than no start on ordinary weeks.
+ *
  * <p>Stateless and safe to share between threads; every call builds its own model.
  */
 public final class CpSatScheduler implements Scheduler {
@@ -60,15 +67,15 @@ public final class CpSatScheduler implements Scheduler {
     private static final int SOLVER_WORKERS = 4;
     // One worker for alternatives: their hint (EarlierTimetableHint) is partial, without the
     // routes, and breaks the rule of moved lessons on purpose; with such a hint, interleaved
-    // search with several workers crashed OR-Tools 9.15 (native check
-    // "heuristics.fixed_search != nullptr", which takes the JVM down; reported upstream,
-    // unresolved; reproduced by AlternativeTest). The hints of schedule() are whole, valid
-    // answers of the weight before, and have not crashed. Starting from the hint, one worker
-    // is enough.
+    // search with several workers crashed OR-Tools 9.15 (native check "heuristics.fixed_search !=
+    // nullptr", which takes the JVM down; reported upstream, unresolved; reproduced by
+    // AlternativeTest). The hints of schedule() are whole, valid answers, of the weight before or
+    // of the simple timetable, and have not crashed. Starting from the hint, one worker is
+    // enough.
     private static final int ALTERNATIVE_WORKERS = 1;
 
-    // Yes/no variables. Measured: 98,000 trips took 1.9 GB and gave a timetable; from 134,000
-    // the solver found none, and 235,000 took over 3 GB.
+    // Yes/no variables. Measured: 98,000 trips took 1.9 GB and gave a timetable; at 134,000,
+    // before the start from a simple timetable, the solver found none, and 235,000 took over 3 GB.
     private static final long DEFAULT_MODEL_LIMIT = 100_000;
 
     private final double workPerWeight;
@@ -99,13 +106,15 @@ public final class CpSatScheduler implements Scheduler {
      *
      * @throws IllegalStateException if the solver calls the model invalid or without any
      *         timetable, though placing nothing always is one (the school's hours, checked by
-     *         {@link School}, never overlap, so the route can always visit them in turn): a bug
-     *         in the model, not the data
+     *         {@link School}, never overlap, so the route can always visit them in turn), or
+     *         the simple timetable breaks a rule of the model: a bug, not the data
      */
     @Override
     public Schedule schedule(ScheduleProblem problem) {
         Loader.loadNativeLibraries();
-        return solve(model(problem, List.of()), workPerWeight, workers, false)
+        Model built = model(problem, List.of());
+        return solve(built, workPerWeight, workers, false)
+                .or(() -> solveFromSimple(built, problem))
                 .orElseThrow(() -> new NoScheduleFoundException(CpSolverStatus.UNKNOWN.name()));
     }
 
@@ -127,6 +136,50 @@ public final class CpSatScheduler implements Scheduler {
         EarlierTimetableHint.addTo(built.cp(), built.timetable(), earlier.getFirst());
         NoFewerLessons.addTo(built.cp(), built.timetable(), earlier.getFirst());
         return solve(built, alternativeWorkPerWeight, ALTERNATIVE_WORKERS, true);
+    }
+
+    /** Starts again from a simple timetable, after the solver found none by itself. */
+    private Optional<Schedule> solveFromSimple(Model built, ScheduleProblem problem) {
+        LOG.info("No timetable of {} students found; starting again from a simple one",
+                problem.learners().size());
+        if (!hintSimple(built, problem)) {
+            return Optional.empty();
+        }
+        return solve(built, workPerWeight, workers, false);
+    }
+
+    /**
+     * Suggests the simple timetable to the model. A small solve of a copy, with its lessons
+     * fixed, fills in the teacher's routes, so that the hint is a whole and valid answer: a
+     * partial one has crashed OR-Tools with several workers.
+     *
+     * @return whether there was work left to do it
+     * @throws IllegalStateException if the simple timetable breaks a rule of the model: a bug
+     */
+    private boolean hintSimple(Model built, ScheduleProblem problem) {
+        Map<TimetableModel.Option, Set<Long>> simple = SimpleTimetable.of(problem,
+                built.timetable(), built.locks().kept());
+        CpModel copy = built.cp().getClone();
+        copy.clearObjective();
+        for (TimetableModel.Option option : built.timetable().options()) {
+            Set<Long> students = simple.getOrDefault(option, Set.of());
+            copy.addEquality(option.happens(), students.isEmpty() ? 0 : 1);
+            option.seats().forEach((id, seat) -> copy.addEquality(seat,
+                    students.contains(id) ? 1 : 0));
+        }
+        CpSolver solver = newSolver(workPerWeight, 1);
+        CpSolverStatus status = solver.solve(copy);
+        if (status == CpSolverStatus.UNKNOWN) {
+            LOG.warn("No routes for the simple timetable after {} s ({} units of work)",
+                    solver.wallTime(), solver.response().getDeterministicTime());
+            return false;
+        }
+        if (status != CpSolverStatus.OPTIMAL && status != CpSolverStatus.FEASIBLE) {
+            throw new IllegalStateException("Simple timetable broken; solver status " + status);
+        }
+        built.timetable().hintFrom(solver);
+        built.routes().hintFrom(solver);
+        return true;
     }
 
     /** The model of the problem, small enough to build. */
