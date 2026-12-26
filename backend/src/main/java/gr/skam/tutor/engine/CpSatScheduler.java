@@ -40,6 +40,10 @@ import org.slf4j.LoggerFactory;
  * week the hint halves the time of an alternative. One worker: with such a partial hint,
  * several workers crashed OR-Tools 9.15.
  *
+ * <p>The size of the model is limited before it is built, because a form anyone can fill in
+ * decides it: over the limit, lessons start on the hour only, and if they are still too many
+ * there is no build ({@link LessonOptions}).
+ *
  * <p>Stateless and safe to share between threads; every call builds its own model.
  */
 public final class CpSatScheduler implements Scheduler {
@@ -63,25 +67,31 @@ public final class CpSatScheduler implements Scheduler {
     // is enough.
     private static final int ALTERNATIVE_WORKERS = 1;
 
+    // Yes/no variables. Measured: 98,000 trips took 1.9 GB and gave a timetable; from 134,000
+    // the solver found none, and 235,000 took over 3 GB.
+    private static final long DEFAULT_MODEL_LIMIT = 100_000;
+
     private final double workPerWeight;
     private final double alternativeWorkPerWeight;
     private final double secondsPerWeight;
     private final int workers;
+    private final long modelLimit;
 
     /** Creates the scheduler with the production limits. */
     public CpSatScheduler() {
         this(DEFAULT_WORK_PER_WEIGHT, DEFAULT_ALTERNATIVE_WORK_PER_WEIGHT,
-                DEFAULT_SECONDS_PER_WEIGHT, SOLVER_WORKERS);
+                DEFAULT_SECONDS_PER_WEIGHT, SOLVER_WORKERS, DEFAULT_MODEL_LIMIT);
     }
 
     // Visible for testing: small limits, or one worker, reach the paths of a solver that runs
-    // out of work before it proves the best timetable.
+    // out of work before it proves the best timetable, and of a week with too many options.
     CpSatScheduler(double workPerWeight, double alternativeWorkPerWeight,
-            double secondsPerWeight, int workers) {
+            double secondsPerWeight, int workers, long modelLimit) {
         this.workPerWeight = workPerWeight;
         this.alternativeWorkPerWeight = alternativeWorkPerWeight;
         this.secondsPerWeight = secondsPerWeight;
         this.workers = workers;
+        this.modelLimit = modelLimit;
     }
 
     /**
@@ -95,7 +105,7 @@ public final class CpSatScheduler implements Scheduler {
     @Override
     public Schedule schedule(ScheduleProblem problem) {
         Loader.loadNativeLibraries();
-        return solve(Model.of(problem), workPerWeight, workers, false)
+        return solve(model(problem, List.of()), workPerWeight, workers, false)
                 .orElseThrow(() -> new NoScheduleFoundException(CpSolverStatus.UNKNOWN.name()));
     }
 
@@ -110,13 +120,23 @@ public final class CpSatScheduler implements Scheduler {
             throw new IllegalArgumentException("An alternative needs an earlier timetable");
         }
         Loader.loadNativeLibraries();
-        Model built = Model.of(problem);
+        Model built = model(problem, earlier);
         if (!DifferentLessons.addTo(built.cp(), built.timetable(), earlier)) {
             return Optional.empty();
         }
         EarlierTimetableHint.addTo(built.cp(), built.timetable(), earlier.getFirst());
         NoFewerLessons.addTo(built.cp(), built.timetable(), earlier.getFirst());
         return solve(built, alternativeWorkPerWeight, ALTERNATIVE_WORKERS, true);
+    }
+
+    /** The model of the problem, small enough to build. */
+    private Model model(ScheduleProblem problem, List<Schedule> earlier) {
+        LessonOptions options = LessonOptions.within(problem, earlier, modelLimit);
+        if (!options.complete()) {
+            LOG.info("Too many options of {} students for {} variables: lessons start on the "
+                    + "hour only", problem.learners().size(), modelLimit);
+        }
+        return Model.of(problem, options);
     }
 
     /**
@@ -130,7 +150,9 @@ public final class CpSatScheduler implements Scheduler {
     private Optional<Schedule> solve(Model built, double work, int solverWorkers,
             boolean mayHaveNone) {
         Optional<Schedule> best = Optional.empty();
-        boolean provenBest = true;
+        // Proven only among the lessons it was given: with some left out, there may be a better
+        // one.
+        boolean provenBest = built.complete();
         for (LinearExpr cost : built.costs().levels()) {
             built.cp().clearObjective();
             built.cp().minimize(cost);
@@ -179,16 +201,16 @@ public final class CpSatScheduler implements Scheduler {
 
     /** The model of one call: its rules, timetable, routes, costs and checked locks. */
     private record Model(CpModel cp, TimetableModel timetable, TravelRoutes routes,
-            TimetableCosts costs, LockedLessons.Outcome locks) {
+            TimetableCosts costs, LockedLessons.Outcome locks, boolean complete) {
 
-        static Model of(ScheduleProblem problem) {
+        static Model of(ScheduleProblem problem, LessonOptions options) {
             CpModel cp = new CpModel();
-            TimetableModel timetable = new TimetableModel(problem, cp);
+            TimetableModel timetable = new TimetableModel(problem, options.candidates(), cp);
             LockedLessons.Outcome locks = LockedLessons.addTo(cp, timetable, problem);
             ForbiddenTimes.addTo(cp, timetable, problem.adjustments().forbidden());
             TravelRoutes routes = TravelRoutes.of(cp, timetable, problem);
             return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes),
-                    locks);
+                    locks, options.complete());
         }
     }
 }

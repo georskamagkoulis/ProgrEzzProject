@@ -101,6 +101,20 @@ class LessonSetupServiceTest {
     }
 
     @Test
+    void theThirtyFirstSubjectIsRefusedUntilOneIsDeleted() {
+        Long first = service.addSubject(teacherId, new SubjectInput("Μάθημα 1"));
+        for (int i = 2; i <= 30; i++) {
+            service.addSubject(teacherId, new SubjectInput("Μάθημα " + i));
+        }
+
+        assertThat(problemsOf(() -> service.addSubject(teacherId, new SubjectInput("Φυσική"))))
+                .containsExactly(new DataProblem("subjects", ProblemCode.TOO_LONG));
+
+        service.deleteSubject(teacherId, first);
+        assertThat(service.addSubject(teacherId, new SubjectInput("Φυσική"))).isNotNull();
+    }
+
+    @Test
     void aSubjectWithoutStudentsCanBeDeleted() {
         Long subjectId = service.addSubject(teacherId, new SubjectInput("Φυσική"));
 

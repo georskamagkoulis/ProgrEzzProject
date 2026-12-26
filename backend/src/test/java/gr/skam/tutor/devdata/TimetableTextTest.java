@@ -32,10 +32,10 @@ class TimetableTextTest {
     }
 
     @Test
-    void saysWhenTheTimetableIsOnlyTheBestFoundInTimeOrNeedsRebuilding() {
+    void saysWhenTheTimetableIsOnlyTheBestFoundOrNeedsRebuilding() {
         Timetable broken = new Timetable(1L, List.of(), List.of(), false, true, List.of());
         assertThat(TimetableText.lines(broken))
-                .containsExactly("Timetable (best found in time, NEEDS REBUILD): lessons 0, "
+                .containsExactly("Timetable (best found, NEEDS REBUILD): lessons 0, "
                         + "subjects not fully placed 0");
     }
 }

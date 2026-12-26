@@ -24,6 +24,7 @@ class CpSatSchedulerLimitsTest {
 
     private static final long BEST_PLACEMENT_COST = 20;
     private static final double GENEROUS_SECONDS = 60.0;
+    private static final long NO_SIZE_LIMIT = Long.MAX_VALUE;
 
     private static ScheduleProblem crowdedEvening() {
         WeekWindow evening = new WeekWindow(DayOfWeek.TUESDAY, LocalTime.of(15, 0),
@@ -56,7 +57,7 @@ class CpSatSchedulerLimitsTest {
      */
     @Test
     void stoppingEarlyReturnsATimetableThatIsNotProvenBest() {
-        Schedule schedule = new CpSatScheduler(3.0, 1.0, GENEROUS_SECONDS, 1)
+        Schedule schedule = new CpSatScheduler(3.0, 1.0, GENEROUS_SECONDS, 1, NO_SIZE_LIMIT)
                 .schedule(WeekOfFortyStudents.problem());
 
         assertThat(schedule.provenBest()).isFalse();
@@ -65,7 +66,8 @@ class CpSatSchedulerLimitsTest {
 
     @Test
     void noWorkAtAllFindsNoTimetable() {
-        CpSatScheduler idle = new CpSatScheduler(0.0, 0.0, GENEROUS_SECONDS, 1);
+        CpSatScheduler idle = new CpSatScheduler(0.0, 0.0, GENEROUS_SECONDS, 1,
+                NO_SIZE_LIMIT);
 
         assertThatThrownBy(() -> idle.schedule(crowdedEvening()))
                 .isInstanceOf(NoScheduleFoundException.class)

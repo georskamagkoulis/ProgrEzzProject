@@ -45,6 +45,8 @@ public record BuildStatus(Kind kind, State state, TimetableChoices choices,
         NOT_READY,
         /** The engine found no timetable within its time limit. */
         NOTHING_FOUND,
+        /** The students, with all the hours they can make, are too many for the engine. */
+        TOO_MANY_OPTIONS,
         /**
          * The data changed while the engine ran: a new build, other locks or forbidden times,
          * or a deletion that took lessons out of the best timetable. Build again.

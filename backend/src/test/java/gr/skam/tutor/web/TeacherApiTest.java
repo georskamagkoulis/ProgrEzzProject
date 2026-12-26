@@ -3,6 +3,7 @@ package gr.skam.tutor.web;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -166,6 +167,21 @@ class TeacherApiTest {
                 () -> maria.post(STUDENTS, student).getResponse().getStatus()));
 
         assertThat(statuses).isIn(List.of(204, 400), List.of(409, 201));
+    }
+
+    /** Without the lock, all four would count 29 and be added. */
+    @Test
+    void fourSubjectsAtOnceDoNotPassTheLimitOfThirty() throws Exception {
+        for (int i = 1; i <= 29; i++) {
+            maria.addSubject("Μάθημα " + i);
+        }
+        List<Callable<Integer>> adds = Stream.of("Α", "Β", "Γ", "Δ")
+                .<Callable<Integer>>map(name -> () -> maria.post(SUBJECTS,
+                        "{\"name\": \"" + name + "\"}").getResponse().getStatus())
+                .toList();
+
+        assertThat(AtOnce.run(adds)).containsExactlyInAnyOrder(201, 400, 400, 400);
+        assertThat(maria.get(SUBJECTS)).bodyJson().extractingPath("$").asArray().hasSize(30);
     }
 
     /** Without the lock, each would delete the old week and all four would add theirs. */

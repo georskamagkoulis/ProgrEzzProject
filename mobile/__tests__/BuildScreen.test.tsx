@@ -457,6 +457,16 @@ describe("BuildScreen choices", () => {
         expect(screen.getByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
     });
 
+    it("says what to do when the students' options are too many", async () => {
+        serverRoutes({
+            [BUILD]: answer(200, status("FAILED", null, "TOO_MANY_OPTIONS")),
+            [DRAFTS]: answer(404),
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText(/πάρα πολλοί για ένα πρόγραμμα/)).toBeTruthy();
+    });
+
     it("asks once however many times the button is pressed", async () => {
         const fake = serverRoutes({
             [BUILD]: answer(200, { ...DONE, choices: { ...BUILT,

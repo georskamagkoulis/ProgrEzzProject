@@ -37,7 +37,8 @@ class CandidateGeneratorTest {
             Learner... learners) {
         TravelMatrix travel = new TravelMatrix(List.of(new RegionTrip(GALATSI, PATISIA, 15)));
         return CandidateGenerator.generate(
-                new ScheduleProblem(offered, minutes, List.of(learners), travel));
+                new ScheduleProblem(offered, minutes, List.of(learners), travel),
+                LessonStarts.ALL, Long.MAX_VALUE).orElseThrow();
     }
 
     private static List<Candidate> ofSize(List<Candidate> candidates, int groupSize) {

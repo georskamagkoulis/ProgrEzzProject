@@ -65,7 +65,8 @@ class TimetableRulesTest {
                         learner(3L, "LYK_B", 3L)),
                 THREE_REGIONS);
         CpModel model = new CpModel();
-        TimetableModel timetable = new TimetableModel(problem, model);
+        TimetableModel timetable = new TimetableModel(problem,
+                LessonOptions.within(problem, List.of(), 1_000).candidates(), model);
         TimetableModel.Option pair = timetable.options().stream()
                 .filter(option -> option.candidate().groupSize() == 2)
                 .filter(option -> option.candidate().regionId() == 3L)

@@ -220,7 +220,7 @@ class AlternativeTest {
 
     @Test
     void noAlternativeWhenTheWorkLimitEndsFirst() {
-        Scheduler noWorkForAlternatives = new CpSatScheduler(3.0, 0.0, 30.0, 1);
+        Scheduler noWorkForAlternatives = new CpSatScheduler(3.0, 0.0, 30.0, 1, 100_000);
         Schedule best = noWorkForAlternatives.schedule(threeStudents());
 
         assertThat(noWorkForAlternatives.alternative(threeStudents(), List.of(best))).isEmpty();

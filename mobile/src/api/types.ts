@@ -370,6 +370,7 @@ export type BuildState = "QUEUED" | "RUNNING" | "DONE" | "FAILED";
 export type BuildFailure =
     | "NOT_READY"
     | "NOTHING_FOUND"
+    | "TOO_MANY_OPTIONS"
     | "CHANGED_MEANWHILE"
     | "NO_BUILD"
     | "SERVER_ERROR";

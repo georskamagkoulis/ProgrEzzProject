@@ -39,6 +39,14 @@ public interface SubjectRepository extends JpaRepository<Subject, Long> {
     boolean existsByTeacherIdAndName(Long teacherId, String name);
 
     /**
+     * Counts a teacher's subjects.
+     *
+     * @param teacherId the teacher's id
+     * @return how many there are, 0 for an unknown teacher
+     */
+    long countByTeacherId(Long teacherId);
+
+    /**
      * Counts the students who take a subject.
      *
      * @param subjectId the subject's id

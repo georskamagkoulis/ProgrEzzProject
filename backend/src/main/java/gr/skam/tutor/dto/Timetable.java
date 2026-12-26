@@ -9,7 +9,8 @@ import java.util.List;
  * @param lessons the lessons in week order, Monday first
  * @param gaps the lessons that did not fit; empty when every student got every lesson
  * @param provenBest {@code true} if the solver proved no better timetable exists;
- *                   {@code false} if it stopped at its time limit with the best it found
+ *                   {@code false} if it is only the best found: at the solver's time limit, or
+ *                   without most lessons on the half hour, in a week with too many options
  * @param needsRebuild {@code true} if deleting a student or a subject after the build took a
  *                     lesson, or a student of a lesson, out of the timetable: it no longer
  *                     shows a real week, and the teacher should build again. Students who

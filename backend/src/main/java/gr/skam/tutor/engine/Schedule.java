@@ -11,8 +11,9 @@ import java.util.Objects;
  *                 every student got every lesson
  * @param score the cost under each weight
  * @param provenBest {@code true} if the solver proved, for every weight in turn, that no
- *                   better timetable exists; {@code false} if it ran out of time first and
- *                   returns the best it found
+ *                   better timetable exists; {@code false} if it ran out of time first, or
+ *                   too many options left out lessons on the half hour, and this is the best
+ *                   it found
  * @param setAsideLocks the teacher's locks this timetable does not keep, each with why, in
  *                      week order; empty when it keeps them all
  */

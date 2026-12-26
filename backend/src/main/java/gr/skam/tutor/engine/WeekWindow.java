@@ -35,6 +35,9 @@ public record WeekWindow(DayOfWeek day, LocalTime start, LocalTime end) {
      */
     static final int SLOTS_PER_START = 2;
 
+    /** Slot 0 is Monday 00:00, so a slot is on the hour when it is a multiple of this. */
+    static final int SLOTS_PER_HOUR = (int) (Duration.ofHours(1).toMinutes() / SLOT_MINUTES);
+
     private static final int SECONDS_PER_SLOT = (int) Duration.ofMinutes(SLOT_MINUTES)
             .toSeconds();
 

@@ -9,6 +9,7 @@ import gr.skam.tutor.dto.BuildStatus.Failure;
 import gr.skam.tutor.dto.BuildStatus.Kind;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.engine.NoScheduleFoundException;
+import gr.skam.tutor.engine.TooManyOptionsException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
 import gr.skam.tutor.exception.TimetablesChangedException;
@@ -115,6 +116,8 @@ class DefaultTimetableBuilds implements TimetableBuilds {
             fail(work, Failure.NOT_READY, notReady);
         } catch (NoScheduleFoundException nothing) {
             fail(work, Failure.NOTHING_FOUND, nothing);
+        } catch (TooManyOptionsException tooMany) {
+            fail(work, Failure.TOO_MANY_OPTIONS, tooMany);
         } catch (TimetablesChangedException | DataIntegrityViolationException changed) {
             // The second: a student or subject of the new timetables was deleted meanwhile.
             fail(work, Failure.CHANGED_MEANWHILE, changed);

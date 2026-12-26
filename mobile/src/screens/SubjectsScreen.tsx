@@ -42,6 +42,8 @@ export default function SubjectsScreen() {
         setDeleteError(undefined);
         try {
             await call("DELETE", `/api/subjects/${subject.id}`);
+            // There may be room for a new one now.
+            adding.forget();
             await subjects.reload();
         } catch (failure) {
             setDeleteError(inUseText(failure) ?? "Δεν σβήστηκε. Δοκίμασε ξανά.");
@@ -71,8 +73,9 @@ export default function SubjectsScreen() {
             <Section title="Νέο μάθημα" hint="Π.χ. Μαθηματικά, Αρχαία, Φυσική.">
                 <Field label="Όνομα μαθήματος" value={name} onChangeText={setName}
                     returnKeyType="done" onSubmitEditing={() => void add()}
-                    error={adding.problems.name} />
-                {adding.error !== undefined && adding.problems.name === undefined && (
+                    error={adding.problems.name ?? adding.problems.subjects} />
+                {adding.error !== undefined && adding.problems.name === undefined
+                    && adding.problems.subjects === undefined && (
                     <ErrorText>{adding.error}</ErrorText>
                 )}
                 <Button title="Πρόσθεσε" onPress={() => void add()} busy={adding.saving}

@@ -7,6 +7,7 @@ import gr.skam.tutor.dto.Alternative;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.engine.NoScheduleFoundException;
+import gr.skam.tutor.engine.TooManyOptionsException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
 import gr.skam.tutor.exception.TimetablesChangedException;
@@ -42,6 +43,7 @@ public interface ScheduleService {
      * @throws ScheduleNotReadyException if the readiness report is not clean, including for
      *         an unknown teacher
      * @throws NoScheduleFoundException if the solver found nothing within its time limit
+     * @throws TooManyOptionsException if the students' options are too many for the engine
      * @throws ResourceNotFoundException if the teacher was deleted while the engine ran
      * @throws TimetablesChangedException if the build changed after its best was saved
      * @throws DataIntegrityViolationException if a student or subject
@@ -67,6 +69,7 @@ public interface ScheduleService {
      * @throws NullPointerException if an argument is {@code null}
      * @throws ScheduleNotReadyException if the readiness report is not clean
      * @throws NoScheduleFoundException if the solver found nothing within its time limit
+     * @throws TooManyOptionsException if the students' options are too many for the engine
      * @throws ResourceNotFoundException if the teacher was deleted while the engine ran
      * @throws TimetablesChangedException if the build changed after its best was saved
      * @throws DataIntegrityViolationException if a student or subject of a new timetable
@@ -96,6 +99,7 @@ public interface ScheduleService {
      *         while the engine ran, a new build replaced the drafts or another request added
      *         an alternative; nothing is saved
      * @throws ScheduleNotReadyException if the readiness report is not clean
+     * @throws TooManyOptionsException if the students' options are too many for the engine
      * @throws DataIntegrityViolationException if a student or subject of the new timetable
      *         was deleted while the engine ran; nothing is saved
      */

@@ -16,6 +16,7 @@ import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.Trade;
 import gr.skam.tutor.engine.NoScheduleFoundException;
+import gr.skam.tutor.engine.TooManyOptionsException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
 import gr.skam.tutor.exception.TimetablesChangedException;
@@ -111,6 +112,8 @@ class DefaultTimetableBuildsTest {
         assertThat(failureOf(new ScheduleNotReadyException(MARIA))).isEqualTo(Failure.NOT_READY);
         assertThat(failureOf(new NoScheduleFoundException("UNKNOWN")))
                 .isEqualTo(Failure.NOTHING_FOUND);
+        assertThat(failureOf(new TooManyOptionsException(100, 100_000)))
+                .isEqualTo(Failure.TOO_MANY_OPTIONS);
         assertThat(failureOf(new TimetablesChangedException("new build")))
                 .isEqualTo(Failure.CHANGED_MEANWHILE);
         assertThat(failureOf(new DataIntegrityViolationException("deleted")))

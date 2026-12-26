@@ -26,10 +26,15 @@ public interface Scheduler {
      * like any others. No student has a lesson of a subject overlapping a time forbidden to
      * them for it; a lesson with no other time is left out.
      *
+     * <p>When the students could have lessons in too many ways, only lessons on the hour are
+     * tried, with those on the half hour that a preference or a lock needs; the timetable is
+     * then never {@linkplain Schedule#provenBest() proven best}.
+     *
      * @param problem the teacher's data
      * @return the timetable; the same problem always gives the same timetable
      * @throws NoScheduleFoundException if the solver found no timetable at all within its
      *         time limit, which only a very large problem can cause
+     * @throws TooManyOptionsException if even the lessons on the hour are too many
      */
     Schedule schedule(ScheduleProblem problem);
 
@@ -44,7 +49,9 @@ public interface Scheduler {
      * of the lessons, and at least three, move: a lesson stays only if all its students again
      * have a lesson of that subject starting at the same day and time. Locked lessons
      * never move, so with many of them there may be no alternative. It searches with less
-     * work than {@link #schedule}, and keeps and sets aside the same locks as it would.
+     * work than {@link #schedule}, and keeps and sets aside the same locks as it would. With
+     * too many options it tries lessons on the hour, as {@link #schedule} does, and, if there is
+     * room, at the times of the earlier timetables.
      *
      * @param problem the teacher's data, which may have changed since the earlier timetables
      *                were built (students who left are not compared)
@@ -52,6 +59,7 @@ public interface Scheduler {
      * @return the alternative; empty if none differs enough without placing fewer lessons, or
      *         if the solver found none within its work limit
      * @throws IllegalArgumentException if {@code earlier} is empty
+     * @throws TooManyOptionsException as for {@link #schedule}
      */
     Optional<Schedule> alternative(ScheduleProblem problem, List<Schedule> earlier);
 }

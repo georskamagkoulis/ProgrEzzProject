@@ -65,7 +65,8 @@ public interface LessonSetupService {
      * @param input the subject's name
      * @return the new subject's id
      * @throws ResourceNotFoundException if the teacher does not exist
-     * @throws InvalidScheduleDataException if the name is blank, too long or already used
+     * @throws InvalidScheduleDataException if the name is blank, too long or already used,
+     *         or the teacher has 30 subjects already
      */
     Long addSubject(Long teacherId, SubjectInput input);
 

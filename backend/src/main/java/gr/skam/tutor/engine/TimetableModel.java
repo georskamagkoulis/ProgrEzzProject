@@ -65,14 +65,19 @@ final class TimetableModel {
     // The options each student fits, so a student's seats are found without a full scan.
     private final Map<Long, List<Option>> optionsByLearner = new HashMap<>();
 
-    TimetableModel(ScheduleProblem problem, CpModel model) {
+    /**
+     * Adds the variables and rules to the model.
+     *
+     * @param candidates the lessons that could take place, from {@link LessonOptions}
+     */
+    TimetableModel(ScheduleProblem problem, List<Candidate> candidates, CpModel model) {
         this.model = model;
         this.sortedLearners = problem.learners().stream()
                 .sorted(Comparator.comparingLong(Learner::id))
                 .toList();
         this.learnersById = sortedLearners.stream()
                 .collect(Collectors.toMap(Learner::id, Function.identity()));
-        addLessons(CandidateGenerator.generate(problem));
+        addLessons(candidates);
         limitLessonsPerStudent();
     }
 

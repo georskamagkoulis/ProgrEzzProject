@@ -29,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class DefaultLessonSetupService implements LessonSetupService {
 
+    /** Far above a real teacher's, so that only someone flooding the application meets it. */
+    private static final int MAX_SUBJECTS = 30;
+
     private final TeacherRepository teachers;
     private final LessonDurationRepository durationRules;
     private final SubjectRepository subjectRepository;
@@ -106,13 +109,17 @@ class DefaultLessonSetupService implements LessonSetupService {
 
     @Override
     public Long addSubject(Long teacherId, SubjectInput input) {
-        Teacher teacher = Teachers.require(teachers, teacherId);
+        // Two subjects at once are counted one after the other.
+        Teacher teacher = Teachers.lock(teachers, teacherId);
         Problems problems = new Problems();
         problems.validate(validator, input);
         String name = input.name();
         if (name != null && !name.isEmpty()
                 && subjectRepository.existsByTeacherIdAndName(teacherId, name)) {
             problems.add("name", ProblemCode.DUPLICATE);
+        }
+        if (subjectRepository.countByTeacherId(teacherId) >= MAX_SUBJECTS) {
+            problems.add("subjects", ProblemCode.TOO_LONG);
         }
         problems.throwIfAny();
 

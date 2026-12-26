@@ -35,7 +35,7 @@ final class TimetableText {
     }
 
     private static String summary(Timetable timetable) {
-        String quality = (timetable.provenBest() ? "proven best" : "best found in time")
+        String quality = (timetable.provenBest() ? "proven best" : "best found")
                 + (timetable.needsRebuild() ? ", NEEDS REBUILD" : "");
         return "Timetable (" + quality + "): lessons " + timetable.lessons().size()
                 + ", subjects not fully placed " + timetable.gaps().size();
