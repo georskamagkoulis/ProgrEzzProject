@@ -26,6 +26,10 @@ public interface Scheduler {
      * like any others. No student has a lesson of a subject overlapping a time forbidden to
      * them for it; a lesson with no other time is left out.
      *
+     * <p>The teacher's wishes ({@link ScheduleProblem#wishes()}) never raise the cost of what is
+     * left out, but when not every lesson fits they may decide whose does not; and they may give
+     * a student a later choice. {@link Score#brokenWishes()} counts those not kept.
+     *
      * <p>When the students could have lessons in too many ways, only lessons on the hour are
      * tried, with those on the half hour that a preference or a lock needs; the timetable is
      * then never {@linkplain Schedule#provenBest() proven best}.
@@ -45,8 +49,9 @@ public interface Scheduler {
      * <p>Follows the rules of {@link #schedule}, and two more. It never places fewer lessons
      * than the first earlier timetable, counted on the problem as it is now: neither fewer in
      * all, nor fewer with exam-year lessons counted three times; so it can only be worse in
-     * grouping, preferred times and travel. And of every earlier timetable, at least a quarter
-     * of the lessons, and at least three, move: a lesson stays only if all its students again
+     * grouping, the teacher's wishes, preferred times and travel. And of every earlier
+     * timetable, at least a quarter of the lessons, and at least three, move: a lesson
+     * stays only if all its students again
      * have a lesson of that subject starting at the same day and time. Locked lessons
      * never move, so with many of them there may be no alternative. It searches with less
      * work than {@link #schedule}, and keeps and sets aside the same locks as it would. With

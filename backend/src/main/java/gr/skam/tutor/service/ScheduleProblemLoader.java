@@ -110,7 +110,7 @@ class ScheduleProblemLoader {
                         trip.getMinutes()))
                 .toList());
         return new ScheduleProblem(offered, minutesBySize, learners, travel, school(teacherId),
-                adjustments.load(teacherId));
+                adjustments.load(teacherId), List.of());
     }
 
     /** The school, when the teacher has school hours; the region is required with them. */

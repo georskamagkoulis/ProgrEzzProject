@@ -25,10 +25,11 @@ import java.util.Set;
  *               one
  * @param adjustments the teacher's locked lessons and forbidden times; {@link Adjustments#NONE}
  *                    for none
+ * @param wishes what the teacher would like of the timetable, in any order; empty for none
  */
 public record ScheduleProblem(List<WeekWindow> offeredHours,
         List<Integer> lessonMinutesByGroupSize, List<Learner> learners, TravelMatrix travel,
-        Optional<School> school, Adjustments adjustments) {
+        Optional<School> school, Adjustments adjustments, List<TeacherWish> wishes) {
 
     /**
      * Checks the problem as it is created and keeps unmodifiable copies of the lists.
@@ -46,13 +47,14 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
         Objects.requireNonNull(travel, "travel");
         Objects.requireNonNull(school, "school");
         Objects.requireNonNull(adjustments, "adjustments");
+        wishes = List.copyOf(wishes);
         checkLessonLengths(lessonMinutesByGroupSize);
         checkLearners(learners, travel, school);
         checkSchoolOutsideOffered(offeredHours, school);
     }
 
     /**
-     * Creates a problem with no locked lessons and no forbidden times.
+     * Creates a problem with no locked lessons, no forbidden times and no wishes.
      *
      * @param offeredHours see the record
      * @param lessonMinutesByGroupSize see the record
@@ -64,7 +66,8 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
      */
     public ScheduleProblem(List<WeekWindow> offeredHours, List<Integer> lessonMinutesByGroupSize,
             List<Learner> learners, TravelMatrix travel, Optional<School> school) {
-        this(offeredHours, lessonMinutesByGroupSize, learners, travel, school, Adjustments.NONE);
+        this(offeredHours, lessonMinutesByGroupSize, learners, travel, school, Adjustments.NONE,
+                List.of());
     }
 
     /**
@@ -91,7 +94,19 @@ public record ScheduleProblem(List<WeekWindow> offeredHours,
      */
     public ScheduleProblem withAdjustments(Adjustments adjustments) {
         return new ScheduleProblem(offeredHours, lessonMinutesByGroupSize, learners, travel,
-                school, adjustments);
+                school, adjustments, wishes);
+    }
+
+    /**
+     * The same problem with these wishes, in place of any before.
+     *
+     * @param wishes what the teacher would like
+     * @return a new problem
+     * @throws NullPointerException if {@code wishes} is or holds {@code null}
+     */
+    public ScheduleProblem withWishes(List<TeacherWish> wishes) {
+        return new ScheduleProblem(offeredHours, lessonMinutesByGroupSize, learners, travel,
+                school, adjustments, wishes);
     }
 
     /**

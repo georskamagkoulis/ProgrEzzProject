@@ -16,13 +16,17 @@ import org.slf4j.LoggerFactory;
 /**
  * Builds timetables with the OR-Tools CP-SAT solver, one weight at a time.
  *
- * <p>The weights are strictly ordered: placement, then alone or in a group, then preferred
- * times (the last year of upper high school counted more), then the teacher's travel. The
- * solver runs once per weight: it minimizes the cost of that weight, then the best value found
- * is fixed as a rule ("no worse than this") before the next weight is minimized. A lower weight
- * can therefore never be bought with a higher one, with no need for huge multipliers that slow
- * the solver. Each run starts from the previous answer (a hint), so it only has to improve on
- * it.
+ * <p>The weights are strictly ordered: placement, then alone or in a group, then the teacher's
+ * wishes, then preferred times (the last year of upper high school counted more), then the
+ * teacher's travel. The wishes come before the students' times because the choices of a student
+ * are usually on different days: after them, a wish about days could hardly ever be kept
+ * (measured on nine weeks: 34 lessons against a wish, instead of 16).
+ *
+ * <p>The solver runs once per weight: it minimizes the cost of that weight, then the best value
+ * found is fixed as a rule ("no worse than this") before the next weight is minimized. A lower
+ * weight can therefore never be bought with a higher one, with no need for huge multipliers that
+ * slow the solver. Each run starts from the previous answer (a hint), so it only has to improve
+ * on it.
  *
  * <p>Deterministic first: the solver stops on its own count of work ("deterministic time"),
  * not on the clock. Several workers search in parallel in interleaved mode, which runs them in
@@ -57,8 +61,8 @@ public final class CpSatScheduler implements Scheduler {
 
     private static final Logger LOG = LoggerFactory.getLogger(CpSatScheduler.class);
 
-    // Per weight, four weights; measured on a 40-student week, four workers prove every weight
-    // (two do not, eight are slower on few cores).
+    // Per weight: four, or five with wishes. Measured on a 40-student week, four
+    // workers prove every weight (two do not, eight are slower on few cores).
     private static final double DEFAULT_WORK_PER_WEIGHT = 3.0;
     // With one worker (see ALTERNATIVE_WORKERS), the work that finds an alternative of a
     // 40-student week: about 21 s each, the best and two alternatives about 75 s (decision Π).
@@ -177,8 +181,7 @@ public final class CpSatScheduler implements Scheduler {
         if (status != CpSolverStatus.OPTIMAL && status != CpSolverStatus.FEASIBLE) {
             throw new IllegalStateException("Simple timetable broken; solver status " + status);
         }
-        built.timetable().hintFrom(solver);
-        built.routes().hintFrom(solver);
+        built.hintFrom(solver);
         return true;
     }
 
@@ -202,16 +205,17 @@ public final class CpSatScheduler implements Scheduler {
      */
     private Optional<Schedule> solve(Model built, double work, int solverWorkers,
             boolean mayHaveNone) {
+        List<LinearExpr> weights = built.costs().levels();
         Optional<Schedule> best = Optional.empty();
         // Proven only among the lessons it was given: with some left out, there may be a better
         // one.
         boolean provenBest = built.complete();
-        for (LinearExpr cost : built.costs().levels()) {
+        for (LinearExpr cost : weights) {
             built.cp().clearObjective();
             built.cp().minimize(cost);
             CpSolver solver = newSolver(work, solverWorkers);
             CpSolverStatus status = solver.solve(built.cp());
-            warnIfClockStopped(solver, status, built.costs().levels().indexOf(cost) + 1);
+            warnIfClockStopped(solver, status, weights.indexOf(cost) + 1);
             if (status == CpSolverStatus.UNKNOWN) {
                 // Out of time before any answer at this weight: keep the weights above it.
                 return best.map(found -> withProvenBest(found, false));
@@ -226,8 +230,7 @@ public final class CpSatScheduler implements Scheduler {
             }
             provenBest &= status == CpSolverStatus.OPTIMAL;
             built.cp().addLessOrEqual(cost, solver.value(cost));
-            built.timetable().hintFrom(solver);
-            built.routes().hintFrom(solver);
+            built.hintFrom(solver);
             best = Optional.of(TimetableReader.read(built.timetable(), solver,
                     built.costs().scoreFrom(solver), provenBest, built.locks()));
         }
@@ -238,7 +241,7 @@ public final class CpSatScheduler implements Scheduler {
     private void warnIfClockStopped(CpSolver solver, CpSolverStatus status, int weight) {
         if (status != CpSolverStatus.OPTIMAL && solver.wallTime() >= secondsPerWeight) {
             LOG.warn("Clock safety net reached after {} s ({} units of work, status {}) on the "
-                    + "weight {} of 4; this timetable may differ from run to run",
+                    + "weight {}; this timetable may differ from run to run",
                     solver.wallTime(), solver.response().getDeterministicTime(), status, weight);
         }
     }
@@ -254,7 +257,8 @@ public final class CpSatScheduler implements Scheduler {
 
     /** The model of one call: its rules, timetable, routes, costs and checked locks. */
     private record Model(CpModel cp, TimetableModel timetable, TravelRoutes routes,
-            TimetableCosts costs, LockedLessons.Outcome locks, boolean complete) {
+            BrokenWishes wishes, TimetableCosts costs, LockedLessons.Outcome locks,
+            boolean complete) {
 
         static Model of(ScheduleProblem problem, LessonOptions options) {
             CpModel cp = new CpModel();
@@ -262,8 +266,16 @@ public final class CpSatScheduler implements Scheduler {
             LockedLessons.Outcome locks = LockedLessons.addTo(cp, timetable, problem);
             ForbiddenTimes.addTo(cp, timetable, problem.adjustments().forbidden());
             TravelRoutes routes = TravelRoutes.of(cp, timetable, problem);
-            return new Model(cp, timetable, routes, new TimetableCosts(timetable, routes),
-                    locks, options.complete());
+            BrokenWishes wishes = new BrokenWishes(cp, timetable, problem.wishes());
+            return new Model(cp, timetable, routes, wishes, new TimetableCosts(timetable, routes,
+                    wishes, !problem.wishes().isEmpty()), locks, options.complete());
+        }
+
+        /** Suggests the solver's whole answer as the starting point of the next solve. */
+        void hintFrom(CpSolver solver) {
+            timetable.hintFrom(solver);
+            routes.hintFrom(solver);
+            wishes.hintFrom(solver);
         }
     }
 }
