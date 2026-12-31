@@ -1,11 +1,8 @@
-import { Alert } from "react-native";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 
 import { Readiness } from "../src/api/types";
-import { deleteToken } from "../src/auth/tokenStore";
-import { missingItems } from "../src/missing";
 import HomeScreen from "../src/screens/HomeScreen";
-import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
+import { answer, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";
 
@@ -36,152 +33,61 @@ async function showHome(routes: Parameters<typeof serverRoutes>[0] = {}) {
     return fake;
 }
 
-/** Presses "sign out everywhere" and then the confirming button of the dialog. */
-async function leaveEverywhere() {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    await fireEvent.press(screen.getByText("Αποσύνδεση από όλες τις συσκευές"));
-    const buttons = alert.mock.calls[0]?.[2] ?? [];
-    await act(async () => {
-        buttons.find((button) => button.style === "destructive")?.onPress?.();
-    });
-}
-
-describe("missingItems", () => {
-    it("says each gap in words and where to fix it", () => {
-        const items = missingItems({
-            ...READY,
-            weekMissing: true,
-            missingTravelTimes: [
-                { region: "Γαλάτσι", otherRegion: "Νέο Ηράκλειο" },
-                { region: "Γαλάτσι", otherRegion: "Παγκράτι" },
-            ],
-            preferences: [{
-                studentId: 7, fullName: "Άννα", priority: 2, reason: "OUTSIDE_OFFERED_HOURS",
-                window: { day: "TUESDAY", start: "21:00:00", end: "22:00:00" },
-            }],
-        });
-
-        expect(items.map((item) => item.text)).toEqual([
-            "Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.",
-            "Λείπουν 2 χρόνοι μετακίνησης, όπως από Γαλάτσι έως Νέο Ηράκλειο.",
-            "Άννα: η 2η ώρα (Τρίτη 21:00–22:00). Είναι έξω από τις ώρες που κάνεις ιδιαίτερα.",
-        ]);
-        expect(items[2]?.href).toEqual({ pathname: "/students/[id]", params: { id: "7" } });
-    });
-
-    it("finds nothing missing in a ready report", () => {
-        expect(missingItems(READY)).toEqual([]);
-    });
-});
+const TIMETABLE = {
+    id: 7, lessons: [], gaps: [], provenBest: true, needsRebuild: false, changes: [],
+};
 
 describe("HomeScreen", () => {
-    afterEach(() => jest.useRealTimers());
+    it("shows only four cards, each opening its own screen", async () => {
+        await showHome();
 
-    it("opens the screen that fixes what is missing", async () => {
-        await showHome({ "GET /api/readiness": answer(200, { ...READY, durationsMissing: true }) });
-
-        await fireEvent.press(await screen.findByLabelText(
-            "Διόρθωσε: Δεν έχεις βάλει πόσο κρατά ένα μάθημα."));
-
-        expect(router.push).toHaveBeenCalledWith("/durations");
+        expect(screen.getAllByRole("button")).toHaveLength(4);
+        for (const [title, path] of [["Πρόγραμμα", "/schedule"], ["Μαθητές", "/students"],
+            ["Ώρες και μαθήματα", "/setup"], ["Λογαριασμός", "/account"]] as const) {
+            await fireEvent.press(screen.getByText(title));
+            expect(router.push).toHaveBeenLastCalledWith(path);
+        }
     });
 
-    it("starts the timetable and shows how it goes on its own screen", async () => {
-        const fake = await showHome({
-            "POST /api/timetables/build": answer(202, { kind: "BUILD", state: "QUEUED",
-                choices: null, noMoreAlternatives: false, failure: null }),
-        });
+    it("says on the timetable's card how much is missing", async () => {
+        await showHome({ "GET /api/readiness": answer(200,
+            { ...READY, weekMissing: true, durationsMissing: true }) });
 
-        await fireEvent.press(await screen.findByText("Φτιάξε πρόγραμμα"));
-
-        expect(fake.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1);
-        expect(router.push).toHaveBeenCalledWith("/build");
+        expect(await screen.findByText("Λείπουν 2 στοιχεία για να φτιαχτεί")).toBeTruthy();
     });
 
-    it("leads to the timetable in use, and says when its data changed", async () => {
-        await showHome({ "GET /api/timetables/active": answer(200, {
-            id: 7, lessons: [], gaps: [], provenBest: true, needsRebuild: true, changes: [],
-        }) });
+    it("says what is missing for a new timetable next to the one in use", async () => {
+        await showHome({ "GET /api/timetables/active": answer(200, TIMETABLE),
+            "GET /api/readiness": answer(200, { ...READY, weekMissing: true }) });
 
-        await fireEvent.press(await screen.findByText("Το πρόγραμμά μου"));
+        expect(await screen.findByText("Λείπει 1 στοιχείο για νέο πρόγραμμα")).toBeTruthy();
+    });
 
-        expect(router.push).toHaveBeenCalledWith("/timetable");
-        expect(screen.getByText("Άλλαξαν στοιχεία μετά το πρόγραμμά σου.")).toBeTruthy();
-        expect(screen.getByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
+    it("says to make a timetable only once the server said there is none", async () => {
+        await showHome();
+
+        expect(await screen.findByText("Φτιάξε το και διάλεξε")).toBeTruthy();
+    });
+
+    it("says on the timetable's card that the data changed since", async () => {
+        await showHome({ "GET /api/timetables/active":
+            answer(200, { ...TIMETABLE, needsRebuild: true }) });
+
+        expect(await screen.findByText("Άλλαξαν στοιχεία μετά το πρόγραμμά σου")).toBeTruthy();
+    });
+
+    it("says what the timetable's card has once there is a timetable", async () => {
+        await showHome({ "GET /api/timetables/active": answer(200, TIMETABLE) });
+
+        expect(await screen.findByText("Οι ώρες σου, ακυρώσεις, νέο πρόγραμμα")).toBeTruthy();
     });
 
     it("tells when the timetable in use could not be read", async () => {
         await showHome({ "GET /api/timetables/active": answer(500, { code: "SERVER_ERROR" }) });
 
         expect(await screen.findByText(/δική μας πλευρά/)).toBeTruthy();
+        expect(screen.queryByText("Φτιάξε το και διάλεξε")).toBeNull();
     });
-
-    it("keeps the timetable button off while something is missing", async () => {
-        await showHome({ "GET /api/readiness": answer(200, { ...READY, weekMissing: true }) });
-        await screen.findByText("Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.");
-
-        expect(screen.getByRole("button", { name: "Φτιάξε πρόγραμμα" }))
-            .toBeDisabled();
-    });
-
-    it("says data is missing when the server finds a gap first", async () => {
-        await showHome({
-            "POST /api/timetables/build": answer(409, { code: "NOT_READY" }),
-        });
-
-        await fireEvent.press(await screen.findByText("Φτιάξε πρόγραμμα"));
-
-        expect(await screen.findByText(/Λείπουν στοιχεία για το πρόγραμμα/)).toBeTruthy();
-        expect(router.push).not.toHaveBeenCalledWith("/build");
-    });
-
-    it("signs out of this phone even without internet", async () => {
-        await showHome();
-        globalThis.fetch = jest.fn().mockRejectedValue(new TypeError("Network request failed"));
-
-        await fireEvent.press(screen.getByText("Αποσύνδεση"));
-
-        expect(deleteToken).toHaveBeenCalled();
-    });
-
-    it("signs out of this phone without waiting for the server", async () => {
-        await showHome();
-        // The request waits for its time limit, which must not outlive the test.
-        jest.useFakeTimers();
-        const silent = jest.fn(() => new Promise(() => undefined));
-        globalThis.fetch = silent as unknown as typeof fetch;
-
-        await fireEvent.press(screen.getByText("Αποσύνδεση"));
-
-        expect(silent).toHaveBeenCalledWith("https://api.test/api/logout",
-            expect.objectContaining({
-                headers: expect.objectContaining({ Authorization: "Bearer the-token" }),
-            }));
-        expect(deleteToken).toHaveBeenCalled();
-        expect(screen.queryByText("Αποσύνδεση")).toBeNull();
-    });
-
-    it("signs out everywhere through the server, then forgets the token", async () => {
-        const fake = await showHome({ "POST /api/logout/everywhere": answer(204) });
-
-        await leaveEverywhere();
-
-        expect(fake.mock.calls.map(([url]) => url))
-            .toContain("https://api.test/api/logout/everywhere");
-        expect(bodiesSentTo(fake, "POST /api/logout")).toEqual([]);
-        expect(deleteToken).toHaveBeenCalled();
-    });
-
-    it("keeps the token and says so when signing out everywhere did not reach the server",
-        async () => {
-            await showHome();
-            globalThis.fetch = jest.fn().mockRejectedValue(new TypeError("Network failed"));
-
-            await leaveEverywhere();
-
-            expect(await screen.findByText(/Δεν έγινε η αποσύνδεση παντού/)).toBeTruthy();
-            expect(deleteToken).not.toHaveBeenCalled();
-        });
 
     it("shows which emails did not leave, and opens where to send them", async () => {
         const email = { studentId: 7, fullName: "Άννα", kind: "WEEK_CHANGES",

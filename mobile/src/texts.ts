@@ -156,7 +156,7 @@ export function failureText(error: unknown): string {
 
 /** Why a build ended without finishing, and what the teacher can do. */
 export const BUILD_FAILURES: Record<BuildFailure, string> = {
-    NOT_READY: "Λείπουν στοιχεία για το πρόγραμμα. Δες τι λείπει στην αρχική.",
+    NOT_READY: "Λείπουν στοιχεία για το πρόγραμμα. Η οθόνη «Πρόγραμμα» λέει τι λείπει.",
     NOTHING_FOUND: "Δεν βρέθηκε πρόγραμμα στον χρόνο που έχει ο υπολογισμός. Αν αλλάξεις "
         + "κάτι, όπως ώρες ή μαθητές, φτιάξ' το ξανά.",
     TOO_MANY_OPTIONS: "Οι μαθητές και οι ώρες τους είναι πάρα πολλοί για ένα πρόγραμμα. Δες "

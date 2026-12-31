@@ -201,7 +201,9 @@ function StudentEditor({ studentId, subjects, regions, saved, emailConfirmed }: 
                 onChange={(regionId) => change({ regionId })} error={problems.regionId} />
             <Section title="Μαθήματα">
                 {subjects.length === 0 && (
-                    <Paragraph>Βάλε πρώτα τα μαθήματά σου, από την αρχική οθόνη.</Paragraph>
+                    <Paragraph>
+                        Βάλε πρώτα τα μαθήματά σου, από την αρχική, στο «Ώρες και μαθήματα».
+                    </Paragraph>
                 )}
                 {subjects.map((subject) => {
                     const index = student.enrollments.findIndex((it) => it.subjectId === subject.id);

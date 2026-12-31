@@ -13,6 +13,9 @@ export default function TeacherLayout() {
             contentStyle: { backgroundColor: colors.background },
         }}>
             <Stack.Screen name="index" options={{ title: "Πρόγραμμα ιδιαιτέρων" }} />
+            <Stack.Screen name="schedule" options={{ title: "Πρόγραμμα" }} />
+            <Stack.Screen name="setup" options={{ title: "Ώρες και μαθήματα" }} />
+            <Stack.Screen name="account" options={{ title: "Λογαριασμός" }} />
             <Stack.Screen name="week" options={{ title: "Οι ώρες μου" }} />
             <Stack.Screen name="durations" options={{ title: "Διάρκεια μαθημάτων" }} />
             <Stack.Screen name="subjects" options={{ title: "Μαθήματα" }} />

@@ -3,10 +3,13 @@ import { router } from "expo-router";
 import { useLoadOnFocus } from "../api/hooks";
 import { StudentSummary } from "../api/types";
 import { GRADE_NAMES } from "../texts";
-import { Button, ErrorText, Loading, Paragraph, Screen } from "../ui/components";
+import { Button, Card, ErrorText, Loading, Paragraph, Screen } from "../ui/components";
 import { ListRow } from "../ui/inputs";
 
-/** Every student, by name; the list is read again on return from a student's screen. */
+/**
+ * The form for the students, and every student by name; the list is read again on return from
+ * a student's screen.
+ */
 export default function StudentsScreen() {
     const students = useLoadOnFocus<StudentSummary[]>("/api/students");
     if (students.data === undefined) {
@@ -19,10 +22,8 @@ export default function StudentsScreen() {
             <Button title="Νέος μαθητής" onPress={() => router.push({
                 pathname: "/students/[id]", params: { id: "new" },
             })} />
-            {students.data.length > 1 && (
-                <Button title="Σβήσε πολλούς" secondary
-                    onPress={() => router.push("/students/delete")} />
-            )}
+            <Card title="Φόρμα για μαθητές" details="Στείλε το link, να γράψουν μόνοι τους"
+                onPress={() => router.push("/form-link")} />
             {students.data.length === 0 && (
                 <Paragraph>
                     Δεν έχεις ακόμα μαθητές. Στείλε τους τη φόρμα, ή πρόσθεσέ τους εδώ.
@@ -40,6 +41,10 @@ export default function StudentsScreen() {
                     )}
                 </ListRow>
             ))}
+            {students.data.length > 1 && (
+                <Button title="Σβήσε πολλούς" secondary
+                    onPress={() => router.push("/students/delete")} />
+            )}
         </Screen>
     );
 }

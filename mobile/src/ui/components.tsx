@@ -88,6 +88,33 @@ export function Button({ title, label = title, onPress, busy = false, disabled =
 }
 
 /**
+ * A card that opens a screen, pressed anywhere on it: what is behind it, and one line about it.
+ * attention colours it, when that line asks the teacher to do something.
+ */
+export function Card({ title, details, onPress, attention = false }: {
+    title: string;
+    details: string;
+    onPress: () => void;
+    attention?: boolean;
+}) {
+    return (
+        <Pressable onPress={onPress} accessibilityRole="button"
+            accessibilityLabel={`${title}. ${details}`}
+            style={({ pressed }) => [
+                styles.card, attention && styles.attention, pressed && styles.pressed,
+            ]}>
+            <View style={styles.cardText}>
+                <Text style={styles.cardTitle}>{title}</Text>
+                <Text style={[styles.cardDetails, attention && styles.attentionText]}>
+                    {details}
+                </Text>
+            </View>
+            <Text style={styles.arrow}>›</Text>
+        </Pressable>
+    );
+}
+
+/**
  * What a screen shows until its data arrives: a spinner, or what went wrong with a button to
  * try again.
  */
@@ -150,4 +177,15 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.8 },
     buttonText: { fontSize: sizes.text, fontWeight: "700", color: colors.onPrimary },
     secondaryText: { color: colors.primary },
+    card: {
+        minHeight: sizes.touch * 1.5, flexDirection: "row", alignItems: "center", gap: 12,
+        padding: sizes.gap, borderRadius: sizes.radius, borderWidth: 1,
+        borderColor: colors.border, backgroundColor: "#ffffff",
+    },
+    attention: { backgroundColor: colors.accent, borderColor: colors.primary },
+    cardText: { flex: 1, gap: 4 },
+    cardTitle: { fontSize: sizes.text + 4, fontWeight: "700", color: colors.text },
+    cardDetails: { fontSize: sizes.text - 2, color: colors.muted },
+    attentionText: { color: colors.text },
+    arrow: { fontSize: 28, color: colors.muted },
 });
