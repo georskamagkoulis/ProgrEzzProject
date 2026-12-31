@@ -72,6 +72,7 @@ class DefaultReadinessService implements ReadinessService {
         boolean schoolRegionMissing = !weeks.schoolHours(teacherId).isEmpty()
                 && weeks.schoolRegion(teacherId).isEmpty();
         return new ReadinessReport(offered.isEmpty(), shortest.isEmpty(), schoolRegionMissing,
+                travelGaps.regionsMissing(teacherId),
                 preferenceIssues(counted, offered, shortest),
                 missingTravelTimes);
     }

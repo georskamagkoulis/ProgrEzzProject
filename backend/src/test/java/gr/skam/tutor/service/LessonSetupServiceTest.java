@@ -46,7 +46,7 @@ class LessonSetupServiceTest {
 
     @BeforeEach
     void createTeacher() {
-        teacherId = teachers.register(new TeacherInput("Μαρία", "maria@example.gr"));
+        teacherId = fixtures.teacher("maria@example.gr");
     }
 
     private List<Integer> savedMinutes() {

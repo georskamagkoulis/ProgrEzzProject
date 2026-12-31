@@ -14,7 +14,6 @@ import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.DataProblem;
 import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.exception.ResourceNotFoundException;
-import gr.skam.tutor.repository.RegionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -30,11 +29,11 @@ class WeekServiceTest {
 
     private final WeekService service;
     private final TeacherService teachers;
-    private final RegionRepository regions;
+    private final RegionFixtures regions;
 
     private Long teacherId;
 
-    WeekServiceTest(WeekService service, TeacherService teachers, RegionRepository regions) {
+    WeekServiceTest(WeekService service, TeacherService teachers, RegionFixtures regions) {
         this.service = service;
         this.teachers = teachers;
         this.regions = regions;
@@ -43,10 +42,11 @@ class WeekServiceTest {
     @BeforeEach
     void createTeacher() {
         teacherId = teachers.register(new TeacherInput("Μαρία", "maria@example.gr"));
+        regions.chooseAllReady(teacherId);
     }
 
     private Long regionId(String name) {
-        return regions.findByName(name).orElseThrow().getId();
+        return regions.id(name);
     }
 
     private static WindowInput window(DayOfWeek day, String start, String end) {

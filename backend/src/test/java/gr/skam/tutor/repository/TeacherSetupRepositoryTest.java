@@ -110,11 +110,9 @@ class TeacherSetupRepositoryTest {
                 });
     }
 
-    // Only completeness is checked: where accented names such as "Άγιος" sort depends on the
-    // database collation, which differs between H2 and PostgreSQL.
     @Test
     void regionListIsSeeded() {
-        List<Region> all = regions.findAllByOrderByNameAsc();
+        List<Region> all = regions.findReady();
 
         assertThat(all).hasSize(25).extracting(Region::getName)
                 .contains("Γαλάτσι", "Άγιος Δημήτριος", "Νέο Ηράκλειο");

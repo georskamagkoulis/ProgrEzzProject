@@ -188,7 +188,7 @@ class DefaultTimetableBuildsTest {
 
         @Override
         public ReadinessReport check(Long teacherId) {
-            return new ReadinessReport(!ready, false, false, List.of(), List.of());
+            return new ReadinessReport(!ready, false, false, false, List.of(), List.of());
         }
 
         @Override

@@ -12,6 +12,7 @@ import gr.skam.tutor.dto.RegionPair;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.TravelTime;
 import gr.skam.tutor.repository.ActiveTimetableRepository;
+import gr.skam.tutor.repository.TeacherRegionRepository;
 import gr.skam.tutor.repository.TravelTimeRepository;
 import org.springframework.stereotype.Component;
 
@@ -24,14 +25,21 @@ import org.springframework.stereotype.Component;
 class TravelGaps {
 
     private final WeekService weeks;
+    private final TeacherRegionRepository regions;
     private final TravelTimeRepository travelTimes;
     private final ActiveTimetableRepository activeTimetables;
 
-    TravelGaps(WeekService weeks, TravelTimeRepository travelTimes,
-            ActiveTimetableRepository activeTimetables) {
+    TravelGaps(WeekService weeks, TeacherRegionRepository regions,
+            TravelTimeRepository travelTimes, ActiveTimetableRepository activeTimetables) {
         this.weeks = weeks;
+        this.regions = regions;
         this.travelTimes = travelTimes;
         this.activeTimetables = activeTimetables;
+    }
+
+    /** Whether the teacher has not chosen any region to work in. */
+    boolean regionsMissing(Long teacherId) {
+        return !regions.existsByTeacherId(teacherId);
     }
 
     /**

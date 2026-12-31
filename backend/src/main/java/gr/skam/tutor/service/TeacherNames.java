@@ -24,7 +24,8 @@ class TeacherNames {
     }
 
     /**
-     * Reads the names of a teacher's students and subjects, and of every region.
+     * Reads the names of a teacher's students and subjects, and of the regions the
+     * teacher may see.
      *
      * @param teacherId the teacher
      * @return the names; empty for the students and subjects of an unknown teacher
@@ -35,7 +36,7 @@ class TeacherNames {
                         .collect(Collectors.toMap(StudentSummary::id, StudentSummary::fullName)),
                 subjects.findByTeacherIdOrderByNameAsc(teacherId).stream()
                         .collect(Collectors.toMap(Subject::getId, Subject::getName)),
-                regions.findAllByOrderByNameAsc().stream()
+                regions.findVisibleTo(teacherId).stream()
                         .collect(Collectors.toMap(Region::getId, Region::getName)));
     }
 }

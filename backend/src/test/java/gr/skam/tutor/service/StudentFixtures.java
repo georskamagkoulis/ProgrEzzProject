@@ -14,7 +14,6 @@ import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.dto.WindowInput;
 import gr.skam.tutor.entity.Grade;
 import gr.skam.tutor.entity.GroupPreference;
-import gr.skam.tutor.repository.RegionRepository;
 import org.springframework.boot.test.context.TestComponent;
 
 /**
@@ -29,11 +28,11 @@ class StudentFixtures {
     private final StudentService students;
     private final WeekService weeks;
     private final LessonSetupService lessons;
-    private final RegionRepository regions;
+    private final RegionFixtures regions;
     private final TeacherService teachers;
 
     StudentFixtures(StudentService students, WeekService weeks, LessonSetupService lessons,
-            RegionRepository regions, TeacherService teachers) {
+            RegionFixtures regions, TeacherService teachers) {
         this.teachers = teachers;
         this.students = students;
         this.weeks = weeks;
@@ -69,13 +68,15 @@ class StudentFixtures {
         return lessons.addSubject(teacherId, new SubjectInput(name));
     }
 
-    /** Registers a teacher with a fixed name and the given email. */
+    /** Registers a teacher with a fixed name, who works in every ready region. */
     Long teacher(String email) {
-        return teachers.register(new TeacherInput("Μαρία", email));
+        Long teacherId = teachers.register(new TeacherInput("Μαρία", email));
+        regions.chooseAllReady(teacherId);
+        return teacherId;
     }
 
     Long regionId(String name) {
-        return regions.findByName(name).orElseThrow().getId();
+        return regions.id(name);
     }
 
     /** A valid student in Γαλάτσι who takes one subject and wants Tuesday 16:00 to 18:00. */

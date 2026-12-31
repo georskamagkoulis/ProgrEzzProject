@@ -42,6 +42,10 @@ class TimetableSteps {
         timetables.activate(teacherId, build(teacherId).best().id());
     }
 
+    void activate(Long teacherId, Long timetableId) {
+        timetables.activate(teacherId, timetableId);
+    }
+
     Timetable active(Long teacherId) {
         return timetables.active(teacherId).orElseThrow();
     }

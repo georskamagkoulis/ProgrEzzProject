@@ -16,6 +16,7 @@ import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.entity.WindowKind;
 import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.repository.RegionRepository;
+import gr.skam.tutor.repository.TeacherRegionRepository;
 import gr.skam.tutor.repository.TeacherRepository;
 import gr.skam.tutor.repository.TeacherTimeWindowRepository;
 import jakarta.validation.Validator;
@@ -29,13 +30,16 @@ class DefaultWeekService implements WeekService {
     private final TeacherRepository teachers;
     private final TeacherTimeWindowRepository windows;
     private final RegionRepository regions;
+    private final TeacherRegionRepository choices;
     private final Validator validator;
 
     DefaultWeekService(TeacherRepository teachers, TeacherTimeWindowRepository windows,
-            RegionRepository regions, Validator validator) {
+            RegionRepository regions, TeacherRegionRepository choices,
+            Validator validator) {
         this.teachers = teachers;
         this.windows = windows;
         this.regions = regions;
+        this.choices = choices;
         this.validator = validator;
     }
 
@@ -54,7 +58,7 @@ class DefaultWeekService implements WeekService {
         flagMakeupOverlaps(problems, makeup, work.values(), ProblemCode.MAKEUP_OVERLAPS_WORK);
         flagMakeupOverlaps(problems, makeup, blocked.values(),
                 ProblemCode.MAKEUP_OVERLAPS_BLOCKED);
-        Optional<Long> schoolRegionId = checkedSchoolRegion(problems, input);
+        Optional<Long> schoolRegionId = checkedSchoolRegion(problems, teacherId, input);
         problems.throwIfAny();
 
         windows.deleteByTeacherId(teacherId);
@@ -115,14 +119,15 @@ class DefaultWeekService implements WeekService {
     }
 
     /** The school's region, required and checked only when there are school hours. */
-    private Optional<Long> checkedSchoolRegion(Problems problems, WeekInput input) {
+    private Optional<Long> checkedSchoolRegion(Problems problems, Long teacherId,
+            WeekInput input) {
         if (input.blocked().isEmpty()) {
             return Optional.empty();
         }
         Long regionId = input.schoolRegionId();
         if (regionId == null) {
             problems.add("schoolRegionId", ProblemCode.REQUIRED);
-        } else if (!regions.existsById(regionId)) {
+        } else if (!choices.existsByTeacherIdAndRegionId(teacherId, regionId)) {
             problems.add("schoolRegionId", ProblemCode.UNKNOWN_REGION);
         }
         return Optional.ofNullable(regionId);

@@ -32,4 +32,17 @@ public interface TravelTimeRepository extends JpaRepository<TravelTime, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from TravelTime t where t.teacher.id = :teacherId")
     void deleteByTeacherId(@Param("teacherId") Long teacherId);
+
+    /**
+     * Deletes the travel times of one teacher from and to a region. Clears the persistence
+     * context, as {@link #deleteByTeacherId}.
+     *
+     * @param teacherId the teacher's id
+     * @param regionId the region's id
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from TravelTime t where t.teacher.id = :teacherId "
+            + "and (t.fromRegion.id = :regionId or t.toRegion.id = :regionId)")
+    void deleteByTeacherIdAndRegionId(@Param("teacherId") Long teacherId,
+            @Param("regionId") Long regionId);
 }

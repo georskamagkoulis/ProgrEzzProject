@@ -24,4 +24,14 @@ final class GreekOrder {
         Collator collator = Collator.getInstance(GREEK);
         return collator::compare;
     }
+
+    /**
+     * Returns a new comparator that finds two names equal when only accents, capitals, spaces
+     * or dashes differ: Νέα Ιωνία and ΝΕΑ ΙΩΝΙΑ.
+     */
+    static Comparator<String> sameLetters() {
+        Collator collator = Collator.getInstance(GREEK);
+        collator.setStrength(Collator.PRIMARY);
+        return collator::compare;
+    }
 }

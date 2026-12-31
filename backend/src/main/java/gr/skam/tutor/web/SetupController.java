@@ -1,10 +1,7 @@
 package gr.skam.tutor.web;
 
-import java.util.List;
-
 import gr.skam.tutor.dto.DurationsInput;
 import gr.skam.tutor.dto.ReadinessReport;
-import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.SignedInTeacher;
 import gr.skam.tutor.dto.TravelTimesInput;
 import gr.skam.tutor.dto.WeekInput;
@@ -76,11 +73,6 @@ class SetupController {
     void replaceTravelTimes(@AuthenticationPrincipal SignedInTeacher teacher,
             @RequestBody TravelTimesInput input) {
         travel.replaceTravelTimes(teacher.teacherId(), input);
-    }
-
-    @GetMapping("/regions")
-    List<RegionOption> regions() {
-        return travel.regions();
     }
 
     /** What is still missing before a timetable can be made. */

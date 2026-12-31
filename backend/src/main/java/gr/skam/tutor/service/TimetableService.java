@@ -12,7 +12,8 @@ public interface TimetableService {
     /**
      * Makes one of the teacher's saved timetables the one used for the year, in place of the
      * earlier choice. The earlier active timetable becomes a draft, deleted at the next build,
-     * and the changes confirmed for single weeks of it are lost.
+     * and the changes confirmed for single weeks of it are lost. A region of its lessons that
+     * the teacher removed meanwhile is one of theirs again.
      *
      * @param teacherId the teacher; must not be {@code null}
      * @param timetableId a draft or the active timetable; choosing the active one again

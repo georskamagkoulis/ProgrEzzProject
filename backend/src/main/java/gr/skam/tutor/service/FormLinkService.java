@@ -1,6 +1,7 @@
 package gr.skam.tutor.service;
 
 import gr.skam.tutor.dto.FormLink;
+import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 
 /**
@@ -26,6 +27,7 @@ public interface FormLinkService {
      * @param open whether students can fill it in from now on
      * @return the link
      * @throws ResourceNotFoundException if the teacher does not exist
+     * @throws InvalidScheduleDataException if it would open without any region to choose from
      */
     FormLink accept(Long teacherId, boolean open);
 

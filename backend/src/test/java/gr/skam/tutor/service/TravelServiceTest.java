@@ -3,7 +3,6 @@ package gr.skam.tutor.service;
 import java.util.ArrayList;
 import java.util.List;
 
-import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.TravelTimeInput;
 import gr.skam.tutor.dto.TravelTimesInput;
 import gr.skam.tutor.exception.DataProblem;
@@ -41,15 +40,6 @@ class TravelServiceTest {
 
     private TravelTimeInput travel(String one, String other, int minutes) {
         return new TravelTimeInput(fixtures.regionId(one), fixtures.regionId(other), minutes);
-    }
-
-    @Test
-    void regionsComeInGreekAlphabeticalOrder() {
-        List<String> names = service.regions().stream().map(RegionOption::name).toList();
-
-        assertThat(names).hasSize(25)
-                .startsWith("Αγία Παρασκευή", "Άγιος Δημήτριος", "Αμπελόκηποι")
-                .endsWith("Χαλάνδρι", "Ψυχικό");
     }
 
     @Test

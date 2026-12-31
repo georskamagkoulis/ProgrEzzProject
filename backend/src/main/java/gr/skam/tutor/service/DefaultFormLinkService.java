@@ -4,7 +4,9 @@ import java.util.Objects;
 
 import gr.skam.tutor.dto.FormLink;
 import gr.skam.tutor.entity.StudentForm;
+import gr.skam.tutor.exception.ProblemCode;
 import gr.skam.tutor.repository.StudentFormRepository;
+import gr.skam.tutor.repository.TeacherRegionRepository;
 import gr.skam.tutor.repository.TeacherRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +17,14 @@ class DefaultFormLinkService implements FormLinkService {
 
     private final TeacherRepository teachers;
     private final StudentFormRepository forms;
+    private final TeacherRegionRepository regions;
     private final Secrets secrets;
 
     DefaultFormLinkService(TeacherRepository teachers, StudentFormRepository forms,
-            Secrets secrets) {
+            TeacherRegionRepository regions, Secrets secrets) {
         this.teachers = teachers;
         this.forms = forms;
+        this.regions = regions;
         this.secrets = secrets;
     }
 
@@ -36,6 +40,12 @@ class DefaultFormLinkService implements FormLinkService {
     @Override
     public FormLink accept(Long teacherId, boolean open) {
         StudentForm form = lockedForm(teacherId);
+        if (open && !regions.existsByTeacherId(teacherId)) {
+            // No student could fill it in: the region is required.
+            Problems problems = new Problems();
+            problems.add("regions", ProblemCode.REQUIRED);
+            problems.throwIfAny();
+        }
         form.accept(open);
         return view(form);
     }

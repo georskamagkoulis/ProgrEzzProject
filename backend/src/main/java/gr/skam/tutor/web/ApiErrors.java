@@ -11,7 +11,6 @@ import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.RebuildNeededException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import gr.skam.tutor.exception.ScheduleNotReadyException;
-import gr.skam.tutor.exception.SubjectInUseException;
 import gr.skam.tutor.exception.TimetablesChangedException;
 import gr.skam.tutor.exception.WeekChangedException;
 import jakarta.validation.ConstraintViolation;
@@ -66,13 +65,6 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     ProblemDetail notFound(ResourceNotFoundException missing) {
         LOG.debug("Refused: {}", missing.getMessage());
         return problem(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND);
-    }
-
-    @ExceptionHandler
-    ProblemDetail subjectInUse(SubjectInUseException inUse) {
-        ProblemDetail answer = problem(HttpStatus.CONFLICT, ErrorCode.SUBJECT_IN_USE);
-        answer.setProperty("students", inUse.getStudents());
-        return answer;
     }
 
     /** Refusals the client can act on; their messages hold ids only. */

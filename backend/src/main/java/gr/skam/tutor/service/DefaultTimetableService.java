@@ -60,6 +60,9 @@ class DefaultTimetableService implements TimetableService {
         active.ifPresentOrElse(
                 choice -> switchTo(choice, timetableId),
                 () -> choices.save(new ActiveTimetable(teacherId, timetableId)));
+        // A region may have been removed while the solver ran, or before an old timetable came
+        // back. A week of this one needs its travel times, which only a chosen region can have.
+        timetables.restoreRegions(timetableId);
     }
 
     /** The changed weeks of the earlier timetable go: they would return if it were chosen again. */

@@ -19,7 +19,8 @@ final class ConstraintConflict {
     /** The values a person types that must be unique, by the constraint that guards them. */
     private static final Map<String, String> FIELDS_BY_CONSTRAINT = Map.of(
             "uq_student_email", "email",
-            "uq_subject_name", "name");
+            "uq_subject_name", "name",
+            "uq_region_teacher_name", "name");
 
     private ConstraintConflict() {
         // Static helper only.

@@ -15,16 +15,17 @@ import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.entity.OfferedHours;
 import gr.skam.tutor.entity.Region;
 import gr.skam.tutor.entity.Subject;
+import gr.skam.tutor.entity.TeacherRegion;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.exception.InvalidScheduleDataException;
 import gr.skam.tutor.exception.ProblemCode;
-import gr.skam.tutor.repository.RegionRepository;
 import gr.skam.tutor.repository.SubjectRepository;
+import gr.skam.tutor.repository.TeacherRegionRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * Checks a student's data against what is already stored: the teacher's subjects, offered and
- * spare hours and lesson lengths, and the region list.
+ * Checks a student's data against what is already stored: the teacher's subjects, regions,
+ * offered and spare hours and lesson lengths.
  *
  * <p>Kept apart from {@link DefaultStudentService} so that the service only orchestrates:
  * validate, check, save. Runs inside the caller's transaction.
@@ -33,12 +34,12 @@ import org.springframework.stereotype.Component;
 class StudentChecks {
 
     private final SubjectRepository subjects;
-    private final RegionRepository regions;
+    private final TeacherRegionRepository regions;
     private final WeekService weeks;
     private final LessonSetupService lessons;
 
-    StudentChecks(SubjectRepository subjects, RegionRepository regions, WeekService weeks,
-            LessonSetupService lessons) {
+    StudentChecks(SubjectRepository subjects, TeacherRegionRepository regions,
+            WeekService weeks, LessonSetupService lessons) {
         this.subjects = subjects;
         this.regions = regions;
         this.weeks = weeks;
@@ -66,7 +67,7 @@ class StudentChecks {
      * @throws InvalidScheduleDataException with every problem found, including earlier ones
      */
     Resolved resolve(Problems problems, Long teacherId, StudentInput input) {
-        Optional<Region> region = checkRegion(problems, input.regionId());
+        Optional<Region> region = checkRegion(problems, teacherId, input.regionId());
         List<Subject> resolved = checkSubjects(problems, teacherId, input.enrollments());
         Map<Integer, WeeklyInterval> preferences =
                 problems.intervals("preferences", input.preferences());
@@ -83,11 +84,12 @@ class StudentChecks {
                 List.copyOf(makeup.values()));
     }
 
-    private Optional<Region> checkRegion(Problems problems, Long regionId) {
+    private Optional<Region> checkRegion(Problems problems, Long teacherId, Long regionId) {
         if (regionId == null) {
             return Optional.empty();
         }
-        Optional<Region> region = regions.findById(regionId);
+        Optional<Region> region = regions.findByTeacherIdAndRegionId(teacherId, regionId)
+                .map(TeacherRegion::getRegion);
         if (region.isEmpty()) {
             problems.add("regionId", ProblemCode.UNKNOWN_REGION);
         }

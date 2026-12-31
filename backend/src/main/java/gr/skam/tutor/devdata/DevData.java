@@ -5,17 +5,13 @@ import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import gr.skam.tutor.dto.DurationInput;
 import gr.skam.tutor.dto.DurationsInput;
 import gr.skam.tutor.dto.EnrollmentInput;
-import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.StudentInput;
 import gr.skam.tutor.dto.SubjectInput;
 import gr.skam.tutor.dto.TeacherInput;
-import gr.skam.tutor.dto.TravelTimeInput;
-import gr.skam.tutor.dto.TravelTimesInput;
 import gr.skam.tutor.dto.WeekInput;
 import gr.skam.tutor.dto.WindowInput;
 import gr.skam.tutor.entity.Grade;
@@ -23,10 +19,15 @@ import gr.skam.tutor.entity.GroupPreference;
 import gr.skam.tutor.service.LessonSetupService;
 import gr.skam.tutor.service.StudentService;
 import gr.skam.tutor.service.TeacherService;
-import gr.skam.tutor.service.TravelService;
 import gr.skam.tutor.service.WeekService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+
+import static gr.skam.tutor.devdata.DevRegions.GALATSI;
+import static gr.skam.tutor.devdata.DevRegions.KYPSELI;
+import static gr.skam.tutor.devdata.DevRegions.NEA_IONIA;
+import static gr.skam.tutor.devdata.DevRegions.NEO_IRAKLEIO;
+import static gr.skam.tutor.devdata.DevRegions.PATISIA;
 
 /**
  * One realistic teacher with eight students, for local runs and, from stage 2, for trying
@@ -64,25 +65,6 @@ class DevData {
     private static final String MODERN_GREEK = "Νεοελληνική Γλώσσα";
     private static final String LATIN = "Λατινικά";
     private static final String HISTORY = "Ιστορία";
-
-    private static final String GALATSI = "Γαλάτσι";
-    private static final String PATISIA = "Πατήσια";
-    private static final String KYPSELI = "Κυψέλη";
-    private static final String NEA_IONIA = "Νέα Ιωνία";
-    private static final String NEO_IRAKLEIO = "Νέο Ηράκλειο";
-
-    /** Average minutes by car between the regions, every pair once. */
-    private static final List<Trip> TRIPS = List.of(
-            new Trip(GALATSI, PATISIA, 15),
-            new Trip(GALATSI, KYPSELI, 20),
-            new Trip(GALATSI, NEA_IONIA, 15),
-            new Trip(GALATSI, NEO_IRAKLEIO, 20),
-            new Trip(PATISIA, KYPSELI, 10),
-            new Trip(PATISIA, NEA_IONIA, 15),
-            new Trip(PATISIA, NEO_IRAKLEIO, 20),
-            new Trip(KYPSELI, NEA_IONIA, 20),
-            new Trip(KYPSELI, NEO_IRAKLEIO, 25),
-            new Trip(NEA_IONIA, NEO_IRAKLEIO, 10));
 
     /**
      * The students. Every preference lies inside the offered hours (working minus blocked)
@@ -138,21 +120,22 @@ class DevData {
 
     private final TeacherService teachers;
     private final WeekService weeks;
+    private final DevRegions regions;
     private final LessonSetupService lessons;
-    private final TravelService travel;
     private final StudentService students;
 
-    DevData(TeacherService teachers, WeekService weeks, LessonSetupService lessons,
-            TravelService travel, StudentService students) {
+    DevData(TeacherService teachers, DevRegions regions, WeekService weeks,
+            LessonSetupService lessons, StudentService students) {
         this.teachers = teachers;
+        this.regions = regions;
         this.weeks = weeks;
         this.lessons = lessons;
-        this.travel = travel;
         this.students = students;
     }
 
     /**
-     * Creates the dev teacher with their week, lessons, subjects, travel times and students.
+     * Creates the dev teacher with their regions, week, lessons, subjects, travel times and
+     * students.
      *
      * <p>Each service call commits on its own, as it would from the app. The call is not
      * idempotent: a second one fails because the teacher's email is taken. It is meant for a
@@ -161,14 +144,13 @@ class DevData {
      * @return the new teacher's id
      * @throws gr.skam.tutor.exception.InvalidScheduleDataException if the data breaks a rule
      *         of the services, which means this class needs updating
-     * @throws IllegalStateException if a region named here is missing from the database, or
-     *         a student takes a subject not in the list created here
+     * @throws IllegalStateException if a student lives in a region or takes a subject not
+     *         in the lists created here
      */
     Long load() {
         Long teacherId = teachers.register(new TeacherInput("Μαρία Παπαδοπούλου",
                 TEACHER_EMAIL));
-        Map<String, Long> regionIds = travel.regions().stream()
-                .collect(Collectors.toMap(RegionOption::name, RegionOption::id));
+        Map<String, Long> regionIds = regions.load(teacherId);
         weeks.replaceWeek(teacherId, week(idOf(regionIds, KYPSELI)));
         lessons.replaceDurations(teacherId, new DurationsInput(List.of(
                 new DurationInput(1, 60), new DurationInput(2, 90), new DurationInput(3, 120))));
@@ -176,9 +158,6 @@ class DevData {
         for (String subject : List.of(ANCIENT_GREEK, MODERN_GREEK, LATIN, HISTORY)) {
             subjectIds.put(subject, lessons.addSubject(teacherId, new SubjectInput(subject)));
         }
-        travel.replaceTravelTimes(teacherId, new TravelTimesInput(TRIPS.stream()
-                .map(trip -> trip.toInput(regionIds))
-                .toList()));
         for (int i = 0; i < PUPILS.size(); i++) {
             // student1@example.com, student2@example.com...: unique and stable across runs.
             String email = "student" + (i + 1) + "@example.com";
@@ -210,15 +189,6 @@ class DevData {
             throw new IllegalStateException("Unknown subject or region in dev data: " + name);
         }
         return id;
-    }
-
-    /** A travel time between two regions, by region name. */
-    private record Trip(String region, String otherRegion, int minutes) {
-
-        TravelTimeInput toInput(Map<String, Long> regionIds) {
-            return new TravelTimeInput(idOf(regionIds, region),
-                    idOf(regionIds, otherRegion), minutes);
-        }
     }
 
     /** A subject a student takes, by subject name. */

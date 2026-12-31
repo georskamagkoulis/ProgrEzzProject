@@ -11,14 +11,13 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import gr.skam.tutor.dto.RegionOption;
 import gr.skam.tutor.dto.TravelTimeInput;
 import gr.skam.tutor.dto.TravelTimesInput;
 import gr.skam.tutor.entity.Region;
 import gr.skam.tutor.entity.Teacher;
 import gr.skam.tutor.entity.TravelTime;
 import gr.skam.tutor.exception.ProblemCode;
-import gr.skam.tutor.repository.RegionRepository;
+import gr.skam.tutor.repository.TeacherRegionRepository;
 import gr.skam.tutor.repository.TeacherRepository;
 import gr.skam.tutor.repository.TravelTimeRepository;
 import jakarta.validation.Validator;
@@ -31,24 +30,15 @@ class DefaultTravelService implements TravelService {
 
     private final TeacherRepository teachers;
     private final TravelTimeRepository storedTimes;
-    private final RegionRepository regionRepository;
+    private final TeacherRegionRepository choices;
     private final Validator validator;
 
     DefaultTravelService(TeacherRepository teachers, TravelTimeRepository storedTimes,
-            RegionRepository regionRepository, Validator validator) {
+            TeacherRegionRepository choices, Validator validator) {
         this.teachers = teachers;
         this.storedTimes = storedTimes;
-        this.regionRepository = regionRepository;
+        this.choices = choices;
         this.validator = validator;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<RegionOption> regions() {
-        return regionRepository.findAllByOrderByNameAsc().stream()
-                .map(region -> new RegionOption(region.getId(), region.getName()))
-                .sorted(Comparator.comparing(RegionOption::name, GreekOrder.names()))
-                .toList();
     }
 
     @Override
@@ -57,7 +47,7 @@ class DefaultTravelService implements TravelService {
         Teachers.lock(teachers, teacherId);
         Problems problems = new Problems();
         problems.validate(validator, input);
-        List<RegionPairInput> pairs = resolve(input, problems);
+        List<RegionPairInput> pairs = resolve(teacherId, input, problems);
         problems.throwIfAny();
 
         storedTimes.deleteByTeacherId(teacherId);
@@ -79,14 +69,15 @@ class DefaultTravelService implements TravelService {
                 .toList());
     }
 
-    /** A checked entry: two different known regions, timed for the first time. */
+    /** A checked entry: two different regions of the teacher, timed for the first time. */
     private record RegionPairInput(Region one, Region other, int minutes) {
     }
 
-    /** Checks each entry against the region list and the entries before it. */
-    private List<RegionPairInput> resolve(TravelTimesInput input, Problems problems) {
+    /** Checks each entry against the teacher's regions and the entries before it. */
+    private List<RegionPairInput> resolve(Long teacherId, TravelTimesInput input,
+            Problems problems) {
         List<TravelTimeInput> entries = input.travelTimes();
-        Map<Long, Region> regionsById = regionRepository.findAllByOrderByNameAsc().stream()
+        Map<Long, Region> regionsById = choices.findRegions(teacherId).stream()
                 .collect(Collectors.toMap(Region::getId, Function.identity()));
         Set<Set<Long>> seenPairs = new HashSet<>();
         List<RegionPairInput> resolved = new ArrayList<>();

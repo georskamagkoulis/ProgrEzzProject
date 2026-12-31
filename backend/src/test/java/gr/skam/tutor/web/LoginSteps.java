@@ -47,6 +47,12 @@ class LoginSteps {
         clock.advance(Duration.ofDays(1));
         teachers.register(new TeacherInput("Μαρία", EMAIL));
         teachers.register(new TeacherInput("Νίκος", OTHER_EMAIL));
+        // Both work in every ready region.
+        jdbc.sql("""
+                insert into teacher_region (teacher_id, region_id)
+                select t.id, r.id from teacher t cross join region r
+                where t.email in (:emails) and r.teacher_id is null
+                """).param("emails", EMAILS).update();
     }
 
     void deleteTeachers() {

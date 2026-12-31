@@ -10,12 +10,13 @@ import java.util.List;
  * @param schoolRegionMissing the teacher has tutoring school hours but no school region, so the
  *                            route cannot reach the school (possible only for data stored
  *                            before the region existed)
+ * @param regionsMissing the teacher has not said where they work, so no student can register
  * @param preferences stored preferences that no longer fit, by student name and rank
  * @param missingTravelTimes region pairs among the students and the tutoring school that have
  *                           no travel time
  */
 public record ReadinessReport(boolean weekMissing, boolean durationsMissing,
-        boolean schoolRegionMissing,
+        boolean schoolRegionMissing, boolean regionsMissing,
         List<PreferenceIssue> preferences, List<RegionPair> missingTravelTimes) {
 
     /** Copies the lists. */
@@ -30,7 +31,7 @@ public record ReadinessReport(boolean weekMissing, boolean durationsMissing,
      * @return {@code true} if the teacher can build a timetable now
      */
     public boolean isReady() {
-        return isReadyForAWeek() && preferences.isEmpty();
+        return isReadyForAWeek() && !regionsMissing && preferences.isEmpty();
     }
 
     /**

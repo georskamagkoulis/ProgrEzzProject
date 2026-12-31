@@ -17,6 +17,11 @@ public enum ErrorCode {
     NOT_FOUND,
     /** Students still take the subject; the {@code students} property says how many. */
     SUBJECT_IN_USE,
+    /**
+     * Something still needs the region: the names in {@code students} live there, or
+     * {@code school}, {@code timetable} or {@code openForm} is true.
+     */
+    REGION_IN_USE,
     /** Something the request relies on changed at the same moment; load it and try again. */
     CHANGED_MEANWHILE,
     /** Data the timetable needs is missing; the readiness report says which. */

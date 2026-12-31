@@ -35,7 +35,7 @@ public enum ProblemCode {
     NOT_CONSECUTIVE_FROM_ONE,
     /** This value cannot be changed here; the teacher must do it. */
     CANNOT_CHANGE,
-    /** The region does not exist. */
+    /** The region does not exist or is not one the teacher works in. */
     UNKNOWN_REGION,
     /** The subject does not exist or belongs to another teacher. */
     UNKNOWN_SUBJECT,

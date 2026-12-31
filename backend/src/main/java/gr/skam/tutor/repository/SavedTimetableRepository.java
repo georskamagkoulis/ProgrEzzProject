@@ -75,4 +75,21 @@ public interface SavedTimetableRepository extends Repository<SavedTimetable, Lon
     @Query("delete from SavedTimetable t where t.teacher.id = :teacherId and t.id not in "
             + "(select a.timetableId from ActiveTimetable a where a.teacherId = :teacherId)")
     int deleteDrafts(@Param("teacherId") Long teacherId);
+
+    /**
+     * Puts the regions of a timetable's lessons back among those its teacher works in, where
+     * they are missing.
+     *
+     * @param timetableId the timetable's id
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            insert into teacher_region (teacher_id, region_id)
+            select distinct t.teacher_id, l.region_id
+            from timetable t join timetable_lesson l on l.timetable_id = t.id
+            where t.id = :timetableId and not exists (
+                select 1 from teacher_region tr
+                where tr.teacher_id = t.teacher_id and tr.region_id = l.region_id)
+            """)
+    void restoreRegions(@Param("timetableId") Long timetableId);
 }
