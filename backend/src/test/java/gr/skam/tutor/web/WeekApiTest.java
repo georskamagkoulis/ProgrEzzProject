@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -32,6 +33,7 @@ class WeekApiTest {
     private static final String CURRENT = WEEKS + "/current";
     private static final String PROPOSALS = WEEKS + "/proposals";
     private static final String CHANGES = WEEKS + "/changes";
+    private static final String EXCEL = "/excel";
     private static final String READINESS = "/readiness";
     private static final String TIMETABLE_IN_USE = "/api/timetables/active";
     private static final String CODE = "$.code";
@@ -138,6 +140,26 @@ class WeekApiTest {
         assertThat(nikos.post(CHANGES, confirmation)).hasStatus(HttpStatus.CONFLICT);
         assertThat(maria.get(path(week))).bodyJson().extractingPath("$.lessons").asArray()
                 .hasSize(1);
+    }
+
+    @Test
+    void theTimetableAndAWeekAreExcelFilesOfTheirTeacherOnly() throws Exception {
+        String everyWeek = TIMETABLE_IN_USE + EXCEL;
+        String week = path(nextWeek()) + EXCEL;
+        TeacherApi nikos = new TeacherApi(mvc, logins.signIn(LoginSteps.OTHER_EMAIL));
+
+        for (String file : List.of(everyWeek, week)) {
+            assertThat(maria.get(file)).hasStatusOk()
+                    .hasContentType("application/vnd.openxmlformats-officedocument"
+                            + ".spreadsheetml.sheet")
+                    .headers().hasHeaderSatisfying(HttpHeaders.CONTENT_DISPOSITION, values ->
+                            assertThat(values.getFirst()).startsWith("attachment"));
+            assertThat(nikos.get(file)).hasStatus(HttpStatus.NOT_FOUND)
+                    .bodyJson().extractingPath(CODE).isEqualTo("NOT_FOUND");
+            assertThat(mvc.get().uri(file)).hasStatus(HttpStatus.UNAUTHORIZED);
+        }
+        assertThat(maria.get(path(nextWeek().plusDays(1)) + EXCEL))
+                .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     /** The lesson stays at the old home until the next timetable, so both regions count. */

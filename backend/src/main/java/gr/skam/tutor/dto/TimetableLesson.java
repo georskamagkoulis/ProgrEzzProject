@@ -2,6 +2,7 @@ package gr.skam.tutor.dto;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -18,6 +19,11 @@ import java.util.List;
  */
 public record TimetableLesson(Long id, DayOfWeek day, LocalTime start, LocalTime end,
         String subject, String host, String region, List<TimetableSeat> students) {
+
+    /** Monday first, each day in order of time. */
+    public static final Comparator<TimetableLesson> WEEK_ORDER = Comparator
+            .comparing(TimetableLesson::day)
+            .thenComparing(TimetableLesson::start);
 
     /** Keeps an unmodifiable copy of the students. */
     public TimetableLesson {

@@ -42,9 +42,30 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 export async function request<T>(
     method: Method,
     path: string,
-    options: { body?: unknown; token?: string; timeoutMs?: number } = {},
+    options: RequestOptions = {},
 ): Promise<T> {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    return send(method, path, options, async (response) =>
+        (response.status === 202 || response.status === 204
+            ? undefined : await response.json()) as T);
+}
+
+/** Reads a file of the server, such as an Excel file; fails as request() does. */
+export async function requestFile(path: string, options: RequestOptions = {}): Promise<Uint8Array> {
+    return send("GET", path, options, async (response) =>
+        new Uint8Array(await response.arrayBuffer()));
+}
+
+interface RequestOptions {
+    body?: unknown;
+    token?: string;
+    timeoutMs?: number;
+}
+
+/** Sends one request; read takes what it needs out of an answer that is a success. */
+async function send<T>(method: Method, path: string, options: RequestOptions,
+    read: (response: Response) => Promise<T>): Promise<T> {
+    // For a file too: a refusal is always JSON, and the server sends the file all the same.
+    const headers: Record<string, string> = { Accept: "application/json, */*" };
     if (options.body !== undefined) {
         headers["Content-Type"] = "application/json";
     }
@@ -64,7 +85,7 @@ export async function request<T>(
     });
     try {
         return await Promise.race([
-            exchange<T>(url, { method, headers, body, signal: abort.signal }), tooLate,
+            exchange(url, { method, headers, body, signal: abort.signal }, read), tooLate,
         ]);
     } finally {
         clearTimeout(timer);
@@ -72,7 +93,8 @@ export async function request<T>(
 }
 
 /** Sends the request and reads its whole answer. */
-async function exchange<T>(url: string, init: RequestInit): Promise<T> {
+async function exchange<T>(url: string, init: RequestInit,
+    read: (response: Response) => Promise<T>): Promise<T> {
     let response: Response;
     try {
         response = await fetch(url, init);
@@ -83,11 +105,8 @@ async function exchange<T>(url: string, init: RequestInit): Promise<T> {
         throw new ApiError(response.status, await bodyOf(response),
             Number(response.headers.get("Retry-After")) || 0);
     }
-    if (response.status === 202 || response.status === 204) {
-        return undefined as T;
-    }
     try {
-        return (await response.json()) as T;
+        return await read(response);
     } catch {
         // The connection broke inside the answer.
         throw new ApiError(0);

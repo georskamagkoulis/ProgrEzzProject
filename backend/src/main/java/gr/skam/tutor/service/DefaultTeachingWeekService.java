@@ -5,7 +5,6 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -26,10 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 class DefaultTeachingWeekService implements TeachingWeekService {
-
-    private static final Comparator<TimetableLesson> WEEK_ORDER = Comparator
-            .comparing(TimetableLesson::day)
-            .thenComparing(TimetableLesson::start);
 
     private final TeacherRepository teachers;
     private final WeekLessonsReader lessons;
@@ -66,7 +61,7 @@ class DefaultTeachingWeekService implements TeachingWeekService {
                 .flatMap(lesson -> lesson.thisWeek().stream()
                         .map(thisWeek -> RearrangedWeeks.lesson(lesson.id(), thisWeek,
                                 nameBook)))
-                .sorted(WEEK_ORDER)
+                .sorted(TimetableLesson.WEEK_ORDER)
                 .toList();
         List<TimetableLesson> notHeld = week.stream()
                 .filter(lesson -> lesson.thisWeek().isEmpty())

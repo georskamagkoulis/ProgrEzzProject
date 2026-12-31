@@ -2,7 +2,7 @@ import {
     createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from "react";
 
-import { ApiError, request } from "../api/client";
+import { ApiError, request, requestFile } from "../api/client";
 import { deleteToken, loadToken, saveToken } from "./tokenStore";
 
 type Method = Parameters<typeof request>[0];
@@ -21,6 +21,8 @@ interface Session {
      * shorter, than most.
      */
     call<T>(method: Method, path: string, body?: unknown, timeoutMs?: number): Promise<T>;
+    /** Reads a file of the server with the teacher's token; a 401 signs out as in call(). */
+    download(path: string): Promise<Uint8Array>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -54,12 +56,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await deleteToken();
     }, [remember]);
 
-    const call = useCallback(async <T,>(method: Method, path: string, body?: unknown,
-        timeoutMs?: number) => {
+    const withToken = useCallback(async <T,>(send: (token?: string) => Promise<T>) => {
         try {
-            return await request<T>(method, path, {
-                body, token: token ?? undefined, timeoutMs,
-            });
+            return await send(token ?? undefined);
         } catch (error) {
             // A late 401 for an old token must not sign out a newer one.
             if (error instanceof ApiError && error.signedOut && current.current === token) {
@@ -69,9 +68,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
     }, [token, signOut]);
 
+    const call = useCallback(<T,>(method: Method, path: string, body?: unknown,
+        timeoutMs?: number) => withToken((sent) =>
+            request<T>(method, path, { body, token: sent, timeoutMs })), [withToken]);
+
+    const download = useCallback((path: string) =>
+        withToken((sent) => requestFile(path, { token: sent })), [withToken]);
+
     const session = useMemo<Session>(() => ({
-        loading, signedIn: token !== null, signIn, signOut, call,
-    }), [loading, token, signIn, signOut, call]);
+        loading, signedIn: token !== null, signIn, signOut, call, download,
+    }), [loading, token, signIn, signOut, call, download]);
 
     return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }

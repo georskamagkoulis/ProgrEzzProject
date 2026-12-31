@@ -6,11 +6,13 @@ import { useLoadOnFocus } from "../api/hooks";
 import { Day, TeachingWeek, TimetableLesson } from "../api/types";
 import { CancelFailure, Proposal, useCancel } from "../api/useCancel";
 import { today } from "../clock";
+import { weekHtml } from "../files/timetableHtml";
 import { missingItems } from "../missing";
 import { datedSlotText, DAY_NAMES, weekDates, weekText } from "../texts";
 import { dateOf, datePlus } from "../time";
 import { Button, ErrorText, Loading, Paragraph, Screen, Title } from "../ui/components";
 import { firstDay, ShownDay } from "../ui/DayPicker";
+import { ExportButton } from "../ui/ExportButton";
 import { ListRow } from "../ui/inputs";
 import { DayLessons } from "../ui/TimetableView";
 import { ChangeList, NotHeldList, whoText } from "../ui/WeekChanges";
@@ -257,6 +259,10 @@ export default function CancellationsScreen() {
             {/* Without changes too: those taken back may have been told. */}
             <Button title="Στείλε τις αλλαγές στους μαθητές" secondary disabled={cancelling.busy}
                 onPress={() => router.push("/week-emails")} />
+            {week.lessons.length + week.notHeld.length > 0 && (
+                <ExportButton name={`programma-${week.weekStart}`} html={() => weekHtml(week)}
+                    excelPath={`/api/weeks/${week.weekStart}/excel`} disabled={cancelling.busy} />
+            )}
             {limit !== undefined && <Paragraph>{limit}</Paragraph>}
             {week.lessons.length > 0 && (
                 <WeekLessons week={week} cancelling={cancelling}

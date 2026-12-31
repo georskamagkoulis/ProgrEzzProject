@@ -1,7 +1,9 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 
 import { SessionProvider, useSession } from "../src/auth/session";
+import { clearExports } from "../src/files/share";
 import { colors, sizes } from "../src/ui/theme";
 
 /** Without it, a fault while a screen is drawn would close the app of a release build. */
@@ -22,6 +24,8 @@ export default function RootLayout() {
  */
 function Screens() {
     const { loading, signedIn } = useSession();
+    // At the start, and as a teacher signs in or out: no names of students stay behind.
+    useEffect(clearExports, [signedIn]);
     if (loading) {
         // Reading the Keychain takes a moment; nothing is shown meanwhile.
         return null;

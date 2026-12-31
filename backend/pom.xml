@@ -24,6 +24,9 @@
         <!-- Scheduling engine -->
         <ortools.version>9.15.6755</ortools.version>
 
+        <!-- Excel files -->
+        <poi.version>6.0.1</poi.version>
+
         <!-- Code quality tooling (same versions as booking-system) -->
         <quality.checkstyle-plugin.version>3.6.0</quality.checkstyle-plugin.version>
         <quality.checkstyle.version>14.5.0</quality.checkstyle.version>
@@ -105,6 +108,13 @@
             <groupId>com.google.ortools</groupId>
             <artifactId>ortools-java</artifactId>
             <version>${ortools.version}</version>
+        </dependency>
+
+        <!-- Apache POI: writes the timetable as an Excel file (.xlsx). -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- Boot 4 splits test support per technology: MockMvc and @WebMvcTest. -->
