@@ -6,6 +6,7 @@ import { answer, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";
 
+jest.mock("../src/clock", () => ({ today: () => "MONDAY" }));
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
 jest.mock("../src/auth/tokenStore", () => ({
     loadToken: jest.fn(),

@@ -13,6 +13,7 @@ import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";
 
+jest.mock("../src/clock", () => ({ today: () => "MONDAY" }));
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
 jest.mock("../src/auth/tokenStore", () => ({
     loadToken: jest.fn(),
@@ -108,6 +109,18 @@ describe("the lessons of the choices", () => {
 
         expect(bodiesSentTo(fake, FORBID)).toEqual([{ lessonId: 3 }]);
         expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    it("drops a failure when the teacher goes on to another day", async () => {
+        serverRoutes({ [BUILD]: built(), [LIST]: answer(200, NOTHING),
+            [LOCK]: answer(409, { code: "CHANGED_MEANWHILE" }) });
+        await renderSignedIn(<BuildScreen />);
+        await fireEvent.press(await screen.findByRole("button", KEEP_ANNA));
+        expect(await screen.findByText(/Κάτι άλλαξε σε αυτό το μάθημα/)).toBeTruthy();
+
+        await fireEvent.press(screen.getByRole("radio", { name: "Τετάρτη, κανένα μάθημα" }));
+
+        expect(screen.queryByText(/Κάτι άλλαξε σε αυτό το μάθημα/)).toBeNull();
     });
 
     it("says first that a group's time is forbidden to all of them", async () => {

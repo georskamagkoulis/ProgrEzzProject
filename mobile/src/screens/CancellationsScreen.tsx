@@ -3,14 +3,16 @@ import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 
 import { useLoadOnFocus } from "../api/hooks";
-import { TeachingWeek, TimetableLesson } from "../api/types";
+import { Day, TeachingWeek, TimetableLesson } from "../api/types";
 import { CancelFailure, Proposal, useCancel } from "../api/useCancel";
+import { today } from "../clock";
 import { missingItems } from "../missing";
 import { datedSlotText, DAY_NAMES, weekDates, weekText } from "../texts";
 import { dateOf, datePlus } from "../time";
 import { Button, ErrorText, Loading, Paragraph, Screen, Title } from "../ui/components";
-import { ListRow, Section } from "../ui/inputs";
-import { LessonCard, lessonsByDay } from "../ui/TimetableView";
+import { firstDay, ShownDay } from "../ui/DayPicker";
+import { ListRow } from "../ui/inputs";
+import { DayLessons } from "../ui/TimetableView";
 import { ChangeList, NotHeldList, whoText } from "../ui/WeekChanges";
 
 /** Emails leave only when the teacher asks for it. */
@@ -119,49 +121,59 @@ function Confirmed({ week, cancelling }: {
     );
 }
 
-/** Why no lesson has a button, if none has; nothing while some can still be cancelled. */
-function limitText(week: TeachingWeek): string | undefined {
+/** Why no lesson of the day has a button, if none has; nothing while one can be cancelled. */
+function limitText(week: TeachingWeek, day: Day): string | undefined {
+    const hasBegun = (lesson: TimetableLesson) => week.begunLessonIds.includes(lesson.id);
+    const ofDay = week.lessons.filter((lesson) => lesson.day === day);
     if (week.lessons.length === 0) {
         return "Η εβδομάδα δεν έχει μαθήματα.";
     }
-    if (week.lessons.every((lesson) => week.begunLessonIds.includes(lesson.id))) {
+    if (week.lessons.every(hasBegun)) {
         return "Όλα τα μαθήματα της εβδομάδας έχουν ήδη ξεκινήσει ή γίνει.";
     }
-    return week.cancellationsLeft <= 0
-        ? "Η εβδομάδα έχει ήδη δύο ακυρώσεις. Παραπάνω δεν γίνονται."
+    if (week.cancellationsLeft <= 0) {
+        return "Η εβδομάδα έχει ήδη δύο ακυρώσεις. Παραπάνω δεν γίνονται.";
+    }
+    return ofDay.length > 0 && ofDay.every(hasBegun)
+        ? "Τα μαθήματα αυτής της μέρας έχουν ήδη ξεκινήσει ή γίνει. Για ακύρωση, πάτησε άλλη μέρα."
         : undefined;
 }
 
-/** The lessons of a week as they take place, each with a button to cancel it. */
-function WeekLessons({ week, cancelling }: {
+/** The lessons of one day of a week as they take place, each with a button to cancel it. */
+function WeekLessons({ week, shown, cancelling }: {
     week: TeachingWeek;
+    shown: ShownDay;
     cancelling: ReturnType<typeof useCancel>;
 }) {
-    const madeUp = new Set(week.makeUps.map(({ lesson }) => lesson.id));
-    const moved = new Set(week.moves.map(({ lesson }) => lesson.id));
-    const markOf = (id: number) => (madeUp.has(id) ? "Αναπλήρωση"
-        : moved.has(id) ? "Άλλαξε ώρα" : undefined);
+    const marks = new Map([
+        ...week.moves.map(({ lesson }) => [lesson.id, "Άλλαξε ώρα"] as const),
+        ...week.makeUps.map(({ lesson }) => [lesson.id, "Αναπλήρωση"] as const),
+    ]);
     const canCancel = (lesson: TimetableLesson) => week.cancellationsLeft > 0
         && !week.begunLessonIds.includes(lesson.id);
-    return lessonsByDay(week.lessons).map(([day, lessons]) => (
-        <Section key={day} title={`${DAY_NAMES[day]} ${dateOf(week.weekStart, day)}`}>
-            {lessons.map((lesson) => (
-                <LessonCard key={lesson.id} lesson={lesson} mark={markOf(lesson.id)}>
+    return (
+        <DayLessons lessons={week.lessons} shown={shown} marks={marks}
+            dayTitle={`${DAY_NAMES[shown.day]} ${dateOf(week.weekStart, shown.day)}`}>
+            {(lesson) => (
+                <>
                     {canCancel(lesson) && (
                         <Button title="Ακύρωση" secondary disabled={cancelling.busy}
                             busy={cancelling.proposingId === lesson.id}
                             label={`Ακύρωση: ${datedSlotText(week.weekStart, lesson)} · `
                                 + whoText(lesson)}
-                            onPress={() => askHow(lesson, week.weekStart, (makeUp) =>
-                                void cancelling.propose(week.weekStart, lesson, makeUp))} />
+                            onPress={() => askHow(lesson, week.weekStart, (makeUp) => {
+                                // Stay on this day, whatever becomes of its lessons.
+                                shown.pick(lesson.day);
+                                void cancelling.propose(week.weekStart, lesson, makeUp);
+                            })} />
                     )}
                     {cancelling.failure?.lessonId === lesson.id && (
                         <Failure failure={cancelling.failure} onFix={cancelling.forget} />
                     )}
-                </LessonCard>
-            ))}
-        </Section>
-    ));
+                </>
+            )}
+        </DayLessons>
+    );
 }
 
 /**
@@ -170,6 +182,8 @@ function WeekLessons({ week, cancelling }: {
  */
 export default function CancellationsScreen() {
     const [shownStart, setShownStart] = useState<string>();
+    // Here, not beside the lessons: it must outlive the proposal, which takes the whole screen.
+    const [pickedDay, setPickedDay] = useState<Day>();
     const current = useLoadOnFocus<TeachingWeek>("/api/weeks/current", {
         absentIfNotFound: true,
     });
@@ -207,12 +221,22 @@ export default function CancellationsScreen() {
             cancelling={cancelling} />;
     }
     const thisWeek = current.data.weekStart;
-    const limit = limitText(week);
+    const day = pickedDay ?? firstDay(week.lessons, shownStart === undefined ? today() : "MONDAY");
+    const limit = limitText(week, day);
     const besideItsLesson = week.lessons
-        .some((lesson) => lesson.id === cancelling.failure?.lessonId);
+        .some((lesson) => lesson.id === cancelling.failure?.lessonId && lesson.day === day);
+
+    function pickDay(picked: Day) {
+        setPickedDay(picked);
+        // What is beside a lesson goes with it; what is about the whole week stays.
+        if (cancelling.failure?.lessonId !== undefined) {
+            cancelling.forget();
+        }
+    }
 
     function show(weekStart: string) {
         cancelling.forget();
+        setPickedDay(undefined);
         setShownStart(weekStart === thisWeek ? undefined : weekStart);
     }
 
@@ -234,7 +258,10 @@ export default function CancellationsScreen() {
             <Button title="Στείλε τις αλλαγές στους μαθητές" secondary disabled={cancelling.busy}
                 onPress={() => router.push("/week-emails")} />
             {limit !== undefined && <Paragraph>{limit}</Paragraph>}
-            <WeekLessons week={week} cancelling={cancelling} />
+            {week.lessons.length > 0 && (
+                <WeekLessons week={week} cancelling={cancelling}
+                    shown={{ day, pick: pickDay, disabled: cancelling.busy }} />
+            )}
         </Screen>
     );
 }

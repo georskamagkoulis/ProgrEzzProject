@@ -4,15 +4,17 @@ import { useCallback, useState } from "react";
 import { ApiError } from "../api/client";
 import { startAnother, startBuild, startFailureText } from "../api/build";
 import { useLoadOnFocus } from "../api/hooks";
-import { AdjustmentList, BuildStatus, Timetable, TimetableChoices } from "../api/types";
+import { AdjustmentList, BuildStatus, Day, Timetable, TimetableChoices } from "../api/types";
 import { useAdjust } from "../api/useAdjust";
 import { isUnderway, useBuildStatus } from "../api/useBuildStatus";
 import { useChoose } from "../api/useChoose";
 import { useSession } from "../auth/session";
+import { today } from "../clock";
 import { BUILD_FAILURES, tradeText } from "../texts";
 import { ChangesNotice, hasNews } from "../ui/ChangesNotice";
 import { Button, ErrorText, Loading, Notice, Paragraph, Screen } from "../ui/components";
 import { Choices, Section } from "../ui/inputs";
+import { firstDay, ShownDay } from "../ui/DayPicker";
 import { LessonActions } from "../ui/LessonActions";
 import { SetAsideNotice } from "../ui/SetAsideNotice";
 import { TimetableView } from "../ui/TimetableView";
@@ -82,9 +84,10 @@ interface Adjusting {
  * One of the choices in full: what it costs, what changed, the button to use it, and what to
  * ask about each lesson, unless adjust is undefined: while a build runs, a change would stop it.
  */
-function Choice({ choices, shownId, activeId, choosing, adjust }: {
+function Choice({ choices, shownId, day, activeId, choosing, adjust }: {
     choices: TimetableChoices;
     shownId: number;
+    day: ShownDay;
     activeId: number | undefined;
     choosing: ReturnType<typeof useChoose>;
     adjust: Adjusting | undefined;
@@ -95,7 +98,8 @@ function Choice({ choices, shownId, activeId, choosing, adjust }: {
     const timetable: Timetable = alternative?.timetable ?? choices.best;
     // Beside its lesson, unless a new build took the lesson away meanwhile.
     const lost = adjust?.adjusting.failure;
-    const lostText = timetable.lessons.some((lesson) => lesson.id === lost?.lessonId)
+    const lostText = timetable.lessons
+        .some((lesson) => lesson.id === lost?.lessonId && lesson.day === day.day)
         ? undefined : lost?.text;
     return (
         <>
@@ -110,8 +114,9 @@ function Choice({ choices, shownId, activeId, choosing, adjust }: {
                     onPress={() => void choose(timetable)} />}
             {error !== undefined && <ErrorText>{error}</ErrorText>}
             {lostText !== undefined && <ErrorText>{lostText}</ErrorText>}
-            <TimetableView timetable={timetable} actions={adjust === undefined ? undefined
-                : (lesson) => <LessonActions lesson={lesson} {...adjust} />} />
+            <TimetableView timetable={timetable} shown={day}
+                actions={adjust === undefined ? undefined
+                    : (lesson) => <LessonActions lesson={lesson} {...adjust} />} />
         </>
     );
 }
@@ -147,6 +152,7 @@ export default function BuildScreen() {
     }>();
     const [startError, setStartError] = useState<string>();
     const [pickedId, setPickedId] = useState<number>();
+    const [pickedDay, setPickedDay] = useState<Day>();
     const busy = (button: string) => pressedOn?.button === button
         && pressedOn.status === status && pressedOn.none === none;
     const { reload: reloadDrafts } = drafts;
@@ -169,7 +175,15 @@ export default function BuildScreen() {
 
     function pick(id: number) {
         setPickedId(id);
+        // The same day of the other choice, to compare them.
+        setPickedDay(day);
         choosing.forget();
+        adjusting.forget();
+    }
+
+    function pickDay(picked: Day) {
+        setPickedDay(picked);
+        // It was beside a lesson of the other day.
         adjusting.forget();
     }
 
@@ -209,6 +223,7 @@ export default function BuildScreen() {
     const picked = choices?.alternatives.find(({ timetable }) => timetable.id === pickedId);
     const shown = picked?.timetable ?? choices?.best;
     const shownId = shown?.id;
+    const day = pickedDay ?? firstDay(shown?.lessons ?? [], today());
     // About the one shown, as its notice is: it may say to make a new timetable.
     const outOfDate = shown !== undefined && !underway && hasNews(shown);
     const lostLessons = choices?.best.needsRebuild ?? false;
@@ -275,6 +290,8 @@ export default function BuildScreen() {
                             onPress={() => void start("another", startAnother)} />
                     )}
                     <Choice choices={choices} shownId={shownId} activeId={active.data?.id}
+                        day={{ day, pick: pickDay,
+                            disabled: adjusting.sendingId !== undefined }}
                         choosing={choosing} adjust={underway ? undefined : {
                             adjusting, adjustments: adjustments.data,
                             disabled: busy("build") || busy("another"),

@@ -4,11 +4,11 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { BuildStatus, Timetable } from "../src/api/types";
 import { ASK_TIMEOUT_MS, POLL_MS } from "../src/api/useBuildStatus";
 import BuildScreen, { newestId } from "../src/screens/BuildScreen";
-import { lessonsByDay } from "../src/ui/TimetableView";
 import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";
 
+jest.mock("../src/clock", () => ({ today: () => "MONDAY" }));
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
 jest.mock("../src/auth/tokenStore", () => ({
     loadToken: jest.fn(),
@@ -68,14 +68,6 @@ async function aRoundLater() {
         jest.advanceTimersByTime(POLL_MS);
     });
 }
-
-describe("lessonsByDay", () => {
-    it("groups the lessons by day, Monday first, each day in order of time", () => {
-        expect(lessonsByDay(BEST.lessons).map(([day, lessons]) =>
-            [day, lessons.map((lesson) => lesson.id)]))
-            .toEqual([["TUESDAY", [3, 1]], ["THURSDAY", [2]]]);
-    });
-});
 
 describe("BuildScreen", () => {
     beforeEach(() => jest.useFakeTimers());
@@ -274,8 +266,9 @@ describe("BuildScreen choices", () => {
 
         expect(screen.getByText("Σε σχέση με το καλύτερο: χειρότερες ώρες για κάποιους "
             + "μαθητές, 15 λεπτά λιγότερη μετακίνηση.")).toBeTruthy();
-        expect(screen.getByText("Τετάρτη")).toBeTruthy();
-        expect(screen.queryByText("Τρίτη")).toBeNull();
+        // Still on the day of the other choice, to compare them.
+        expect(screen.getByText("Τρίτη")).toBeTruthy();
+        expect(screen.getByRole("radio", { name: "Τετάρτη, 1 μάθημα" })).toBeTruthy();
     });
 
     it("uses the chosen timetable and shows it", async () => {
@@ -385,7 +378,9 @@ describe("BuildScreen choices", () => {
         expect(await screen.findByText("Βρέθηκε μία ακόμα εναλλακτική.")).toBeTruthy();
         expect(screen.getByRole("radio", { name: "Εναλλακτική 2" }))
             .toHaveProp("accessibilityState", { checked: true });
-        expect(screen.getByText("Τετάρτη")).toBeTruthy();
+        // Still on the day of the other choice, to compare them.
+        expect(screen.getByText("Τρίτη")).toBeTruthy();
+        expect(screen.getByRole("radio", { name: "Τετάρτη, 1 μάθημα" })).toBeTruthy();
         // The new one took the first place: it is marked, and not opened by itself.
         expect(screen.getByRole("radio", { name: "Εναλλακτική 1 (νέα)" }))
             .toHaveProp("accessibilityState", { checked: false });

@@ -2,6 +2,7 @@ import { Alert } from "react-native";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 
 import { RearrangedWeek, TeachingWeek, TimetableLesson } from "../src/api/types";
+import { today } from "../src/clock";
 import CancellationsScreen from "../src/screens/CancellationsScreen";
 import { weekText } from "../src/texts";
 import { dateOf, datePlus } from "../src/time";
@@ -9,6 +10,7 @@ import { answer, bodiesSentTo, serverRoutes } from "../testing/fakeFetch";
 import { router } from "../testing/router";
 import { renderSignedIn } from "../testing/signedIn";
 
+jest.mock("../src/clock", () => ({ today: jest.fn(() => "MONDAY") }));
 jest.mock("../src/config", () => ({ apiUrl: () => "https://api.test" }));
 jest.mock("../src/auth/tokenStore", () => ({
     loadToken: jest.fn(),
@@ -48,6 +50,7 @@ const CHANGED: TeachingWeek = {
 };
 
 const CANCEL_ANNA = { name: "Ακύρωση: Τρίτη 8/9, 16:00–17:00 · Αρχαία · Άννα" };
+const THURSDAY = { name: "Πέμπτη, 1 μάθημα" };
 const CANCEL_GROUP = { name: "Ακύρωση: Πέμπτη 10/9, 17:00–18:30 · Φυσική · Νίκος, Ζωή" };
 
 /** Presses a button of the dialog that Alert.alert showed last. */
@@ -100,6 +103,9 @@ describe("CancellationsScreen", () => {
         expect(bodiesSentTo(fake, CONFIRM)).toEqual([{ weekStart: "2026-09-07", cancellations,
             seen: { before: BEFORE, after: [BEFORE[1], { lessonId: 3, ...FRIDAY }] } }]);
         expect(await screen.findByText("Αναπληρώσεις")).toBeTruthy();
+        await fireEvent.press(screen.getByRole("radio",
+            { name: "Παρασκευή, 1 μάθημα, με αλλαγή" }));
+        expect(screen.getByText("Παρασκευή 11/9")).toBeTruthy();
         expect(screen.getByText("Αναπλήρωση")).toBeTruthy();
 
         await fireEvent.press(screen.getByText("Στείλε τις αλλαγές στους μαθητές"));
@@ -137,7 +143,8 @@ describe("CancellationsScreen", () => {
             const fake = serverRoutes({ [CURRENT]: answer(200, WEEK) });
             await renderSignedIn(<CancellationsScreen />);
 
-            await fireEvent.press(await screen.findByRole("button", CANCEL_GROUP));
+            await fireEvent.press(await screen.findByRole("radio", THURSDAY));
+            await fireEvent.press(screen.getByRole("button", CANCEL_GROUP));
 
             expect(jest.mocked(Alert.alert).mock.calls[0]?.[1]).toContain("όλη την ομάδα");
             await answerTheDialog("Όχι, άσ' το");
@@ -314,8 +321,13 @@ describe("CancellationsScreen", () => {
                 cancellationsLeft: 0 }) });
         await renderSignedIn(<CancellationsScreen />);
 
-        expect(await screen.findByRole("button", CANCEL_GROUP)).toBeTruthy();
+        // Άννα's lesson is in view, only without its button, and the screen says why.
+        expect(await screen.findByText("16:00–17:00 · Αρχαία")).toBeTruthy();
         expect(screen.queryByRole("button", CANCEL_ANNA)).toBeNull();
+        expect(screen.getByText(/Για ακύρωση, πάτησε άλλη μέρα/)).toBeTruthy();
+        await fireEvent.press(screen.getByRole("radio", THURSDAY));
+        expect(screen.getByRole("button", CANCEL_GROUP)).toBeTruthy();
+        expect(screen.queryByText(/Για ακύρωση, πάτησε άλλη μέρα/)).toBeNull();
         expect(screen.queryByText("Προηγούμενη εβδομάδα")).toBeNull();
 
         await fireEvent.press(screen.getByText("Επόμενη εβδομάδα"));
@@ -327,6 +339,36 @@ describe("CancellationsScreen", () => {
 
         await fireEvent.press(screen.getByText("Προηγούμενη εβδομάδα"));
         expect(await screen.findByText("Αυτή η εβδομάδα 7/9 – 13/9")).toBeTruthy();
+    });
+
+    it("opens this week on today, and any other on its first day with lessons", async () => {
+        jest.mocked(today).mockReturnValue("WEDNESDAY");
+        serverRoutes({ [CURRENT]: answer(200, WEEK),
+            "GET /api/weeks/2026-09-14": answer(200, { ...WEEK, weekStart: "2026-09-14" }) });
+        await renderSignedIn(<CancellationsScreen />);
+        expect(await screen.findByText("Πέμπτη 10/9")).toBeTruthy();
+
+        await fireEvent.press(screen.getByText("Επόμενη εβδομάδα"));
+
+        expect(await screen.findByText("Τρίτη 15/9")).toBeTruthy();
+        jest.mocked(today).mockReturnValue("MONDAY");
+    });
+
+    it("stays on the picked day after a no, and drops a failure with its day", async () => {
+        serverRoutes({ [CURRENT]: answer(200, WEEK), [PROPOSE]: [answer(200, PROPOSED),
+            answer(429, { code: "TOO_MANY_REQUESTS" }, { "Retry-After": "5" })] });
+        await renderSignedIn(<CancellationsScreen />);
+        await fireEvent.press(await screen.findByRole("radio", THURSDAY));
+        await fireEvent.press(screen.getByRole("button", CANCEL_GROUP));
+        await answerTheDialog("Με αναπλήρωση");
+        await fireEvent.press(await screen.findByText("Όχι, άσ' το όπως ήταν"));
+
+        await fireEvent.press(screen.getByRole("button", CANCEL_GROUP));
+        await answerTheDialog("Με αναπλήρωση");
+        expect(await screen.findByText(/ξανά σε λίγα δευτερόλεπτα/)).toBeTruthy();
+
+        await fireEvent.press(screen.getByRole("radio", { name: "Τρίτη, 1 μάθημα" }));
+        expect(screen.queryByText(/ξανά σε λίγα δευτερόλεπτα/)).toBeNull();
     });
 
     it("takes back all the changes of the week after a yes", async () => {
