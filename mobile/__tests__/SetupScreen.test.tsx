@@ -9,6 +9,7 @@ it("opens each thing a teacher sets up", async () => {
     await render(<SetupScreen />);
 
     for (const [title, path] of [["Οι ώρες μου", "/week"], ["Μαθήματα", "/subjects"],
+        ["Οι περιοχές μου", "/regions"],
         ["Διάρκεια μαθημάτων", "/durations"], ["Χρόνοι μετακίνησης", "/travel"]] as const) {
         await fireEvent.press(screen.getByText(title));
         expect(router.push).toHaveBeenLastCalledWith(path);

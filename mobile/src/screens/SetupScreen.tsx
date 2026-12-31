@@ -6,6 +6,8 @@ import { Card, Screen } from "../ui/components";
 export default function SetupScreen() {
     return (
         <Screen>
+            <Card title="Οι περιοχές μου" details="Πού κάνεις μαθήματα"
+                onPress={() => router.push("/regions")} />
             <Card title="Οι ώρες μου" details="Πότε κάνεις ιδιαίτερα, και το φροντιστήριο"
                 onPress={() => router.push("/week")} />
             <Card title="Μαθήματα" details="Τι διδάσκεις"

@@ -16,7 +16,7 @@ jest.mock("../src/auth/tokenStore", () => ({
 jest.mock("expo-router", () => jest.requireActual("../testing/router").expoRouter);
 
 const READY: Readiness = {
-    weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+    weekMissing: false, durationsMissing: false, schoolRegionMissing: false, regionsMissing: false,
     preferences: [], missingTravelTimes: [],
 };
 

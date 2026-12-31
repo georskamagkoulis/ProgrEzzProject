@@ -83,11 +83,16 @@ function useLoader<T>(path: string | null, { absentIfNotFound = false }: LoadOpt
 /** The server's problems with the data, as text by field, such as "work[2].end". */
 export type Problems = Record<string, string>;
 
+const NO_TEXTS: Record<string, string> = {};
+
 /**
  * Sends a change and keeps what went wrong: problems by field when the server checked the
  * data (400 with problems), otherwise one message for the whole screen.
+ *
+ * @param texts the screen's own words for some problems, by field and code, such as
+ *              "name DUPLICATE"; a constant, not made anew at each drawing
  */
-export function useSave() {
+export function useSave(texts: Record<string, string> = NO_TEXTS) {
     const [saving, setSaving] = useState(false);
     const [problems, setProblems] = useState<Problems>({});
     const [error, setError] = useState<string>();
@@ -104,8 +109,8 @@ export function useSave() {
             const found = failure instanceof ApiError ? failure.body.problems ?? [] : [];
             if (found.length > 0) {
                 setProblems(Object.fromEntries(
-                    found.map((problem) => [problem.field, problemText(problem.field,
-                        problem.code)])));
+                    found.map(({ field, code }) => [field,
+                        texts[`${field} ${code}`] ?? problemText(field, code)])));
                 setError("Κάτι δεν πάει καλά. Δες τα μηνύματα πιο πάνω, στα πεδία.");
             } else {
                 setError(failureText(failure));
@@ -114,7 +119,7 @@ export function useSave() {
         } finally {
             setSaving(false);
         }
-    }, []);
+    }, [texts]);
 
     /**
      * Forgets what the server said: after any edit, a problem of "preferences[1]" may now be

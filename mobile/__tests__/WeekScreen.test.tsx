@@ -80,3 +80,17 @@ describe("WeekScreen", () => {
         expect(screen.getByText("Περιοχή: Νέο Ηράκλειο")).toBeTruthy();
     });
 });
+
+describe("RegionPicker", () => {
+    it("says where to add a region that is not among the teacher's", async () => {
+        serverRoutes({
+            "GET /api/week": answer(200, { ...WEEK, schoolRegionId: 1 }),
+            "GET /api/regions": answer(200, REGIONS),
+        });
+        await renderSignedIn(<WeekScreen />);
+
+        await fireEvent.changeText(await screen.findByLabelText("Άλλη περιοχή"), "Σταυρός");
+
+        expect(screen.getByText(/«Οι περιοχές μου»/)).toBeTruthy();
+    });
+});

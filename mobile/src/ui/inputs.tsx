@@ -114,21 +114,35 @@ export function ListRow({ text, action, onAction, busy = false, disabled = false
             <View style={styles.row}>
                 <Text style={styles.rowText}>{text}</Text>
                 {action !== undefined && onAction !== undefined && (
-                    <Pressable onPress={onAction} disabled={busy || disabled}
-                        accessibilityRole="button" accessibilityLabel={`${action}: ${text}`}
-                        accessibilityState={{ disabled: busy || disabled, busy }}
-                        style={({ pressed }) => [
-                            styles.rowAction, disabled && !busy && styles.off,
-                            pressed && styles.pressed,
-                        ]}>
-                        {busy ? <ActivityIndicator color={colors.primary} />
-                            : <Text style={styles.rowActionText}>{action}</Text>}
-                    </Pressable>
+                    <RowAction text={text} action={action} onAction={onAction} busy={busy}
+                        disabled={disabled} />
                 )}
             </View>
             {children}
             {error !== undefined && <ErrorText>{error}</ErrorText>}
         </View>
+    );
+}
+
+/** The small button of a line, or one more under it; text is the line it is about. */
+export function RowAction({ text, action, onAction, busy = false, disabled = false }: {
+    text: string;
+    action: string;
+    onAction: () => void;
+    busy?: boolean;
+    disabled?: boolean;
+}) {
+    return (
+        <Pressable onPress={onAction} disabled={busy || disabled}
+            accessibilityRole="button" accessibilityLabel={`${action}: ${text}`}
+            accessibilityState={{ disabled: busy || disabled, busy }}
+            style={({ pressed }) => [
+                styles.rowAction, disabled && !busy && styles.off,
+                pressed && styles.pressed,
+            ]}>
+            {busy ? <ActivityIndicator color={colors.primary} />
+                : <Text style={styles.rowActionText}>{action}</Text>}
+        </Pressable>
     );
 }
 

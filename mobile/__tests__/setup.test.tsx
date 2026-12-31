@@ -3,6 +3,7 @@ import { fireEvent, screen } from "@testing-library/react-native";
 
 import { problemsOfList } from "../src/api/hooks";
 import { Readiness } from "../src/api/types";
+import { missingItems } from "../src/missing";
 import DurationsScreen from "../src/screens/DurationsScreen";
 import FormLinkScreen from "../src/screens/FormLinkScreen";
 import TravelScreen, { tripsToShow } from "../src/screens/TravelScreen";
@@ -31,7 +32,7 @@ describe("problemsOfList", () => {
 describe("tripsToShow", () => {
     it("adds the missing trips, found by name, before the saved ones", () => {
         const report: Readiness = {
-            weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+            weekMissing: false, durationsMissing: false, schoolRegionMissing: false, regionsMissing: false,
             preferences: [],
             missingTravelTimes: [{ region: "Γαλάτσι", otherRegion: "Παγκράτι" }],
         };
@@ -46,7 +47,7 @@ describe("tripsToShow", () => {
     });
 
     it("adds the trips that only cancellations wait for, each pair once", () => {
-        const none = { weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+        const none = { weekMissing: false, durationsMissing: false, schoolRegionMissing: false, regionsMissing: false,
             preferences: [] };
         const regions = [{ id: 1, name: "Γαλάτσι" }, { id: 2, name: "Νέο Ηράκλειο" },
             { id: 3, name: "Παγκράτι" }];
@@ -68,7 +69,7 @@ describe("TravelScreen", () => {
         const fake = serverRoutes({
             "GET /api/travel-times": answer(200, { travelTimes: [] }),
             "GET /api/readiness": answer(200, {
-                weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+                weekMissing: false, durationsMissing: false, schoolRegionMissing: false, regionsMissing: false,
                 preferences: [],
                 missingTravelTimes: [
                     { region: "Γαλάτσι", otherRegion: "Νέο Ηράκλειο" },
@@ -131,5 +132,25 @@ describe("FormLinkScreen", () => {
         expect(share).toHaveBeenCalledWith({
             message: expect.stringContaining("https://api.test/form#abc") as string,
         });
+    });
+});
+
+describe("a teacher without regions", () => {
+    it("is sent to add them, before the timetable and before the form opens", async () => {
+        expect(missingItems({
+            weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+            regionsMissing: true, preferences: [], missingTravelTimes: [],
+        }).map(({ href }) => href)).toEqual(["/regions"]);
+
+        serverRoutes({
+            "GET /api/form-link": answer(200, { token: null, open: false }),
+            "PUT /api/form-link": answer(400, {
+                code: "INVALID_DATA", problems: [{ field: "regions", code: "REQUIRED" }],
+            }),
+        });
+        await renderSignedIn(<FormLinkScreen />);
+        await fireEvent.press(await screen.findByText("Άνοιξε τη φόρμα"));
+
+        expect(await screen.findByText(/Βάλε πρώτα τις περιοχές/)).toBeTruthy();
     });
 });

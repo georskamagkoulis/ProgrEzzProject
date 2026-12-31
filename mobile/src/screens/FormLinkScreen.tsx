@@ -14,6 +14,16 @@ export function formAddress(token: string): string {
     return `${apiUrl()}/form#${token}`;
 }
 
+/** Why the form did not change: it opens only once the teacher has a region to show in it. */
+function changeFailureText(failure: unknown): string {
+    if (failure instanceof ApiError
+        && failure.body.problems?.some(({ field }) => field === "regions") === true) {
+        return "Βάλε πρώτα τις περιοχές που κάνεις μαθήματα: από την αρχική, «Ώρες και μαθήματα», "
+            + "«Οι περιοχές μου». Από αυτές διαλέγουν οι μαθητές.";
+    }
+    return failureText(failure);
+}
+
 /** A change of the form; isMade tells from the form as it is now whether it went through. */
 interface Change {
     request: () => Promise<FormLink>;
@@ -79,7 +89,7 @@ export default function FormLinkScreen() {
                 // The server answers again, so "no connection" would no longer be true. Nor is
                 // it certain that nothing changed: a slow server may still be at it.
                 setError(failure instanceof ApiError && failure.status === 0
-                    ? "Η αλλαγή δεν φαίνεται να έγινε. Δοκίμασε ξανά." : failureText(failure));
+                    ? "Η αλλαγή δεν φαίνεται να έγινε. Δοκίμασε ξανά." : changeFailureText(failure));
             }
         } catch {
             setUnsure({ change: wanted, failure });

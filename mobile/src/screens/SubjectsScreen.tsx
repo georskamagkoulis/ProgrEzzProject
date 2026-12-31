@@ -11,7 +11,7 @@ import { ListRow, Section } from "../ui/inputs";
 /** What a refused deletion means: SUBJECT_IN_USE says how many students take the subject. */
 function inUseText(error: unknown): string | undefined {
     if (error instanceof ApiError && error.body.code === "SUBJECT_IN_USE") {
-        const students = error.body.students ?? 0;
+        const students = Number(error.body.students ?? 0);
         return students === 1
             ? "Το παίρνει ένας μαθητής. Βγάλ' το πρώτα από τα μαθήματά του."
             : `Το παίρνουν ${students} μαθητές. Βγάλ' το πρώτα από τα μαθήματά τους.`;

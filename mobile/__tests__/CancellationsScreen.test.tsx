@@ -289,7 +289,7 @@ describe("CancellationsScreen", () => {
         serverRoutes({ [CURRENT]: answer(200, WEEK),
             [PROPOSE]: answer(409, { code: "NOT_READY" }),
             "GET /api/weeks/readiness": answer(200, {
-                weekMissing: false, durationsMissing: false, schoolRegionMissing: false,
+                weekMissing: false, durationsMissing: false, schoolRegionMissing: false, regionsMissing: false,
                 // Stops only a new timetable: not shown here.
                 preferences: [{ studentId: 9, fullName: "Μάνος", priority: 1,
                     window: { day: "MONDAY", start: "10:00:00", end: "11:00:00" },

@@ -6,6 +6,7 @@ export type ErrorCode =
     | "INVALID_DATA"
     | "NOT_FOUND"
     | "SUBJECT_IN_USE"
+    | "REGION_IN_USE"
     | "CHANGED_MEANWHILE"
     | "FORM_FULL"
     | "NOT_READY"
@@ -26,8 +27,12 @@ export interface ErrorBody {
     status?: number;
     code?: ErrorCode;
     problems?: DataProblem[];
-    /** With SUBJECT_IN_USE: how many students take the subject. */
-    students?: number;
+    /** With SUBJECT_IN_USE, how many take the subject; with REGION_IN_USE, who lives there. */
+    students?: number | string[];
+    /** With REGION_IN_USE: what else needs the region. */
+    school?: boolean;
+    timetable?: boolean;
+    openForm?: boolean;
 }
 
 export interface LoginAnswer {
@@ -73,6 +78,11 @@ export interface TravelTimes {
 export interface Region {
     id: number;
     name: string;
+}
+
+/** One of the teacher's regions; added tells one they named themselves, which they can rename. */
+export interface OwnRegion extends Region {
+    added: boolean;
 }
 
 export interface Subject {
@@ -136,6 +146,8 @@ export interface Readiness {
     weekMissing: boolean;
     durationsMissing: boolean;
     schoolRegionMissing: boolean;
+    /** The teacher has no region yet. */
+    regionsMissing: boolean;
     preferences: PreferenceIssue[];
     missingTravelTimes: RegionPair[];
 }

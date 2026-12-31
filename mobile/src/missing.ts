@@ -12,6 +12,10 @@ interface Missing {
 /** What the readiness report says, in the teacher's words, each with where to fix it. */
 export function missingItems(report: Readiness): Missing[] {
     const items: Missing[] = [];
+    // First: the hours of a school, and every student, need a region to choose.
+    if (report.regionsMissing) {
+        items.push({ text: "Δεν έχεις βάλει τις περιοχές που κάνεις μαθήματα.", href: "/regions" });
+    }
     if (report.weekMissing) {
         items.push({ text: "Δεν έχεις βάλει τις ώρες που κάνεις ιδιαίτερα.", href: "/week" });
     }
