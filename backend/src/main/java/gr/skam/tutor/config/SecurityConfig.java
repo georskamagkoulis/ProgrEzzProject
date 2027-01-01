@@ -48,8 +48,8 @@ class SecurityConfig {
                         // The server's own forward to /error, after the request was judged.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/login", "/api/login/code")
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/login", "/api/login/code",
+                                "/api/login/google").permitAll()
                         // The pages of the form: files, the same for everyone.
                         .requestMatchers(HttpMethod.GET, "/form", "/answer", "/student-form/*")
                         .permitAll()

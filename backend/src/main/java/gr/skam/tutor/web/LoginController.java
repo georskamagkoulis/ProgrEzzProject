@@ -1,10 +1,14 @@
 package gr.skam.tutor.web;
 
+import java.util.Optional;
+
+import gr.skam.tutor.dto.GoogleLoginRequest;
 import gr.skam.tutor.dto.LoginAnswer;
 import gr.skam.tutor.dto.LoginCodeAnswer;
 import gr.skam.tutor.dto.LoginCodeRequest;
 import gr.skam.tutor.dto.LoginRequest;
 import gr.skam.tutor.dto.SignedInTeacher;
+import gr.skam.tutor.service.GoogleLoginService;
 import gr.skam.tutor.service.LoginService;
 import gr.skam.tutor.service.SessionService;
 import jakarta.validation.Valid;
@@ -23,10 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 class LoginController {
 
     private final LoginService logins;
+    private final GoogleLoginService googleLogins;
     private final SessionService sessions;
 
-    LoginController(LoginService logins, SessionService sessions) {
+    LoginController(LoginService logins, GoogleLoginService googleLogins,
+            SessionService sessions) {
         this.logins = logins;
+        this.googleLogins = googleLogins;
         this.sessions = sessions;
     }
 
@@ -39,8 +46,18 @@ class LoginController {
     /** 200 with the token, or 401 without saying what was wrong. */
     @PostMapping("/login")
     ResponseEntity<LoginAnswer> login(@Valid @RequestBody LoginRequest request) {
-        return logins.login(request.requestId(), request.code())
-                .map(token -> ResponseEntity.ok(new LoginAnswer(token)))
+        return answer(logins.login(request.requestId(), request.code()));
+    }
+
+    /** 200 with the token, or 401 alike for a false proof and an account nobody uses here. */
+    @PostMapping("/login/google")
+    ResponseEntity<LoginAnswer> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return answer(googleLogins.login(request.idToken()));
+    }
+
+    private static ResponseEntity<LoginAnswer> answer(Optional<String> token) {
+        return token
+                .map(opened -> ResponseEntity.ok(new LoginAnswer(opened)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 

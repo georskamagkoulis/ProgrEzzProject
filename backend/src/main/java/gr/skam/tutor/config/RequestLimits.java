@@ -62,6 +62,8 @@ class RequestLimits extends OncePerRequestFilter {
             new Rule("code", matcher(HttpMethod.POST, "/api/login/code"), 10,
                     Duration.ofHours(24), 1),
             hourly("login", HttpMethod.POST, "/api/login", 30),
+            // A proof with an unknown key may make the server ask Google for its keys again.
+            hourly("google", HttpMethod.POST, "/api/login/google", 30),
             hourly("answer", HttpMethod.POST, "/api/form/*", 60),
             hourly("change", HttpMethod.PUT, "/api/answer", 60),
             hourly("change", HttpMethod.POST, "/api/answer/email-confirmation", 60),

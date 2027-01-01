@@ -22,6 +22,8 @@ class RequestLimitsApiTest {
 
     private static final String LOGIN = "/api/login";
     private static final String CODE = "/api/login/code";
+    private static final String GOOGLE = "/api/login/google";
+    private static final String FALSE_PROOF = "{\"idToken\": \"false\"}";
     private static final String NOBODY = "{\"email\": \"limits-nobody@example.gr\"}";
     private static final String NOBODY_LOGS_IN =
             "{\"requestId\": \"unknown\", \"code\": \"12345678\"}";
@@ -68,6 +70,17 @@ class RequestLimitsApiTest {
 
         clock.advance(Duration.ofHours(24));
         assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.OK);
+    }
+
+    @Test
+    void anAddressSendsThirtyGoogleProofsAnHour() {
+        for (int i = 0; i < 30; i++) {
+            assertThat(post(ipv4(7), GOOGLE, FALSE_PROOF)).hasStatus(HttpStatus.UNAUTHORIZED);
+        }
+
+        assertRefused(post(ipv4(7), GOOGLE, FALSE_PROOF),
+                HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(post(ipv4(8), GOOGLE, FALSE_PROOF)).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     /** Whoever has an IPv6 network could otherwise use a new address for every request. */

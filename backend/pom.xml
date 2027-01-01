@@ -56,6 +56,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Checks the signed proofs (JWT) of "Sign in with Google". -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
         <!-- Sign-in codes by email (and, in stage 6, the lesson times). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

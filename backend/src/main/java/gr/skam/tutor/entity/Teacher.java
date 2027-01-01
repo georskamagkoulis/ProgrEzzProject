@@ -55,6 +55,10 @@ public class Teacher {
     @Column(name = "answers_version", nullable = false)
     private int answersVersion;
 
+    // The Google account the teacher signs in with; null until the first time. See V19.
+    @Column(name = "google_sub", length = 255, unique = true)
+    private String googleSub;
+
     /** Required by JPA, which instantiates entities through reflection. */
     protected Teacher() {
     }
@@ -88,6 +92,23 @@ public class Teacher {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * Links the Google account the teacher signs in with from now on, unless one is linked
+     * already. Only for an account with the teacher's own email, and with the teacher's row
+     * locked.
+     *
+     * @param sub the account's number at Google; must not be {@code null}
+     * @return whether the linked account is this one; {@code false} if it is another
+     * @throws NullPointerException if {@code sub} is {@code null}
+     */
+    public boolean linkGoogle(String sub) {
+        Objects.requireNonNull(sub, "sub");
+        if (googleSub == null) {
+            googleSub = sub;
+        }
+        return googleSub.equals(sub);
     }
 
     /**

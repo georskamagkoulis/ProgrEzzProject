@@ -30,6 +30,25 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     boolean existsByEmail(String email);
 
     /**
+     * Finds the id of a teacher by email, without loading the teacher, so that
+     * {@link #lockById} reads them as they are once locked.
+     *
+     * @param email the email in the form of {@link gr.skam.tutor.entity.Emails#normalize}
+     * @return the id, or empty if no teacher has that email
+     */
+    @Query("select t.id from Teacher t where t.email = :email")
+    Optional<Long> findIdByEmail(@Param("email") String email);
+
+    /**
+     * Finds the id of the teacher who signs in with a Google account.
+     *
+     * @param googleSub the account's number at Google
+     * @return the id, or empty if no teacher has signed in with it
+     */
+    @Query("select t.id from Teacher t where t.googleSub = :googleSub")
+    Optional<Long> findIdByGoogleSub(@Param("googleSub") String googleSub);
+
+    /**
      * Finds a teacher and locks their row until the transaction ends, so that
      * changes to the teacher's timetables run one after the other: a second
      * transaction asking for the same lock waits for the first to commit.
