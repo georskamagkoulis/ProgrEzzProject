@@ -24,14 +24,22 @@ describe("failureText", () => {
 
 describe("tradeText", () => {
     it("says each cost in the order of the weights, more or less", () => {
-        expect(tradeText({ lessonsAlone: 1, preferenceSteps: 0, travelMinutes: -30 }))
+        expect(tradeText({ lessonsAlone: 1, brokenWishes: 0, preferenceSteps: 0, travelMinutes: -30 }))
             .toBe("1 μάθημα παραπάνω χωρίς ομάδα, 30 λεπτά λιγότερη μετακίνηση.");
-        expect(tradeText({ lessonsAlone: -2, preferenceSteps: 3, travelMinutes: 0 }))
+        expect(tradeText({ lessonsAlone: -2, brokenWishes: 0, preferenceSteps: 3, travelMinutes: 0 }))
             .toBe("2 μαθήματα λιγότερα χωρίς ομάδα, χειρότερες ώρες για κάποιους μαθητές.");
     });
 
+    it("says that it keeps the teacher's wishes less or more, before the students' times", () => {
+        expect(tradeText({ lessonsAlone: 0, brokenWishes: 2, preferenceSteps: -1,
+            travelMinutes: 0 }))
+            .toBe("τηρεί λιγότερο τις προτιμήσεις σου, καλύτερες ώρες για κάποιους μαθητές.");
+        expect(tradeText({ lessonsAlone: 0, brokenWishes: -1, preferenceSteps: 0,
+            travelMinutes: 0 })).toBe("τηρεί περισσότερο τις προτιμήσεις σου.");
+    });
+
     it("says when an alternative costs the same", () => {
-        expect(tradeText({ lessonsAlone: 0, preferenceSteps: 0, travelMinutes: 0 }))
+        expect(tradeText({ lessonsAlone: 0, brokenWishes: 0, preferenceSteps: 0, travelMinutes: 0 }))
             .toBe("ίδιο κόστος, σε άλλες ώρες.");
     });
 });
@@ -44,6 +52,8 @@ describe("changeText", () => {
             .toBe("2 μαθήματα έχουν άλλη διάρκεια από αυτή που ορίζεις τώρα.");
         expect(changeText({ reason: "OUTSIDE_WORK_HOURS", lessonIds: [1], studentIds: [] }))
             .toBe("1 μάθημα είναι πια έξω από τις ώρες σου.");
+        expect(changeText({ reason: "WISHES_CHANGED", lessonIds: [], studentIds: [] }))
+            .toBe("Άλλαξαν οι προτιμήσεις σου μετά το πρόγραμμα.");
         expect(changeText({ reason: "MAKEUP_HOURS_CHANGED", lessonIds: [], studentIds: [4] }))
             .toBe("Οι ώρες αναπλήρωσης για 1 μαθητή δεν ταιριάζουν πια με τις δικές σου.");
     });

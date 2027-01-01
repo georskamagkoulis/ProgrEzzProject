@@ -18,6 +18,7 @@ import { firstDay, ShownDay } from "../ui/DayPicker";
 import { LessonActions } from "../ui/LessonActions";
 import { SetAsideNotice } from "../ui/SetAsideNotice";
 import { TimetableView } from "../ui/TimetableView";
+import { WishesNotice } from "../ui/WishesNotice";
 
 const DRAFTS = "/api/timetables/drafts";
 
@@ -107,6 +108,7 @@ function Choice({ choices, shownId, day, activeId, choosing, adjust }: {
                 <Paragraph>{`Σε σχέση με το καλύτερο: ${tradeText(alternative.pays)}`}</Paragraph>
             )}
             <ChangesNotice timetable={timetable} />
+            <WishesNotice timetable={timetable} />
             {timetable.id === activeId
                 ? <Paragraph>Αυτό είναι το πρόγραμμα που χρησιμοποιείς τώρα.</Paragraph>
                 : <Button title="Αυτό θέλω" busy={choosingId === timetable.id}
@@ -257,7 +259,8 @@ export default function BuildScreen() {
             {/* Also after a student with a kept lesson was erased: true in both cases. */}
             {adjusted && (
                 <Paragraph>
-                    Άλλαξε το τι κρατάς ή τι δεν θέλεις. Θα ισχύσει στο επόμενο πρόγραμμα.
+                    Άλλαξε το τι κρατάς, τι δεν θέλεις ή τι προτιμάς. Θα μετρήσει στο επόμενο
+                    πρόγραμμα.
                 </Paragraph>
             )}
             {(none || failed !== undefined || outOfDate || adjusted) && (

@@ -45,6 +45,7 @@ const BEST: Timetable = {
     provenBest: true,
     needsRebuild: false,
     changes: [],
+    wishesNotKept: { regions: [], days: [] },
 };
 
 function status(state: BuildStatus["state"], best: Timetable | null,
@@ -236,8 +237,8 @@ describe("BuildScreen choices", () => {
     };
     const BUILT = {
         best: BEST,
-        alternatives: [{ timetable: ALTERNATIVE, pays: { lessonsAlone: 0, preferenceSteps: 2,
-            travelMinutes: -15 } }],
+        alternatives: [{ timetable: ALTERNATIVE, pays: { lessonsAlone: 0, brokenWishes: 0,
+            preferenceSteps: 2, travelMinutes: -15 } }],
         setAsideLocks: [], adjustmentsChanged: false,
     };
     const DONE: BuildStatus = { ...status("DONE", BEST), choices: BUILT };
@@ -256,6 +257,29 @@ describe("BuildScreen choices", () => {
         jest.useFakeTimers();
         jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
         router.push.mockClear();
+    });
+
+    it("names the wishes that the shown timetable does not keep, and their lessons", async () => {
+        const broken: Timetable = {
+            ...BEST,
+            wishesNotKept: {
+                regions: [{ region: "Γαλάτσι", rule: "ONLY_ON", days: ["THURSDAY"],
+                    lessonIds: [3] }],
+                days: [{ day: "TUESDAY", atMost: 1, lessonIds: [1, 3] }],
+            },
+        };
+        serverRoutes({
+            [BUILD]: answer(200, { ...DONE, choices: { ...BUILT, best: broken } }),
+        });
+        await renderSignedIn(<BuildScreen />);
+
+        expect(await screen.findByText("Γαλάτσι: μόνο Πέμπτη")).toBeTruthy();
+        expect(screen.getByText("Τρίτη 16:00–17:00 · Αρχαία")).toBeTruthy();
+        expect(screen.getByText("Τρίτη: το πολύ 1 μάθημα")).toBeTruthy();
+        expect(screen.getByText("Έχει 2 μαθήματα.")).toBeTruthy();
+
+        await fireEvent.press(screen.getByText("Εναλλακτική 1"));
+        expect(screen.queryByText(/που δεν τηρεί/)).toBeNull();
     });
 
     it("shows an alternative with what it costs next to the best", async () => {
@@ -363,8 +387,8 @@ describe("BuildScreen choices", () => {
             [BUILD]: [answer(200, DONE),
                 answer(200, { ...DONE, kind: "ANOTHER", state: "RUNNING" }),
                 answer(200, { ...DONE, kind: "ANOTHER", choices: { ...BUILT, alternatives: [
-                    { timetable: CHEAPER, pays: { lessonsAlone: 0, preferenceSteps: 0,
-                        travelMinutes: 5 } },
+                    { timetable: CHEAPER, pays: { lessonsAlone: 0, brokenWishes: 0,
+                        preferenceSteps: 0, travelMinutes: 5 } },
                     ...BUILT.alternatives,
                 ] } })],
             "POST /api/timetables/another": answer(202),

@@ -79,6 +79,7 @@ describe("ScheduleScreen", () => {
     it("leads to the timetable in use, and says when its data changed", async () => {
         await showSchedule({ "GET /api/timetables/active": answer(200, {
             id: 7, lessons: [], gaps: [], provenBest: true, needsRebuild: true, changes: [],
+            wishesNotKept: { regions: [], days: [] },
         }) });
 
         await fireEvent.press(await screen.findByText("Το πρόγραμμά μου"));
@@ -92,6 +93,7 @@ describe("ScheduleScreen", () => {
         await showSchedule({ "GET /api/timetables/active": [
             answer(500, { code: "SERVER_ERROR" }), answer(200, {
                 id: 7, lessons: [], gaps: [], provenBest: true, needsRebuild: false, changes: [],
+                wishesNotKept: { regions: [], days: [] },
             })] });
 
         expect(await screen.findByText(/δική μας πλευρά/)).toBeTruthy();

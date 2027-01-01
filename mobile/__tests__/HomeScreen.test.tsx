@@ -35,6 +35,7 @@ async function showHome(routes: Parameters<typeof serverRoutes>[0] = {}) {
 
 const TIMETABLE = {
     id: 7, lessons: [], gaps: [], provenBest: true, needsRebuild: false, changes: [],
+    wishesNotKept: { regions: [], days: [] },
 };
 
 describe("HomeScreen", () => {

@@ -8,7 +8,8 @@ function lesson(id: number, day: Day, start: string, ...students: string[]): Tim
 }
 
 function timetable(...lessons: TimetableLesson[]): Timetable {
-    return { id: 7, lessons, gaps: [], provenBest: true, needsRebuild: false, changes: [] };
+    return { id: 7, lessons, gaps: [], provenBest: true, needsRebuild: false, changes: [],
+        wishesNotKept: { regions: [], days: [] } };
 }
 
 /** The text of the page in reading order, without the tags. */

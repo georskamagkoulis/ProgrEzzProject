@@ -1,7 +1,7 @@
 import { ApiError } from "./api/client";
 import {
     BuildFailure, Day, Grade, GroupPreference, LockedLesson, SetAsideReason, TimetableChange,
-    Trade, Window,
+    Trade, Window, WishedDays,
 } from "./api/types";
 import { dateOf, minutesOf, timeOf } from "./time";
 
@@ -29,6 +29,28 @@ export const GROUP_NAMES: Record<GroupPreference, string> = {
     ALONE: "Μόνο ατομικό",
     GROUP: "Καλύτερα σε ομάδα",
 };
+
+/** "Τρίτη, Τετάρτη και Πέμπτη". */
+function daysText(days: Day[]): string {
+    const names = days.map((day) => DAY_NAMES[day]);
+    const last = names[names.length - 1] ?? "";
+    return names.length < 2 ? last : `${names.slice(0, -1).join(", ")} και ${last}`;
+}
+
+/** A wish about a region: "Κυψέλη: μόνο Τρίτη και Πέμπτη", or "Κυψέλη: όχι Παρασκευή". */
+export function regionWishText(region: string, rule: WishedDays, days: Day[]): string {
+    return `${region}: ${rule === "ONLY_ON" ? "μόνο" : "όχι"} ${daysText(days)}`;
+}
+
+/** The most lessons of a day: "2 μαθήματα", or none at all. */
+export function mostText(atMost: number): string {
+    return atMost === 0 ? "κανένα μάθημα" : lessonsText(atMost);
+}
+
+/** A wish about a day: "Παρασκευή: το πολύ 2 μαθήματα", or "Παρασκευή: κανένα μάθημα". */
+export function dayWishText(day: Day, atMost: number): string {
+    return `${DAY_NAMES[day]}: ${atMost === 0 ? "" : "το πολύ "}${mostText(atMost)}`;
+}
 
 /** "Τρίτη 16:00–20:00". */
 export function windowText(window: Window): string {
@@ -220,6 +242,14 @@ function aloneText(count: number): string | undefined {
     return `${lessonsText(size)} ${word} χωρίς ομάδα`;
 }
 
+/** No number: one lesson may break two wishes, and the notice of the timetable names them. */
+function wishesText(broken: number): string | undefined {
+    if (broken === 0) {
+        return undefined;
+    }
+    return `τηρεί ${broken > 0 ? "λιγότερο" : "περισσότερο"} τις προτιμήσεις σου`;
+}
+
 /**
  * Better or worse times for the students. No number: a step of a student of the last school
  * year (Γ΄ Λυκείου) counts three times, so the server's count is not one per student.
@@ -246,8 +276,8 @@ function travelText(minutes: number): string | undefined {
  * part is a gain.
  */
 export function tradeText(pays: Trade): string {
-    const parts = [aloneText(pays.lessonsAlone), preferenceText(pays.preferenceSteps),
-        travelText(pays.travelMinutes)]
+    const parts = [aloneText(pays.lessonsAlone), wishesText(pays.brokenWishes),
+        preferenceText(pays.preferenceSteps), travelText(pays.travelMinutes)]
         .filter((part): part is string => part !== undefined);
     return parts.length === 0 ? "ίδιο κόστος, σε άλλες ώρες." : `${parts.join(", ")}.`;
 }
@@ -271,5 +301,7 @@ export function changeText(change: TimetableChange): string {
         case "MAKEUP_HOURS_CHANGED":
             return `Οι ώρες αναπλήρωσης για ${studentsText(students)} δεν ταιριάζουν πια με τις `
                 + "δικές σου.";
+        case "WISHES_CHANGED":
+            return "Άλλαξαν οι προτιμήσεις σου μετά το πρόγραμμα.";
     }
 }

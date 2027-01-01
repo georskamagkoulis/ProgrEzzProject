@@ -63,7 +63,7 @@ export default function AdjustmentsScreen() {
 
     function askToRemoveAll() {
         Alert.alert("Να βγουν όλες οι αλλαγές;",
-            "Το επόμενο πρόγραμμα θα φτιαχτεί σαν να μην είχες ζητήσει τίποτα.", [
+            "Βγαίνουν όσα κρατάς και όσες ώρες δεν θέλεις. Οι «Προτιμήσεις μου» μένουν.", [
                 { text: "Όχι", style: "cancel" },
                 { text: "Βγάλ' τες όλες", style: "destructive",
                     onPress: () => void remove(ADJUSTMENTS) },

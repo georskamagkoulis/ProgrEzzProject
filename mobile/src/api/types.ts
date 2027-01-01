@@ -85,6 +85,28 @@ export interface OwnRegion extends Region {
     added: boolean;
 }
 
+/** Lessons in a region only on some days, or not on some days. */
+export type WishedDays = "ONLY_ON" | "NOT_ON";
+
+export interface RegionWish {
+    regionId: number;
+    rule: WishedDays;
+    /** One to six. */
+    days: Day[];
+}
+
+/** At most so many lessons on a day; 0 for a day off. */
+export interface DayWish {
+    day: Day;
+    atMost: number;
+}
+
+/** What the teacher would like of every timetable; read and sent as a whole. */
+export interface Wishes {
+    regions: RegionWish[];
+    days: DayWish[];
+}
+
 export interface Subject {
     id: number;
     name: string;
@@ -201,13 +223,20 @@ export type ChangeReason =
     | "DURATION_CHANGED"
     | "OUTSIDE_WORK_HOURS"
     | "SCHOOL_OVER_LESSON"
-    | "MAKEUP_HOURS_CHANGED";
+    | "MAKEUP_HOURS_CHANGED"
+    | "WISHES_CHANGED";
 
 /** How today's data differs from the data the timetable was built with. */
 export interface TimetableChange {
     reason: ChangeReason;
     lessonIds: number[];
     studentIds: number[];
+}
+
+/** The wishes a timetable does not keep, with the lessons each is about. */
+export interface WishesNotKept {
+    regions: { region: string; rule: WishedDays; days: Day[]; lessonIds: number[] }[];
+    days: (DayWish & { lessonIds: number[] })[];
 }
 
 export interface Timetable {
@@ -218,6 +247,8 @@ export interface Timetable {
     provenBest: boolean;
     needsRebuild: boolean;
     changes: TimetableChange[];
+    /** Of the wishes as they are now; empty lists when it keeps them all. */
+    wishesNotKept: WishesNotKept;
 }
 
 /** A student who does not know their weekly hours yet. */
@@ -311,6 +342,8 @@ export interface RearrangedWeek {
 /** What an alternative costs compared with the best. */
 export interface Trade {
     lessonsAlone: number;
+    /** How many more times it breaks a wish of the teacher. */
+    brokenWishes: number;
     preferenceSteps: number;
     travelMinutes: number;
 }

@@ -118,7 +118,8 @@ export default function RegionsScreen() {
 
     function askToRemove(region: OwnRegion) {
         Alert.alert(`Να βγει η περιοχή «${region.name}»;`,
-            "Μαζί της φεύγουν και οι χρόνοι μετακίνησης από και προς αυτή.", [
+            "Μαζί της φεύγουν οι χρόνοι μετακίνησης από και προς αυτή και, αν έχεις, η προτίμησή "
+                + "σου για αυτή.", [
                 { text: "Όχι", style: "cancel" },
                 { text: "Βγάλ' την", style: "destructive", onPress: () => void remove(region) },
             ]);

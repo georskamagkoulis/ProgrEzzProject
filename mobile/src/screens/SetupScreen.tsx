@@ -16,6 +16,8 @@ export default function SetupScreen() {
                 onPress={() => router.push("/durations")} />
             <Card title="Χρόνοι μετακίνησης" details="Από περιοχή σε περιοχή"
                 onPress={() => router.push("/travel")} />
+            <Card title="Οι προτιμήσεις μου" details="Τι θα ήθελες από κάθε πρόγραμμα"
+                onPress={() => router.push("/wishes")} />
         </Screen>
     );
 }

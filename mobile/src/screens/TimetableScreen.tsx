@@ -9,6 +9,7 @@ import { Button, ErrorText, Loading, Paragraph, Screen } from "../ui/components"
 import { useShownDay } from "../ui/DayPicker";
 import { ExportButton } from "../ui/ExportButton";
 import { TimetableView } from "../ui/TimetableView";
+import { WishesNotice } from "../ui/WishesNotice";
 
 /**
  * The timetable in use, today first, with what changed since it was built. Read again on every
@@ -36,6 +37,7 @@ export default function TimetableScreen() {
         <Screen>
             {active.error !== undefined && <ErrorText>{active.error}</ErrorText>}
             <ChangesNotice timetable={timetable} />
+            <WishesNotice timetable={timetable} />
             <Button title="Στείλε τις ώρες στους μαθητές"
                 onPress={() => router.push("/hours-emails")} />
             <Button title="Ακυρώσεις" secondary onPress={() => router.push("/cancellations")} />

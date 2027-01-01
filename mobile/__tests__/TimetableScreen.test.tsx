@@ -29,6 +29,7 @@ const ACTIVE: Timetable = {
         { reason: "STUDENTS_CHANGED", lessonIds: [], studentIds: [9, 10] },
         { reason: "SCHOOL_OVER_LESSON", lessonIds: [3], studentIds: [] },
     ],
+    wishesNotKept: { regions: [], days: [] },
 };
 
 describe("TimetableScreen", () => {
@@ -52,6 +53,16 @@ describe("TimetableScreen", () => {
         expect(await screen.findByText(/Σβήστηκαν μαθητές ή μαθήματα/)).toBeTruthy();
         expect(screen.getByText(/2 μαθητές προστέθηκαν/)).toBeTruthy();
         expect(screen.queryByText(/ισχύει όπως είναι/)).toBeNull();
+    });
+
+    it("names the wishes it does not keep", async () => {
+        serverRoutes({ "GET /api/timetables/active": answer(200, { ...ACTIVE, wishesNotKept: {
+            regions: [], days: [{ day: "THURSDAY", atMost: 0, lessonIds: [3] }],
+        } }) });
+        await renderSignedIn(<TimetableScreen />);
+
+        expect(await screen.findByText("Πέμπτη: κανένα μάθημα")).toBeTruthy();
+        expect(screen.getByText("Έχει 1 μάθημα.")).toBeTruthy();
     });
 
     it("shows no box when nothing changed", async () => {

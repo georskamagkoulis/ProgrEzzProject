@@ -40,6 +40,7 @@ const GROUP = {
 };
 const BEST: Timetable = {
     id: 7, lessons: [ANNA, GROUP], gaps: [], provenBest: true, needsRebuild: false, changes: [],
+    wishesNotKept: { regions: [], days: [] },
 };
 const ANNA_LOCK: LockedLesson = { id: 30, day: "TUESDAY", start: "16:00:00", end: "17:00:00",
     subject: "Αρχαία", host: "Άννα", region: "Γαλάτσι", students: ["Άννα"] };
@@ -89,7 +90,7 @@ describe("the lessons of the choices", () => {
 
         expect(await screen.findByText("Το κρατάς εδώ.")).toBeTruthy();
         expect(bodiesSentTo(fake, LOCK)).toEqual([{ lessonId: 3 }]);
-        expect(screen.getByText(/Θα ισχύσει στο επόμενο πρόγραμμα/)).toBeTruthy();
+        expect(screen.getByText(/Θα μετρήσει στο επόμενο πρόγραμμα/)).toBeTruthy();
         expect(screen.getByText("Φτιάξε νέο πρόγραμμα")).toBeTruthy();
         expect(screen.queryByText("Κι άλλη εναλλακτική")).toBeNull();
         // Only the opposite is offered for it now.

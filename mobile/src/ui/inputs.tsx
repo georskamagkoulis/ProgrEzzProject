@@ -80,6 +80,36 @@ export function Choices<T extends string | number>({ label, options, value, onCh
     );
 }
 
+/** Any of a few choices, all visible at once; the chosen come in the order of the options. */
+export function ManyChoices<T extends string | number>({ label, options, values, onChange }: {
+    label: string;
+    options: { value: T; text: string }[];
+    values: T[];
+    onChange: (values: T[]) => void;
+}) {
+    return (
+        <View style={styles.choices}>
+            <Text style={styles.label}>{label}</Text>
+            <View style={styles.wrap}>
+                {options.map(({ value, text }) => {
+                    const chosen = values.includes(value);
+                    return (
+                        <Pressable key={value} accessibilityRole="checkbox"
+                            accessibilityState={{ checked: chosen }} accessibilityLabel={text}
+                            onPress={() => onChange(options.map((option) => option.value)
+                                .filter((it) => (it === value ? !chosen : values.includes(it))))}
+                            style={[styles.chip, chosen && styles.chosen]}>
+                            <Text style={[styles.chipText, chosen && styles.chosenText]}>
+                                {text}
+                            </Text>
+                        </Pressable>
+                    );
+                })}
+            </View>
+        </View>
+    );
+}
+
 /** A part of a long screen, with its heading. */
 export function Section({ title, hint, children }: {
     title: string;
