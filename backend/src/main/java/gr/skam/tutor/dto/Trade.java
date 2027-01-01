@@ -11,9 +11,11 @@ package gr.skam.tutor.dto;
  * {@code preferenceSteps} and a negative {@code travelMinutes}.
  *
  * @param lessonsAlone how many more lessons are alone for students who asked for a group
+ * @param brokenWishes how many more times it breaks a wish of the teacher; 0 without wishes
  * @param preferenceSteps how many more steps below the students' first choices, a step of the
  *                        last year of upper high school counting three
  * @param travelMinutes how many more minutes the teacher travels in the week
  */
-public record Trade(int lessonsAlone, int preferenceSteps, int travelMinutes) {
+public record Trade(int lessonsAlone, int brokenWishes, int preferenceSteps,
+        int travelMinutes) {
 }

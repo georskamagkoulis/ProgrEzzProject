@@ -59,7 +59,8 @@ public interface RegionService {
     void rename(Long teacherId, Long regionId, RegionInput input);
 
     /**
-     * Removes a region from the teacher's, with its travel times.
+     * Removes a region from the teacher's, with its travel times and the teacher's wish
+     * about it.
      *
      * @param teacherId the teacher
      * @param regionId one of the teacher's regions

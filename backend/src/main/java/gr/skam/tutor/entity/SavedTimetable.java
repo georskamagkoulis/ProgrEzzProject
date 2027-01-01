@@ -135,13 +135,23 @@ public class SavedTimetable {
     }
 
     /**
-     * Tells whether the teacher's locks or forbidden times changed after the timetable was
+     * Tells whether the teacher's locks, forbidden times or wishes changed after the timetable was
      * built. A change taken back counts too: only the number of changes is kept.
      *
      * @return {@code true} if it was built under older adjustments
      */
     public boolean adjustmentsChangedSince() {
         return stamp.adjustmentsVersion() != teacher.getAdjustmentsVersion();
+    }
+
+    /**
+     * Tells whether the teacher's wishes changed after the timetable was built. A change taken
+     * back counts too.
+     *
+     * @return {@code true} if it was built with other wishes
+     */
+    public boolean wishesChangedSince() {
+        return teacher.wishesChangedAfter(stamp.adjustmentsVersion());
     }
 
     /**

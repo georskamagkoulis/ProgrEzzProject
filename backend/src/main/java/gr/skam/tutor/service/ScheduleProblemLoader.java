@@ -61,7 +61,7 @@ class ScheduleProblemLoader {
      *
      * @param teacherId the teacher; must not be {@code null}
      * @return the problem, with students in ascending id order, each student's preferences
-     *         first choice first, and the teacher's locked lessons and forbidden times
+     *         first choice first, and the teacher's locked lessons, forbidden times and wishes
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws IllegalArgumentException if the teacher has no lesson lengths or a travel time
      *         between two students' regions is missing
@@ -70,7 +70,8 @@ class ScheduleProblemLoader {
      */
     ScheduleProblem load(Long teacherId) {
         Objects.requireNonNull(teacherId, "teacherId");
-        return problem(teacherId, students.findByTeacherIdOrderByContactFullNameAsc(teacherId));
+        return problem(teacherId, students.findByTeacherIdOrderByContactFullNameAsc(teacherId))
+                .withWishes(adjustments.wishes(teacherId));
     }
 
     /**
@@ -81,9 +82,9 @@ class ScheduleProblemLoader {
      *
      * @param teacherId the teacher; must not be {@code null}
      * @param studentIds the students to include; ids that are not the teacher's are ignored
-     * @return the problem, as {@link #load(Long)} builds it; the adjustments still name the
-     *         students left out, so it is for a rearranged week, which ignores locks, and not
-     *         for a build
+     * @return the problem, as {@link #load(Long)} builds it but without the teacher's wishes; the
+     *         adjustments still name the students left out, so it is for a rearranged week, which
+     *         ignores locks, and not for a build
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException as {@link #load(Long)}
      * @throws IllegalStateException as {@link #load(Long)}

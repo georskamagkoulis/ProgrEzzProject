@@ -42,9 +42,14 @@ public class Teacher {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    // Counts the changes of the teacher's locked lessons and forbidden times; see V7.
+    // Counts the changes of the teacher's locked lessons, forbidden times and wishes; see
+    // V7 and V17.
     @Column(name = "adjustments_version", nullable = false)
     private int adjustmentsVersion;
+
+    // The adjustments version at the last change of the teacher's wishes; see V17.
+    @Column(name = "wishes_version", nullable = false)
+    private int wishesVersion;
 
     // Counts the changes students made to their answers; see V11.
     @Column(name = "answers_version", nullable = false)
@@ -105,7 +110,8 @@ public class Teacher {
     }
 
     /**
-     * Returns how many times the teacher's locked lessons and forbidden times have changed.
+     * Returns how many times the teacher's locked lessons, forbidden times and wishes have
+     * changed.
      *
      * @return 0 for a teacher who never changed them
      */
@@ -128,6 +134,25 @@ public class Teacher {
      */
     public void adjustmentsChanged() {
         adjustmentsVersion++;
+    }
+
+    /**
+     * Records a change of the teacher's wishes, which is a change of the adjustments too: both
+     * hold only in the next build. Call it as {@link #adjustmentsChanged}.
+     */
+    public void wishesChanged() {
+        adjustmentsChanged();
+        wishesVersion = adjustmentsVersion;
+    }
+
+    /**
+     * Tells whether the teacher's wishes changed after some adjustments version.
+     *
+     * @param version the {@link #getAdjustmentsVersion()} something was built with
+     * @return {@code true} if it was built with other wishes; a change taken back counts too
+     */
+    public boolean wishesChangedAfter(int version) {
+        return wishesVersion > version;
     }
 
     /**

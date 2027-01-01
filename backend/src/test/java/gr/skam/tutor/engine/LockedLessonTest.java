@@ -129,7 +129,7 @@ class LockedLessonTest {
                 .withAdjustments(locking(lock(1, 18))));
 
         assertStarts(schedule, 18, 17, 16);
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 3, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 3, 0, 0));
         assertThat(schedule.setAsideLocks()).isEmpty();
     }
 

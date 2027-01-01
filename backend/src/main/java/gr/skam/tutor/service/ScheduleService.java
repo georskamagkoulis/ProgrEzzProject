@@ -93,8 +93,8 @@ public interface ScheduleService {
      * @throws NullPointerException if {@code teacherId} is {@code null}
      * @throws ResourceNotFoundException if the teacher is unknown or never built a timetable
      * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
-     *         the teacher's locked lessons or forbidden times changed since the build, a lock
-     *         the best timetable keeps no longer fits the data (the alternative would set it
+     *         the teacher's locked lessons, forbidden times or wishes changed since the build,
+     *         a lock the best timetable keeps no longer fits the data (the alternative would set it
      *         aside, while the build said its timetables keep it), or,
      *         while the engine ran, a new build replaced the drafts or another request added
      *         an alternative; nothing is saved

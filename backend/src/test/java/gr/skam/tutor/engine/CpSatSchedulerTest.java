@@ -26,7 +26,7 @@ class CpSatSchedulerTest {
     private static final List<Integer> UP_TO_THREE = List.of(60, 90, 120);
     private static final List<WeekWindow> TUESDAY_EVENING = List.of(tue("16:00", "21:00"));
     private static final List<WeekWindow> TUESDAY_FOUR_HOURS = List.of(tue("16:00", "20:00"));
-    private static final Score PERFECT = new Score(0, 0, 0, 0);
+    private static final Score PERFECT = new Score(0, 0, 0, 0, 0);
 
     private static WeekWindow tue(String start, String end) {
         return at(DayOfWeek.TUESDAY, start, end);
@@ -171,7 +171,7 @@ class CpSatSchedulerTest {
                 greek(tue("16:00", "17:00"), 1, GALATSI, seat(1, 1)),
                 greek(tue("17:30", "18:30"), 2, PATISIA, seat(2, 1)),
                 greek(tue("19:00", "20:00"), 3, GALATSI, seat(3, 1))), List.of(),
-                new Score(0, 0, 0, 30)));
+                new Score(0, 0, 0, 30, 0)));
     }
 
     @Test
@@ -193,7 +193,7 @@ class CpSatSchedulerTest {
                 student(1, LYK_B, GALATSI, GroupChoice.EITHER, tue("17:30", "19:30")));
 
         assertThat(schedule).isEqualTo(proven(List.of(), List.of(missingGreek(1, 1)),
-                new Score(1, 0, 0, 0)));
+                new Score(1, 0, 0, 0, 0)));
     }
 
     @Test
@@ -218,7 +218,7 @@ class CpSatSchedulerTest {
 
         assertThat(schedule).isEqualTo(proven(
                 List.of(greek(tue("16:00", "17:00"), 2, PATISIA, seat(2, 1))),
-                List.of(missingGreek(1, 1)), new Score(1, 0, 0, 0)));
+                List.of(missingGreek(1, 1)), new Score(1, 0, 0, 0, 0)));
     }
 
     @Test
@@ -234,7 +234,7 @@ class CpSatSchedulerTest {
         assertThat(schedule).isEqualTo(proven(List.of(
                 greek(tue("16:00", "17:00"), 2, PATISIA, seat(2, 1)),
                 greek(tue("17:30", "18:30"), 1, GALATSI, seat(1, 2))), List.of(),
-                new Score(0, 0, 1, 15)));
+                new Score(0, 0, 1, 15, 0)));
     }
 
     @Test
@@ -250,7 +250,7 @@ class CpSatSchedulerTest {
         assertThat(schedule).isEqualTo(proven(List.of(
                 greek(tue("16:00", "17:00"), 2, PATISIA, seat(2, 1)),
                 greek(tue("17:30", "18:30"), 1, GALATSI, seat(1, 2))), List.of(),
-                new Score(0, 0, 3, 15)));
+                new Score(0, 0, 3, 15, 0)));
     }
 
     @Test
@@ -263,7 +263,7 @@ class CpSatSchedulerTest {
                 student(2, LYK_B, PATISIA, GroupChoice.EITHER, tue("10:00", "12:00")));
 
         assertThat(schedule).isEqualTo(proven(List.of(),
-                List.of(missingGreek(1, 2), missingGreek(2, 1)), new Score(7, 0, 0, 0)));
+                List.of(missingGreek(1, 2), missingGreek(2, 1)), new Score(7, 0, 0, 0, 0)));
     }
 
     @Test
@@ -285,7 +285,7 @@ class CpSatSchedulerTest {
 
         assertThat(schedule).isEqualTo(proven(
                 List.of(greek(tue("18:00", "19:30"), 1, GALATSI, seat(1, 2), seat(2, 2))),
-                List.of(), new Score(0, 0, 2, 0)));
+                List.of(), new Score(0, 0, 2, 0, 0)));
     }
 
     @Test
@@ -327,7 +327,7 @@ class CpSatSchedulerTest {
         // Student 2 has nobody else to share with, so stays alone at a cost of 1.
         assertThat(schedule.lessons()).hasSize(2)
                 .allSatisfy(lesson -> assertThat(lesson.seats()).hasSize(1));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 1, 0, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 1, 0, 0, 0));
         assertObeysHardRules(problem, schedule);
     }
 
@@ -339,7 +339,7 @@ class CpSatSchedulerTest {
 
         assertThat(schedule.lessons()).hasSize(2)
                 .allSatisfy(lesson -> assertThat(lesson.seats()).hasSize(1));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 2, 0, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 2, 0, 0, 0));
     }
 
     @Test
@@ -385,7 +385,7 @@ class CpSatSchedulerTest {
         assertThat(schedule).isEqualTo(proven(List.of(
                 greek(tue("16:00", "17:00"), 1, GALATSI, seat(1, 1)),
                 greek(thu("17:00", "18:00"), 1, GALATSI, seat(1, 3))), List.of(),
-                new Score(0, 0, 2, 0)));
+                new Score(0, 0, 2, 0, 0)));
     }
 
     @Test
@@ -398,7 +398,7 @@ class CpSatSchedulerTest {
 
         assertThat(schedule.lessons()).hasSize(1);
         assertThat(schedule.unplaced()).containsExactly(missingGreek(1, 1));
-        assertThat(schedule.score()).isEqualTo(new Score(1, 0, 0, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(1, 0, 0, 0, 0));
     }
 
     @Test

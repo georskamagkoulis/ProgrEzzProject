@@ -20,17 +20,19 @@ class RegionRemoval {
     private final RegionRepository regions;
     private final RegionUses uses;
     private final TravelTimeRepository trips;
+    private final SavedWishes wishes;
 
     RegionRemoval(TeacherRegionRepository choices, RegionRepository regions, RegionUses uses,
-            TravelTimeRepository trips) {
+            TravelTimeRepository trips, SavedWishes wishes) {
         this.choices = choices;
         this.regions = regions;
         this.uses = uses;
         this.trips = trips;
+        this.wishes = wishes;
     }
 
     /**
-     * Removes the region and its trips.
+     * Removes the region, its trips and the teacher's wish about it.
      *
      * @throws ResourceNotFoundException if the teacher does not work there
      * @throws RegionInUseException if something still needs it; nothing was removed
@@ -42,8 +44,9 @@ class RegionRemoval {
             throw new RegionInUseException(regionId, use);
         }
         trips.deleteByTeacherIdAndRegionId(teacherId, regionId);
+        wishes.forgetRegion(teacherId, regionId);
 
-        // Read again: the bulk delete clears what was read before it.
+        // Read again: the bulk deletes clear what was read before them.
         TeacherRegion choice = chosen(teacherId, regionId);
         Region region = choice.getRegion();
         choices.delete(choice);

@@ -11,10 +11,11 @@ final class Trades {
 
     /**
      * Alternatives cheapest first, by the order of the weights (decision Ρ): lessons alone,
-     * then steps down the preferences, then minutes of travel.
+     * then the teacher's wishes, then steps down the preferences, then minutes of travel.
      */
     static final Comparator<Alternative> CHEAPEST_FIRST = Comparator
             .comparingInt((Alternative alternative) -> alternative.pays().lessonsAlone())
+            .thenComparingInt(alternative -> alternative.pays().brokenWishes())
             .thenComparingInt(alternative -> alternative.pays().preferenceSteps())
             .thenComparingInt(alternative -> alternative.pays().travelMinutes());
 
@@ -22,10 +23,11 @@ final class Trades {
         // Static helper only.
     }
 
-    /** How much worse the alternative is, weight by weight; never negative for a real build. */
+    /** How much worse the alternative is, weight by weight; negative where it gains. */
     static Trade pays(Score best, Score alternative) {
         return new Trade(
                 Math.toIntExact(alternative.groupingCost() - best.groupingCost()),
+                Math.toIntExact(alternative.brokenWishes() - best.brokenWishes()),
                 Math.toIntExact(alternative.preferenceCost() - best.preferenceCost()),
                 Math.toIntExact(alternative.travelMinutes() - best.travelMinutes()));
     }

@@ -66,7 +66,7 @@ class AlternativesServiceTest {
         assertThat(lessonsOf(choices.best()))
                 .containsExactly("Άννα TUESDAY 16", "Ελένη THURSDAY 19", "Νίκος TUESDAY 17");
         assertThat(choices.alternatives()).extracting(Alternative::pays)
-                .containsExactly(new Trade(0, 3, 0), new Trade(0, 6, 0));
+                .containsExactly(new Trade(0, 0, 3, 0), new Trade(0, 0, 6, 0));
         assertThat(lessonsOf(choices.alternatives().get(0).timetable()))
                 .containsExactly("Άννα TUESDAY 19", "Ελένη THURSDAY 17", "Νίκος TUESDAY 20");
         assertThat(lessonsOf(choices.alternatives().get(1).timetable()))
@@ -82,7 +82,7 @@ class AlternativesServiceTest {
 
         Alternative another = schedules.another(teacherId).orElseThrow();
 
-        assertThat(another.pays()).isEqualTo(new Trade(0, 9, 0));
+        assertThat(another.pays()).isEqualTo(new Trade(0, 0, 9, 0));
         assertThat(lessonsOf(another.timetable()))
                 .containsExactly("Άννα TUESDAY 20", "Ελένη TUESDAY 17", "Νίκος TUESDAY 19");
         timetables.activate(teacherId, another.timetable().id());

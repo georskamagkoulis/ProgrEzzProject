@@ -1,6 +1,8 @@
 package gr.skam.tutor.entity;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +63,39 @@ class EntityRulesTest {
         assertThatThrownBy(() -> new TravelTime(maria, unsaved, unsaved, 10))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("saved");
+    }
+
+    @Test
+    void aWishAboutARegionNamesSomeOfTheDays() {
+        List<DayOfWeek> none = List.of();
+        List<DayOfWeek> all = List.of(DayOfWeek.values());
+
+        assertThat(new RegionWish(1L, 2L, WishedDays.ONLY_ON, List.of(DayOfWeek.FRIDAY,
+                DayOfWeek.MONDAY, DayOfWeek.FRIDAY)).getDays())
+                .containsExactly(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
+        assertThatThrownBy(() -> new RegionWish(1L, 2L, WishedDays.NOT_ON, none))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new RegionWish(1L, 2L, WishedDays.NOT_ON, all))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aWishAboutADayIsNeverNegative() {
+        assertThat(new DayWish(1L, DayOfWeek.FRIDAY, 0).getAtMost()).isZero();
+        assertThatThrownBy(() -> new DayWish(1L, DayOfWeek.FRIDAY, -1))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void onlyAChangeOfTheWishesMakesThemNewer() {
+        maria.adjustmentsChanged();
+        assertThat(maria.wishesChangedAfter(0)).isFalse();
+
+        maria.wishesChanged();
+        assertThat(maria.wishesChangedAfter(1)).isTrue();
+        assertThat(maria.wishesChangedAfter(2)).isFalse();
+        maria.adjustmentsChanged();
+        assertThat(maria.wishesChangedAfter(2)).isFalse();
     }
 
     @Test

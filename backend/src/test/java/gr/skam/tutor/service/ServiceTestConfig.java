@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 @ImportAutoConfiguration(ValidationAutoConfiguration.class)
 @Import({DefaultTeacherService.class, DefaultWeekService.class,
         DefaultLessonSetupService.class, DefaultTravelService.class,
+        DefaultWishService.class, SavedWishes.class,
         DefaultRegionService.class, RegionRemoval.class, RegionUses.class, RegionFixtures.class,
         DefaultStudentService.class, StudentRegistration.class, StudentErasure.class,
         StudentChecks.class, DefaultStudentFormService.class, OpenForms.class, PublicUrl.class,

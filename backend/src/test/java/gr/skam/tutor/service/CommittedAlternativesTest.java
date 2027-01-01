@@ -67,7 +67,7 @@ class CommittedAlternativesTest {
     void oneMoreReadsTheBuildAndJoinsIt() {
         Alternative another = schedules.another(teacherId).orElseThrow();
 
-        assertThat(another.pays()).isEqualTo(new Trade(0, 9, 0));
+        assertThat(another.pays()).isEqualTo(new Trade(0, 0, 9, 0));
         assertThat(drafts.latestBuild(teacherId).ids()).hasSize(4)
                 .endsWith(another.timetable().id());
     }

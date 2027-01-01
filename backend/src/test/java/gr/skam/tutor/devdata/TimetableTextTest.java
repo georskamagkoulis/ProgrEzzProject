@@ -8,6 +8,7 @@ import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableGap;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
+import gr.skam.tutor.dto.WishesNotKept;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,7 +23,8 @@ class TimetableTextTest {
         TimetableGap gap = new TimetableGap(3L, "Ελένη", "Λατινικά", 1);
 
         Timetable timetable =
-                new Timetable(1L, List.of(pair), List.of(gap), true, false, List.of());
+                new Timetable(1L, List.of(pair), List.of(gap), true, false, List.of(),
+                WishesNotKept.NONE);
 
         assertThat(TimetableText.lines(timetable))
                 .containsExactly(
@@ -33,7 +35,8 @@ class TimetableTextTest {
 
     @Test
     void saysWhenTheTimetableIsOnlyTheBestFoundOrNeedsRebuilding() {
-        Timetable broken = new Timetable(1L, List.of(), List.of(), false, true, List.of());
+        Timetable broken = new Timetable(1L, List.of(), List.of(), false, true, List.of(),
+                WishesNotKept.NONE);
         assertThat(TimetableText.lines(broken))
                 .containsExactly("Timetable (best found, NEEDS REBUILD): lessons 0, "
                         + "subjects not fully placed 0");

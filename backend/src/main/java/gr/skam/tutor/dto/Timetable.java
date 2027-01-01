@@ -1,6 +1,7 @@
 package gr.skam.tutor.dto;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A teacher's weekly timetable as the engine built it, saved.
@@ -20,14 +21,21 @@ import java.util.List;
  *                {@link ChangeReason}, at most one entry per reason; empty when nothing
  *                changed. A gentle sign: the timetable still holds, and building again would
  *                take the changes into account
+ * @param wishesNotKept the teacher's wishes of today that its lessons do not keep
  */
 public record Timetable(long id, List<TimetableLesson> lessons, List<TimetableGap> gaps,
-        boolean provenBest, boolean needsRebuild, List<TimetableChange> changes) {
+        boolean provenBest, boolean needsRebuild, List<TimetableChange> changes,
+        WishesNotKept wishesNotKept) {
 
-    /** Keeps unmodifiable copies of the lists. */
+    /**
+     * Keeps unmodifiable copies of the lists.
+     *
+     * @throws NullPointerException if a part is {@code null}
+     */
     public Timetable {
         lessons = List.copyOf(lessons);
         gaps = List.copyOf(gaps);
         changes = List.copyOf(changes);
+        Objects.requireNonNull(wishesNotKept, "wishesNotKept");
     }
 }

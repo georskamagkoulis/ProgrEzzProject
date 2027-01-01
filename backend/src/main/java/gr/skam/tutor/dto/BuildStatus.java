@@ -48,8 +48,8 @@ public record BuildStatus(Kind kind, State state, TimetableChoices choices,
         /** The students, with all the hours they can make, are too many for the engine. */
         TOO_MANY_OPTIONS,
         /**
-         * The data changed while the engine ran: a new build, other locks or forbidden times,
-         * or a deletion that took lessons out of the best timetable. Build again.
+         * The data changed while the engine ran: a new build, other locks, forbidden times or
+         * wishes, or a deletion that took lessons out of the best timetable. Build again.
          */
         CHANGED_MEANWHILE,
         /** One more, but there is no build yet (or the teacher's account was deleted). */

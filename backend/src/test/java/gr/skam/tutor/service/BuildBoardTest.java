@@ -7,6 +7,7 @@ import gr.skam.tutor.dto.BuildStatus.Kind;
 import gr.skam.tutor.dto.BuildStatus.State;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
+import gr.skam.tutor.dto.WishesNotKept;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,7 +18,8 @@ class BuildBoardTest {
     private static final Long MARIA = 1L;
     private static final Long NIKOS = 2L;
     private static final TimetableChoices BEST_ONLY = new TimetableChoices(
-            new Timetable(7, List.of(), List.of(), true, false, List.of()), List.of(), List.of(),
+            new Timetable(7, List.of(), List.of(), true, false, List.of(),
+            WishesNotKept.NONE), List.of(), List.of(),
             false);
 
     private final BuildBoard board = new BuildBoard();

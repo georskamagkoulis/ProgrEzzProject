@@ -14,6 +14,7 @@ import gr.skam.tutor.dto.TeachingWeek;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableLesson;
 import gr.skam.tutor.dto.TimetableSeat;
+import gr.skam.tutor.dto.WishesNotKept;
 import gr.skam.tutor.exception.ResourceNotFoundException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -121,7 +122,8 @@ class DefaultTimetableExcelTest {
 
     private void useTimetable(TimetableLesson... lessons) {
         when(timetables.active(TEACHER)).thenReturn(Optional.of(
-                new Timetable(7, List.of(lessons), List.of(), true, false, List.of())));
+                new Timetable(7, List.of(lessons), List.of(), true, false, List.of(),
+                WishesNotKept.NONE)));
     }
 
     /** At the home of the first student. */

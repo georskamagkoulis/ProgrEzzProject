@@ -82,7 +82,7 @@ class TravelRoutesTest {
                 alone(2, GALATSI, tue("17:00", "18:00")));
 
         assertThat(schedule.lessons()).hasSize(2);
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0, 0));
     }
 
     @Test
@@ -94,7 +94,7 @@ class TravelRoutesTest {
                 alone(2, PATISIA, tue("16:00", "21:00")),
                 alone(3, GALATSI, tue("16:00", "21:00")));
 
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 15));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 15, 0));
         assertThat(regionsInOrder(schedule))
                 .isIn(List.of(GALATSI, GALATSI, PATISIA), List.of(PATISIA, GALATSI, GALATSI));
     }
@@ -111,7 +111,7 @@ class TravelRoutesTest {
 
         assertThat(schedule.lessons()).extracting(PlacedLesson::time).containsExactly(
                 tue("16:00", "17:00"), tue("18:30", "19:30"), tue("20:00", "21:00"));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 30));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 30, 0));
     }
 
     @Test
@@ -121,7 +121,7 @@ class TravelRoutesTest {
                 alone(1, GALATSI, tue("16:00", "17:00")),
                 alone(2, KYPSELI, tue("17:30", "18:30")));
 
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 30));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 30, 0));
     }
 
     @Test
@@ -134,7 +134,7 @@ class TravelRoutesTest {
 
         assertThat(schedule.lessons()).extracting(PlacedLesson::time)
                 .containsExactly(tue("16:00", "17:00"), tue("18:00", "19:00"));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 1, 15));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 1, 15, 0));
     }
 
     @Test
@@ -150,7 +150,7 @@ class TravelRoutesTest {
                 .extracting(PlacedLesson::time, PlacedLesson::hostLearnerId, PlacedLesson::regionId)
                 .containsExactly(tuple(tue("16:00", "17:30"), 2L, PATISIA),
                         tuple(tue("17:30", "18:30"), 3L, PATISIA));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0, 0));
     }
 
     @Test
@@ -162,7 +162,7 @@ class TravelRoutesTest {
 
         assertThat(schedule.lessons()).extracting(PlacedLesson::time)
                 .containsExactly(tue("16:00", "17:00"));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 1, 30));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 1, 30, 0));
     }
 
     @Test
@@ -171,7 +171,7 @@ class TravelRoutesTest {
         Schedule schedule = solveAroundSchool(PATISIA,
                 alone(1, GALATSI, tue("19:30", "20:30")));
 
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 15));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 15, 0));
     }
 
     @Test
@@ -181,7 +181,7 @@ class TravelRoutesTest {
 
         assertThat(schedule.lessons()).extracting(PlacedLesson::time)
                 .containsExactly(tue("19:00", "20:00"));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 0, 0));
     }
 
     @Test
@@ -196,7 +196,7 @@ class TravelRoutesTest {
 
         assertThat(schedule.lessons()).extracting(PlacedLesson::time)
                 .containsExactly(tue("17:30", "18:30"));
-        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 60));
+        assertThat(schedule.score()).isEqualTo(new Score(0, 0, 0, 60, 0));
     }
 
     @Test

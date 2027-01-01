@@ -3,6 +3,7 @@ package gr.skam.tutor.service;
 import java.util.List;
 import java.util.Map;
 
+import gr.skam.tutor.dto.WishesInput;
 import gr.skam.tutor.entity.Student;
 import gr.skam.tutor.entity.WeeklyInterval;
 
@@ -14,11 +15,12 @@ import gr.skam.tutor.entity.WeeklyInterval;
  * @param school the tutoring school's hours
  * @param makeup the spare hours for cancelled lessons, with touching windows joined
  * @param minutesByGroupSize the length of a lesson for each group size the teacher set
+ * @param wishes what the teacher wishes of the timetable
  * @param students every student of the teacher, with their makeup hours
  */
 record TodaysData(List<WeeklyInterval> work, List<WeeklyInterval> school,
         List<WeeklyInterval> makeup, Map<Integer, Integer> minutesByGroupSize,
-        List<Student> students) {
+        WishesInput wishes, List<Student> students) {
 
     TodaysData {
         work = List.copyOf(work);

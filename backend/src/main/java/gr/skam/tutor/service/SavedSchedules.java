@@ -41,7 +41,8 @@ final class SavedSchedules {
                 new SavedScore(Math.toIntExact(score.placementCost()),
                         Math.toIntExact(score.groupingCost()),
                         Math.toIntExact(score.preferenceCost()),
-                        Math.toIntExact(score.travelMinutes())),
+                        Math.toIntExact(score.travelMinutes()),
+                        Math.toIntExact(score.brokenWishes())),
                 alternativeOf);
         schedule.lessons().forEach(lesson -> addLesson(timetable, lesson));
         schedule.unplaced().forEach(gap -> timetable.addGap(
@@ -69,7 +70,7 @@ final class SavedSchedules {
     static Score score(SavedTimetable saved) {
         SavedScore score = saved.getScore();
         return new Score(score.placementCost(), score.groupingCost(), score.preferenceCost(),
-                score.travelMinutes());
+                score.travelMinutes(), score.brokenWishes());
     }
 
     private static void addLesson(SavedTimetable timetable, PlacedLesson lesson) {

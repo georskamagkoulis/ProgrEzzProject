@@ -32,7 +32,7 @@ class CommittedDraftsTest {
 
     private static final BuildStamp STAMP = new BuildStamp(ServiceTestConfig.NOW, 0, 0);
     private static final String EMAIL = "committed-drafts@example.gr";
-    private static final Score NO_COSTS = new Score(0, 0, 0, 0);
+    private static final Score NO_COSTS = new Score(0, 0, 0, 0, 0);
     private static final Schedule EMPTY = new Schedule(List.of(), List.of(), NO_COSTS, true,
             List.of());
 

@@ -85,7 +85,7 @@ class CommittedTimetableTest {
         schedules.generate(teacherId);
         Alternative another = schedules.another(teacherId).orElseThrow();
 
-        assertThat(another.pays()).isEqualTo(new Trade(0, 9, 0));
+        assertThat(another.pays()).isEqualTo(new Trade(0, 0, 9, 0));
         assertThat(timetables.active(teacherId)).contains(chosen.timetable());
     }
 }

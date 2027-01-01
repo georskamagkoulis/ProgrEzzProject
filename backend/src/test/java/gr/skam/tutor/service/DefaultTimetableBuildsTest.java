@@ -15,6 +15,7 @@ import gr.skam.tutor.dto.ReadinessReport;
 import gr.skam.tutor.dto.Timetable;
 import gr.skam.tutor.dto.TimetableChoices;
 import gr.skam.tutor.dto.Trade;
+import gr.skam.tutor.dto.WishesNotKept;
 import gr.skam.tutor.engine.NoScheduleFoundException;
 import gr.skam.tutor.engine.TooManyOptionsException;
 import gr.skam.tutor.exception.ResourceNotFoundException;
@@ -35,9 +36,10 @@ class DefaultTimetableBuildsTest {
 
     private static final Long MARIA = 1L;
     private static final Timetable BEST =
-            new Timetable(7, List.of(), List.of(), true, false, List.of());
+            new Timetable(7, List.of(), List.of(), true, false, List.of(), WishesNotKept.NONE);
     private static final Alternative OTHER = new Alternative(
-            new Timetable(8, List.of(), List.of(), true, false, List.of()), new Trade(0, 3, 0));
+            new Timetable(8, List.of(), List.of(), true, false, List.of(),
+            WishesNotKept.NONE), new Trade(0, 0, 3, 0));
     private static final TimetableChoices BEST_ONLY =
             new TimetableChoices(BEST, List.of(), List.of(), false);
     private static final TimetableChoices WITH_OTHER =

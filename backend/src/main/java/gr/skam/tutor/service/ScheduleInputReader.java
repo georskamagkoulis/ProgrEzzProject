@@ -29,7 +29,7 @@ class ScheduleInputReader {
     /**
      * The engine's input, when it was read, and its locks with names.
      *
-     * @param problem the engine's input, locked lessons and forbidden times included
+     * @param problem the engine's input, locked lessons, forbidden times and wishes included
      * @param stamp when it was read, and the teacher's adjustments version in the same snapshot
      * @param locks the same locks as the problem's, with names, to show the ones set aside
      */

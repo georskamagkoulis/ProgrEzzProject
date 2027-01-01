@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChangeWhileSolvingTest {
 
     private static final Schedule EMPTY = new Schedule(List.of(), List.of(),
-            new Score(0, 0, 0, 0), true, List.of());
+            new Score(0, 0, 0, 0, 0), true, List.of());
 
     private final ActiveTimetableFixtures fixtures;
     private final TimetableDrafts drafts;

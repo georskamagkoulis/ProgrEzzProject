@@ -15,14 +15,16 @@ import gr.skam.tutor.entity.SavedTimetable;
 import gr.skam.tutor.repository.LockedLessonRepository;
 import gr.skam.tutor.repository.SavedTimetableRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Reads the latest build in one read-only transaction, so that its timetables and names
- * agree. What the alternatives pay is measured against the best as saved.
+ * agree ({@code REPEATABLE_READ}, as {@link SavedTimetableReader}). What the alternatives pay is
+ * measured against the best as saved.
  */
 @Component
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class SavedBuildReader implements SavedBuilds {
 
     private final SavedTimetableRepository timetables;

@@ -14,15 +14,17 @@ import gr.skam.tutor.entity.SavedTimetable;
 import gr.skam.tutor.entity.WeeklyInterval;
 import gr.skam.tutor.repository.SavedTimetableRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Reads a saved timetable with today's names of its students, subjects and regions, and how
  * it differs from today's data, in one read-only transaction, so all come from the same
- * moment.
+ * moment: {@code REPEATABLE_READ}, as {@link ScheduleInputReader}, or a region added between two
+ * queries, with a wish about it, would have no name.
  */
 @Component
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class SavedTimetableReader {
 
     private final SavedTimetableRepository timetables;
@@ -65,7 +67,8 @@ class SavedTimetableReader {
                         names.subject(gap.subjectId()), gap.missingLessons()))
                 .toList();
         return new Timetable(timetable.getId(), lessons, gaps, timetable.isProvenBest(),
-                timetable.needsRebuild(), TimetableChanges.of(timetable, today));
+                timetable.needsRebuild(), TimetableChanges.of(timetable, today),
+                UnkeptWishes.of(timetable.getLessons(), today.wishes(), names));
     }
 
     private static TimetableLesson lesson(SavedLesson lesson, NameBook names) {

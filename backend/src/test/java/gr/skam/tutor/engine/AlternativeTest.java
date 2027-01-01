@@ -85,7 +85,7 @@ class AlternativeTest {
 
         assertStarts(alternative, 19, 20, 16);
         assertThat(alternative.unplaced()).isEmpty();
-        assertThat(alternative.score()).isEqualTo(new Score(0, 0, 3, 0));
+        assertThat(alternative.score()).isEqualTo(new Score(0, 0, 3, 0, 0));
         assertThat(alternative.provenBest()).isTrue();
     }
 
@@ -98,7 +98,7 @@ class AlternativeTest {
                 .orElseThrow();
 
         assertStarts(second, 18, 16, 17);
-        assertThat(second.score()).isEqualTo(new Score(0, 0, 6, 0));
+        assertThat(second.score()).isEqualTo(new Score(0, 0, 6, 0, 0));
     }
 
     @Test
@@ -138,7 +138,7 @@ class AlternativeTest {
         PlacedLesson ofAStudentWhoLeft = new PlacedLesson(ANCIENT_GREEK, tue(16, 17), 99L,
                 GALATSI, List.of(gone));
         Schedule earlier = new Schedule(List.of(ofAStudentWhoLeft), List.of(),
-                new Score(0, 0, 0, 0), true, List.of());
+                new Score(0, 0, 0, 0, 0), true, List.of());
 
         // Nothing left to differ from.
         assertThat(scheduler.alternative(threeStudents(), List.of(earlier))).isEmpty();

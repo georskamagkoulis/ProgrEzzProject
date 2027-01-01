@@ -133,7 +133,8 @@ class TimetableDrafts {
      * @throws TimetablesChangedException if a deletion took lessons out of the best timetable,
      *         or the latest build is no longer {@code build}: a new
      *         build replaced it, or another request added an alternative first, while the
-     *         solver ran; or the teacher's locks or forbidden times changed; nothing is saved
+     *         solver ran; or the teacher's locks, forbidden times or wishes changed; nothing is
+     *         saved
      * @throws DataIntegrityViolationException if a student or subject of the timetable was
      *         deleted while the solver ran; nothing is saved
      */
@@ -147,7 +148,7 @@ class TimetableDrafts {
             throw new TimetablesChangedException("the latest build changed");
         }
         if (teacher.getAdjustmentsVersion() != build.adjustmentsVersion()) {
-            throw new TimetablesChangedException("the locks or forbidden times changed");
+            throw new TimetablesChangedException("the locks, forbidden times or wishes changed");
         }
         // Again, after the lock: a deletion may have come after latestBuild read the build.
         requireWholeBest(latest);

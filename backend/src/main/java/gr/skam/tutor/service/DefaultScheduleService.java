@@ -109,7 +109,7 @@ class DefaultScheduleService implements ScheduleService {
         ScheduleInputReader.Input input = reader.read(teacherId);
         if (input.adjustmentsVersion() != build.adjustmentsVersion()) {
             // Before the solver, not only after it: no work for an answer that is refused.
-            throw new TimetablesChangedException("the locks or forbidden times changed");
+            throw new TimetablesChangedException("the locks, forbidden times or wishes changed");
         }
         Schedule best = build.schedules().getFirst();
         Optional<Schedule> found = scheduler.alternative(input.problem(), build.schedules());

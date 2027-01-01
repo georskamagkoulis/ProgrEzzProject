@@ -98,6 +98,11 @@ class ActiveTimetableFixtures {
         return new Active(teacherId, subjectId, studentIds, built);
     }
 
+    /** The region of every student here. */
+    Long regionId() {
+        return fixtures.regionId(REGION);
+    }
+
     /** Keeps the working hours, drops the school, and adds Sunday 11:00 to 13:00 as spare. */
     void addSpareHoursOnSunday(Long teacherId) {
         weeks.replaceWeek(teacherId, new WeekInput(

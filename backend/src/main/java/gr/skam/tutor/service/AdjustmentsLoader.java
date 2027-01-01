@@ -8,6 +8,7 @@ import gr.skam.tutor.engine.ForbiddenTime;
 import gr.skam.tutor.engine.LessonLock;
 import gr.skam.tutor.engine.PlacedLesson;
 import gr.skam.tutor.engine.Seat;
+import gr.skam.tutor.engine.TeacherWish;
 import gr.skam.tutor.entity.ForbiddenWindow;
 import gr.skam.tutor.entity.LessonHome;
 import gr.skam.tutor.entity.LockedLesson;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads a teacher's locked lessons and forbidden times in the engine's form.
+ * Reads a teacher's locked lessons, forbidden times and wishes in the engine's form.
  *
  * <p>Read in the transaction of {@link ScheduleInputReader}, in the same snapshot as the rest
  * of the engine's input. Locks and forbidden times come in the order they were made, so the
@@ -33,10 +34,25 @@ class AdjustmentsLoader {
 
     private final LockedLessonRepository locks;
     private final ForbiddenWindowRepository forbidden;
+    private final SavedWishes savedWishes;
 
-    AdjustmentsLoader(LockedLessonRepository locks, ForbiddenWindowRepository forbidden) {
+    AdjustmentsLoader(LockedLessonRepository locks, ForbiddenWindowRepository forbidden,
+            SavedWishes savedWishes) {
         this.locks = locks;
         this.forbidden = forbidden;
+        this.savedWishes = savedWishes;
+    }
+
+    /**
+     * What the teacher would like of every timetable.
+     *
+     * @param teacherId the teacher; must not be {@code null}
+     * @return the wishes about regions, then those about days; empty for a teacher with none
+     * @throws NullPointerException if {@code teacherId} is {@code null}
+     */
+    List<TeacherWish> wishes(Long teacherId) {
+        Objects.requireNonNull(teacherId, "teacherId");
+        return savedWishes.forEngine(teacherId);
     }
 
     /**

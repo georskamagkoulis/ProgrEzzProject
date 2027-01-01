@@ -30,10 +30,10 @@ final class Teachers {
      * run at the same time as another of the same teacher (a build saving its drafts, an
      * activation, a change of the adjustments, a student added or erased, a student's answer or
      * link changed, the form opened or closed, a subject added or deleted, a region
-     * added, renamed or removed, hours, lesson lengths
-     * or travel times replaced, a week confirmed or undone, the hours or the changes of a week
-     * sent to the students, a sign-in code made or tried) takes this lock first, and nothing else
-     * before it, so two of them always wait in the same order and never deadlock.
+     * added, renamed or removed, hours, lesson lengths,
+     * travel times or wishes replaced, a week confirmed or undone, the hours or the changes of a
+     * week sent to the students, a sign-in code made or tried) takes this lock first, and nothing
+     * else before it, so two of them always wait in the same order and never deadlock.
      *
      * @throws NullPointerException if {@code teacherId} is {@code null}, a programming error
      * @throws ResourceNotFoundException if there is no teacher with this id

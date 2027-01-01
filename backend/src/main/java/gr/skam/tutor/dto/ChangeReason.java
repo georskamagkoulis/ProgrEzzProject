@@ -28,5 +28,12 @@ public enum ChangeReason {
      * A student's makeup hours are no longer inside the teacher's makeup hours, so they no
      * longer count when a lesson is cancelled.
      */
-    MAKEUP_HOURS_CHANGED
+    MAKEUP_HOURS_CHANGED,
+
+    /**
+     * The teacher's wishes changed after the timetable was built, even if a later change took
+     * the first back. It is about no lesson in particular: {@link Timetable#wishesNotKept} is
+     * by today's wishes, which the timetable did not know.
+     */
+    WISHES_CHANGED
 }

@@ -21,12 +21,14 @@ class TodaysDataReader {
 
     private final TeacherTimeWindowRepository windows;
     private final LessonDurationRepository durations;
+    private final SavedWishes wishes;
     private final StudentRepository students;
 
     TodaysDataReader(TeacherTimeWindowRepository windows, LessonDurationRepository durations,
-            StudentRepository students) {
+            SavedWishes wishes, StudentRepository students) {
         this.windows = windows;
         this.durations = durations;
+        this.wishes = wishes;
         this.students = students;
     }
 
@@ -47,6 +49,7 @@ class TodaysDataReader {
                 durations.findByTeacherIdOrderByGroupSizeAsc(teacherId).stream()
                         .collect(Collectors.toMap(LessonDuration::getGroupSize,
                                 LessonDuration::getMinutes)),
+                wishes.of(teacherId),
                 students.findByTeacherIdOrderByContactFullNameAsc(teacherId));
     }
 }

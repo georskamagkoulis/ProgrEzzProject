@@ -20,17 +20,4 @@ package gr.skam.tutor.engine;
  */
 public record Score(long placementCost, long groupingCost, long preferenceCost,
         long travelMinutes, long brokenWishes) {
-
-    /**
-     * The score of a timetable that breaks no wish, such as of a teacher without any.
-     *
-     * @param placementCost see the record
-     * @param groupingCost see the record
-     * @param preferenceCost see the record
-     * @param travelMinutes see the record
-     */
-    public Score(long placementCost, long groupingCost, long preferenceCost,
-            long travelMinutes) {
-        this(placementCost, groupingCost, preferenceCost, travelMinutes, 0);
-    }
 }
