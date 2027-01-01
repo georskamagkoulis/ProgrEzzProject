@@ -31,20 +31,24 @@ class DefaultLoginService implements LoginService {
     }
 
     @Override
-    public void sendCode(String email) {
+    public String sendCode(String email) {
         String address = Emails.normalize(email);
         String code = secrets.newCode();
         // Hashed whether or not the address has an account, so the time does not show it.
-        String hash = secrets.hashOfCode(code);
-        codes.issue(new LoginCodeIssued(address, code), hash, Instant.now(clock));
+        String codeHash = secrets.hashOfCode(code);
+        String requestId = secrets.newToken();
+        codes.issue(new LoginCodeIssued(address, code), secrets.hashOfToken(requestId), codeHash,
+                Instant.now(clock));
+        return requestId;
     }
 
     /** The try is counted and committed before the code is compared. */
     @Override
-    public Optional<String> login(String email, String code) {
+    public Optional<String> login(String requestId, String code) {
+        Objects.requireNonNull(requestId, "requestId");
         Objects.requireNonNull(code, "code");
         Optional<LoginCode> usable =
-                codes.takeTry(Emails.normalize(email), Instant.now(clock));
+                codes.takeTry(secrets.hashOfToken(requestId), Instant.now(clock));
         if (usable.isEmpty()) {
             secrets.pretendToMatch(code);
             return Optional.empty();

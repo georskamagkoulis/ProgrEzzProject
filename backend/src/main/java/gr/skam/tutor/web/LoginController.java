@@ -1,6 +1,7 @@
 package gr.skam.tutor.web;
 
 import gr.skam.tutor.dto.LoginAnswer;
+import gr.skam.tutor.dto.LoginCodeAnswer;
 import gr.skam.tutor.dto.LoginCodeRequest;
 import gr.skam.tutor.dto.LoginRequest;
 import gr.skam.tutor.dto.SignedInTeacher;
@@ -29,17 +30,16 @@ class LoginController {
         this.sessions = sessions;
     }
 
-    /** 202 whether or not a code was sent, so nobody learns which addresses have an account. */
+    /** The same answer whether or not a code was sent: nobody learns who has an account. */
     @PostMapping("/login/code")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    void sendCode(@Valid @RequestBody LoginCodeRequest request) {
-        logins.sendCode(request.email());
+    LoginCodeAnswer sendCode(@Valid @RequestBody LoginCodeRequest request) {
+        return new LoginCodeAnswer(logins.sendCode(request.email()));
     }
 
     /** 200 with the token, or 401 without saying what was wrong. */
     @PostMapping("/login")
     ResponseEntity<LoginAnswer> login(@Valid @RequestBody LoginRequest request) {
-        return logins.login(request.email(), request.code())
+        return logins.login(request.requestId(), request.code())
                 .map(token -> ResponseEntity.ok(new LoginAnswer(token)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }

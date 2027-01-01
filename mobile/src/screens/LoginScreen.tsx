@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, request } from "../api/client";
-import { LoginAnswer } from "../api/types";
+import { LoginAnswer, LoginCodeAnswer } from "../api/types";
 import { useSession } from "../auth/session";
 import { failureText } from "../texts";
 import { Button, Field, Notice, Paragraph, Screen, Title } from "../ui/components";
 
 const CODE_DIGITS = 8;
-/** The server sends at most one code a minute; asking sooner would only be ignored. */
+/** An email may take a while: sooner, the teacher would only get more codes to choose from. */
 export const RESEND_AFTER_MS = 60_000;
 
-type Step = { name: "email" } | { name: "code"; email: string };
+type Step = { name: "email" } | { name: "code"; email: string; requestId: string };
+
+/** Asks for a code; gives the secret that it works with, whether or not one was sent. */
+async function askForCode(email: string): Promise<string> {
+    const answer = await request<LoginCodeAnswer>("POST", "/api/login/code", { body: { email } });
+    return answer.requestId;
+}
 
 /**
  * Signing in with a code from the email: no password to remember or forget. First the email,
@@ -19,11 +25,13 @@ type Step = { name: "email" } | { name: "code"; email: string };
 export default function LoginScreen() {
     const [step, setStep] = useState<Step>({ name: "email" });
     return step.name === "email"
-        ? <EmailStep onSent={(email) => setStep({ name: "code", email })} />
-        : <CodeStep email={step.email} onOtherEmail={() => setStep({ name: "email" })} />;
+        ? <EmailStep onSent={(email, requestId) =>
+            setStep({ name: "code", email, requestId })} />
+        : <CodeStep email={step.email} firstRequestId={step.requestId}
+            onOtherEmail={() => setStep({ name: "email" })} />;
 }
 
-function EmailStep({ onSent }: { onSent: (email: string) => void }) {
+function EmailStep({ onSent }: { onSent: (email: string, requestId: string) => void }) {
     const [email, setEmail] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
@@ -38,8 +46,7 @@ function EmailStep({ onSent }: { onSent: (email: string) => void }) {
         setBusy(true);
         setError(undefined);
         try {
-            await request("POST", "/api/login/code", { body: { email: typed } });
-            onSent(typed);
+            onSent(typed, await askForCode(typed));
         } catch (failure) {
             setError(failure instanceof ApiError && failure.status === 400
                 ? "Αυτό δεν μοιάζει με email. Έλεγξέ το."
@@ -65,8 +72,14 @@ function EmailStep({ onSent }: { onSent: (email: string) => void }) {
     );
 }
 
-function CodeStep({ email, onOtherEmail }: { email: string; onOtherEmail: () => void }) {
+function CodeStep({ email, firstRequestId, onOtherEmail }: {
+    email: string;
+    firstRequestId: string;
+    onOtherEmail: () => void;
+}) {
     const { signIn } = useSession();
+    // Of the latest request that was answered: only its code works here.
+    const [requestId, setRequestId] = useState(firstRequestId);
     const [code, setCode] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string>();
@@ -90,10 +103,13 @@ function CodeStep({ email, onOtherEmail }: { email: string; onOtherEmail: () => 
         setError(undefined);
         let answer: LoginAnswer;
         try {
-            answer = await request<LoginAnswer>("POST", "/api/login", { body: { email, code } });
+            answer = await request<LoginAnswer>("POST", "/api/login", {
+                body: { requestId, code },
+            });
         } catch (failure) {
             setError(failure instanceof ApiError && failure.signedOut
-                ? "Ο κωδικός δεν ισχύει. Έλεγξε τα ψηφία ή ζήτα νέο κωδικό."
+                ? "Ο κωδικός δεν ισχύει. Έλεγξε τα ψηφία και ότι είναι αυτός που ζήτησες τελευταίο, "
+                    + "ή ζήτα νέο."
                 : failureText(failure));
             setBusy(false);
             return;
@@ -113,11 +129,17 @@ function CodeStep({ email, onOtherEmail }: { email: string; onOtherEmail: () => 
         setError(undefined);
         setNotice(undefined);
         try {
-            await request("POST", "/api/login/code", { body: { email } });
+            setRequestId(await askForCode(email));
+            // Digits of the earlier code do not work with the new request.
+            setCode("");
             // The server may also send nothing (too many codes today): never promise an email.
-            setNotice("Ζητήσαμε νέο κωδικό. Όταν έρθει, ισχύει μόνο ο νεότερος.");
+            setNotice("Ζητήσαμε νέο κωδικό. Ισχύει μόνο αυτός που ζήτησες τώρα.");
         } catch (failure) {
-            setError(failureText(failure));
+            // The email may be on its way, but without the answer its code does not work here.
+            setError(failure instanceof ApiError && failure.status === 0
+                ? "Χάθηκε η σύνδεση. Αν σου έρθει νέος κωδικός, δεν θα δουλέψει. Βάλε τον "
+                    + "προηγούμενο, ή ζήτα άλλον σε ένα λεπτό."
+                : failureText(failure));
         }
     }
 

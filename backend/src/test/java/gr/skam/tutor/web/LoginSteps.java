@@ -27,6 +27,16 @@ class LoginSteps {
 
     private static final AtomicInteger ADDRESSES = new AtomicInteger();
 
+    /** A code from the email, with the secret of the request that asked for it. */
+    record Received(String requestId, String code) {
+
+        /** The secret in the answer to {@link LoginSteps#requestCode}. */
+        static String requestIdOf(MvcTestResult answer) throws UnsupportedEncodingException {
+            assertThat(answer).hasStatus(HttpStatus.OK);
+            return JsonPath.read(answer.getResponse().getContentAsString(), "$.requestId");
+        }
+    }
+
     private final MockMvcTester mvc;
     private final CodeInbox inbox;
     private final TeacherService teachers;
@@ -73,18 +83,22 @@ class LoginSteps {
         return post("/api/login/code", "{\"email\": \"%s\"}".formatted(email));
     }
 
-    String receiveCode(String email) throws InterruptedException {
-        assertThat(requestCode(email)).hasStatus(HttpStatus.ACCEPTED);
-        return inbox.next(email);
+    Received receiveCode(String email) throws InterruptedException, UnsupportedEncodingException {
+        String requestId = Received.requestIdOf(requestCode(email));
+        return new Received(requestId, inbox.next(email));
     }
 
-    MvcTestResult login(String email, String code) {
+    MvcTestResult login(String requestId, String code) {
         return post("/api/login",
-                "{\"email\": \"%s\", \"code\": \"%s\"}".formatted(email, code));
+                "{\"requestId\": \"%s\", \"code\": \"%s\"}".formatted(requestId, code));
+    }
+
+    MvcTestResult login(Received received) {
+        return login(received.requestId(), received.code());
     }
 
     String signIn(String email) throws InterruptedException, UnsupportedEncodingException {
-        MvcTestResult result = login(email, receiveCode(email));
+        MvcTestResult result = login(receiveCode(email));
         assertThat(result).hasStatus(HttpStatus.OK);
         return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
     }
@@ -96,12 +110,5 @@ class LoginSteps {
     MvcTestResult me(String token) {
         return mvc.get().uri("/api/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).exchange();
-    }
-
-    int storedCodes() {
-        return jdbc.sql("""
-                select count(*) from login_code c join teacher t on t.id = c.teacher_id
-                where t.email in (:emails)
-                """).param("emails", EMAILS).query(Integer.class).single();
     }
 }

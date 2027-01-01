@@ -35,6 +35,11 @@ export interface ErrorBody {
     openForm?: boolean;
 }
 
+/** The secret of this request for a code: the code works only together with it. */
+export interface LoginCodeAnswer {
+    requestId: string;
+}
+
 export interface LoginAnswer {
     token: string;
 }

@@ -21,12 +21,22 @@ public interface LoginCodeRepository extends Repository<LoginCode, Long> {
     LoginCode save(LoginCode code);
 
     /**
-     * Finds the newest code of a teacher, the only one that can be used.
+     * Finds whose code a request asked for, without loading the code: load it only after
+     * locking the teacher, or its tries may be old ones.
      *
-     * @param teacherId the teacher
+     * @param requestHash the hash of the request's secret
+     * @return the teacher's id; empty if the request has no code
+     */
+    @Query("select c.teacherId from LoginCode c where c.requestHash = :requestHash")
+    Optional<Long> findTeacherIdByRequestHash(@Param("requestHash") String requestHash);
+
+    /**
+     * Finds the code of a request.
+     *
+     * @param requestHash the hash of the request's secret
      * @return the code, expired or not; empty if there is none
      */
-    Optional<LoginCode> findFirstByTeacherIdOrderByIdDesc(Long teacherId);
+    Optional<LoginCode> findByRequestHash(String requestHash);
 
     /**
      * Counts the codes stored for a teacher.

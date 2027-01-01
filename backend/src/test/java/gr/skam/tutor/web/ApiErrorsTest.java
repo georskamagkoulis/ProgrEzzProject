@@ -80,7 +80,7 @@ class ApiErrorsTest {
     /** The teacher was deleted after they were found. */
     @Test
     void somethingDeletedMeanwhileIsAConflict() {
-        LoginCode orphan = new LoginCode(-1L, "hash", Instant.EPOCH);
+        LoginCode orphan = new LoginCode(-1L, "request", "hash", Instant.EPOCH);
 
         assertThat(answerTo(() -> codes.save(orphan), 409))
                 .containsEntry("code", ErrorCode.CHANGED_MEANWHILE);

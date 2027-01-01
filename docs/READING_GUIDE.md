@@ -205,7 +205,7 @@ RearrangementService.confirm(teacherId, input, seen)
 ### 5γ. Το login (στάδιο 4α)
 1. `config/SecurityConfig`: ποιος καλεί τι. Ό,τι δεν ανοίγει εδώ είναι κλειστό.
 2. `config/BearerTokenFilter`: από το token στον καθηγητή, πριν από κάθε controller. Το `teacherId` έρχεται μόνο από εδώ.
-3. `web/LoginController` → `DefaultLoginService` → `LoginCodes`: η προσπάθεια μετριέται και γίνεται commit, **μετά** συγκρίνεται ο κωδικός (αργό BCrypt, χωρίς ανοιχτή συναλλαγή), και μια δεύτερη μικρή συναλλαγή τον σβήνει.
+3. `web/LoginController` → `DefaultLoginService` → `LoginCodes`: ο κωδικός ανήκει στο αίτημα (`requestId`), όχι στο email, ώστε ένας ξένος να μην αγγίζει τον κωδικό του καθηγητή. Η προσπάθεια μετριέται και γίνεται commit, **μετά** συγκρίνεται ο κωδικός (αργό BCrypt, χωρίς ανοιχτή συναλλαγή), και μια δεύτερη μικρή συναλλαγή τον σβήνει.
 4. `LoginCodeMailer`: το email φεύγει μόνο μετά το commit και σε άλλο thread.
 5. Τρέξε το `LoginApiTest`, ειδικά το `aCodeSentByFourDevicesAtOnceOpensOneSession`.
 

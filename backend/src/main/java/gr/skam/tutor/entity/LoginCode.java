@@ -11,7 +11,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A one-time code sent to a teacher to sign in, kept only as a hash. */
+/**
+ * A one-time code sent to a teacher to sign in, for the request that asked for it. Both the
+ * code and the secret of the request are kept only as hashes.
+ */
 @Entity
 @Table(name = "login_code")
 public class LoginCode {
@@ -28,6 +31,9 @@ public class LoginCode {
 
     @Column(name = "teacher_id", nullable = false, updatable = false)
     private Long teacherId;
+
+    @Column(name = "request_hash", nullable = false, updatable = false, length = 64)
+    private String requestHash;
 
     @Column(name = "code_hash", nullable = false, updatable = false, length = 100)
     private String codeHash;
@@ -49,12 +55,14 @@ public class LoginCode {
      * Creates a code that is not yet saved.
      *
      * @param teacherId the teacher it is sent to; must not be {@code null}
+     * @param requestHash the hash of the secret given to whoever asked; must not be {@code null}
      * @param codeHash the hash of the code, never the code itself; must not be {@code null}
      * @param createdAt now, from the injected clock; must not be {@code null}
      * @throws NullPointerException if an argument is {@code null}
      */
-    public LoginCode(Long teacherId, String codeHash, Instant createdAt) {
+    public LoginCode(Long teacherId, String requestHash, String codeHash, Instant createdAt) {
         this.teacherId = Objects.requireNonNull(teacherId, "teacherId");
+        this.requestHash = Objects.requireNonNull(requestHash, "requestHash");
         this.codeHash = Objects.requireNonNull(codeHash, "codeHash");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.expiresAt = createdAt.plus(LIFETIME);
@@ -71,10 +79,6 @@ public class LoginCode {
 
     public String getCodeHash() {
         return codeHash;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     /**

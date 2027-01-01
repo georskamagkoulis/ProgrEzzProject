@@ -24,7 +24,7 @@ class RequestLimitsApiTest {
     private static final String CODE = "/api/login/code";
     private static final String NOBODY = "{\"email\": \"limits-nobody@example.gr\"}";
     private static final String NOBODY_LOGS_IN =
-            "{\"email\": \"limits-nobody@example.gr\", \"code\": \"12345678\"}";
+            "{\"requestId\": \"unknown\", \"code\": \"12345678\"}";
 
     private final MockMvcTester mvc;
     private final MovableClock clock;
@@ -56,18 +56,18 @@ class RequestLimitsApiTest {
     @Test
     void anAddressAsksForTenCodesADayAndAnotherIsNotAffected() {
         for (int i = 0; i < 10; i++) {
-            assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.ACCEPTED);
+            assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.OK);
         }
 
         MvcTestResult eleventh = post(ipv4(1), CODE, NOBODY);
         assertRefused(eleventh, HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
         assertThat(eleventh).hasHeader(HttpHeaders.RETRY_AFTER, "86401");
-        assertThat(post(ipv4(2), CODE, NOBODY)).hasStatus(HttpStatus.ACCEPTED);
+        assertThat(post(ipv4(2), CODE, NOBODY)).hasStatus(HttpStatus.OK);
         assertThat(post(ipv4(1), LOGIN, NOBODY_LOGS_IN))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
 
         clock.advance(Duration.ofHours(24));
-        assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.ACCEPTED);
+        assertThat(post(ipv4(1), CODE, NOBODY)).hasStatus(HttpStatus.OK);
     }
 
     /** Whoever has an IPv6 network could otherwise use a new address for every request. */
@@ -97,6 +97,18 @@ class RequestLimitsApiTest {
                 HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
         assertThat(post(siteNetwork(2, 0), "/api/form/guess", "{}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    /** Otherwise one stranger could use up the thirty codes that a teacher may be sent a day. */
+    @Test
+    void theNetworksOfAnIpv6SiteShareTenCodesADay() {
+        for (int network = 0; network < 10; network++) {
+            assertThat(post(siteNetwork(3, network), CODE, NOBODY)).hasStatus(HttpStatus.OK);
+        }
+
+        assertRefused(post(siteNetwork(3, 10), CODE, NOBODY),
+                HttpStatus.TOO_MANY_REQUESTS, ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(post(siteNetwork(4, 0), CODE, NOBODY)).hasStatus(HttpStatus.OK);
     }
 
     private static String siteNetwork(int site, int network) {

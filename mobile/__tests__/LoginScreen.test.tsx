@@ -13,6 +13,7 @@ jest.mock("../src/auth/tokenStore", () => ({
 }));
 
 const EMAIL = "maria@example.gr";
+const asked = (requestId: string) => answer(200, { requestId });
 
 async function showLogin() {
     jest.mocked(loadToken).mockResolvedValue(null);
@@ -32,7 +33,7 @@ describe("LoginScreen", () => {
     afterEach(() => jest.useRealTimers());
 
     it("signs in with the code from the email and keeps the token in secure storage", async () => {
-        const fake = serverAnswers(answer(202), answer(200, { token: "the-token" }));
+        const fake = serverAnswers(asked("first"), answer(200, { token: "the-token" }));
         await showLogin();
 
         await askForACode();
@@ -41,11 +42,11 @@ describe("LoginScreen", () => {
 
         expect(saveToken).toHaveBeenCalledWith("the-token");
         expect(sentBody(fake, 0)).toEqual({ email: EMAIL });
-        expect(sentBody(fake, 1)).toEqual({ email: EMAIL, code: "12345678" });
+        expect(sentBody(fake, 1)).toEqual({ requestId: "first", code: "12345678" });
     });
 
     it("says that a wrong code does not work, and keeps nothing", async () => {
-        serverAnswers(answer(202), answer(401));
+        serverAnswers(asked("first"), answer(401));
         await showLogin();
 
         await askForACode();
@@ -56,8 +57,9 @@ describe("LoginScreen", () => {
         expect(saveToken).not.toHaveBeenCalled();
     });
 
-    it("offers a new code only after a minute, as often as the server sends one", async () => {
-        const fake = serverAnswers(answer(202), answer(202));
+    it("offers a new code only after a minute, which works with its own request", async () => {
+        const fake = serverAnswers(asked("first"), asked("second"),
+            answer(200, { token: "the-token" }));
         await showLogin();
         await askForACode();
 
@@ -71,6 +73,43 @@ describe("LoginScreen", () => {
 
         expect(fake).toHaveBeenCalledTimes(2);
         expect(await screen.findByText(/Ζητήσαμε νέο κωδικό/)).toBeTruthy();
+
+        await fireEvent.changeText(screen.getByLabelText("Κωδικός (8 ψηφία)"), "12345678");
+        await fireEvent.press(screen.getByText("Σύνδεση"));
+        expect(sentBody(fake, 2)).toEqual({ requestId: "second", code: "12345678" });
+    });
+
+    it("empties the earlier digits, and says which code works after a lost answer", async () => {
+        const fake = serverAnswers(asked("first"), asked("second"));
+        fake.mockRejectedValueOnce(new TypeError("Network request failed"));
+        await showLogin();
+        await askForACode();
+        await fireEvent.changeText(screen.getByLabelText("Κωδικός (8 ψηφία)"), "12345678");
+        for (const text of [/Ζητήσαμε νέο κωδικό/, /Βάλε τον προηγούμενο/]) {
+            await act(async () => {
+                jest.advanceTimersByTime(RESEND_AFTER_MS);
+            });
+            await fireEvent.press(screen.getByText("Στείλε νέο κωδικό"));
+            expect(await screen.findByText(text)).toBeTruthy();
+        }
+
+        expect(screen.getByLabelText("Κωδικός (8 ψηφία)").props.value).toBe("");
+    });
+
+    it("keeps the request it has when asking for a new code fails", async () => {
+        const fake = serverAnswers(asked("first"), answer(500),
+            answer(200, { token: "the-token" }));
+        await showLogin();
+        await askForACode();
+        await act(async () => {
+            jest.advanceTimersByTime(RESEND_AFTER_MS);
+        });
+        await fireEvent.press(screen.getByText("Στείλε νέο κωδικό"));
+        expect(await screen.findByText(/δική μας πλευρά/)).toBeTruthy();
+
+        await fireEvent.changeText(screen.getByLabelText("Κωδικός (8 ψηφία)"), "12345678");
+        await fireEvent.press(screen.getByText("Σύνδεση"));
+        expect(sentBody(fake, 2)).toEqual({ requestId: "first", code: "12345678" });
     });
 
     it("tells a missing connection apart from a wrong email", async () => {

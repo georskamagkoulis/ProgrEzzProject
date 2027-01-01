@@ -37,17 +37,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * one cannot block the others.
  *
  * <p>An IPv6 customer gets a network, and may get a site of many networks: a network counts
- * as one address, and its site has ten times the limit. A site over its limit is refused before
- * its network is counted, so it adds no more networks to the memory. Many sites or many IPv4
- * addresses can still fill it, and then newcomers wait (see {@link RequestCounter}): a limit in
- * the reverse proxy in front of the application is still needed.
+ * as one address, and its site has ten times the limit, or the same one for codes to sign in.
+ * A site over its limit is refused before its network is counted, so it adds no more networks
+ * to the memory. Many sites or many IPv4 addresses can still fill it, and then newcomers wait
+ * (see {@link RequestCounter}): a limit in the reverse proxy in front of the application is
+ * still needed.
  */
 class RequestLimits extends OncePerRequestFilter {
 
     /** In bytes. The largest real request, 300 travel times, is about a third of it. */
     private static final int MAX_BODY = 64 * 1024;
 
-    private static final Duration HOUR = Duration.ofHours(1);
     // An IPv6 customer gets a whole network of addresses, the same in the first 8 bytes.
     private static final int IPV6_NETWORK_BYTES = 8;
     // A customer may get a site of many networks, the same in the first 6 bytes.
@@ -56,16 +56,17 @@ class RequestLimits extends OncePerRequestFilter {
     private static final int SITE_FACTOR = 10;
 
     private static final List<Rule> RULES = List.of(
-            // Each code replaces the last and sends an email: see also LoginCodes.
+            // Each sends an email. A site gets no more than one address: several of its
+            // networks together must stay below what a teacher may be sent (see LoginCodes),
+            // or one stranger could use up the teacher's codes of the day.
             new Rule("code", matcher(HttpMethod.POST, "/api/login/code"), 10,
-                    Duration.ofHours(24)),
-            new Rule("login", matcher(HttpMethod.POST, "/api/login"), 30, HOUR),
-            new Rule("answer", matcher(HttpMethod.POST, "/api/form/*"), 60, HOUR),
-            new Rule("change", matcher(HttpMethod.PUT, "/api/answer"), 60, HOUR),
-            new Rule("change", matcher(HttpMethod.POST, "/api/answer/email-confirmation"), 60,
-                    HOUR),
-            new Rule("read", matcher(HttpMethod.GET, "/api/form/*"), 300, HOUR),
-            new Rule("read", matcher(HttpMethod.GET, "/api/answer"), 300, HOUR));
+                    Duration.ofHours(24), 1),
+            hourly("login", HttpMethod.POST, "/api/login", 30),
+            hourly("answer", HttpMethod.POST, "/api/form/*", 60),
+            hourly("change", HttpMethod.PUT, "/api/answer", 60),
+            hourly("change", HttpMethod.POST, "/api/answer/email-confirmation", 60),
+            hourly("read", HttpMethod.GET, "/api/form/*", 300),
+            hourly("read", HttpMethod.GET, "/api/answer", 300));
 
     private final Map<String, RequestCounter> countersByRule;
 
@@ -77,8 +78,16 @@ class RequestLimits extends OncePerRequestFilter {
                         name -> new RequestCounter(clock)));
     }
 
-    /** At most {@code max} matching requests of one address in a period. */
-    private record Rule(String name, RequestMatcher matcher, int max, Duration period) {
+    /**
+     * At most {@code max} matching requests of one address in a period, and {@code siteFactor}
+     * times as many of an IPv6 site.
+     */
+    private record Rule(String name, RequestMatcher matcher, int max, Duration period,
+            int siteFactor) {
+    }
+
+    private static Rule hourly(String name, HttpMethod method, String path, int max) {
+        return new Rule(name, matcher(method, path), max, Duration.ofHours(1), SITE_FACTOR);
     }
 
     /**
@@ -125,7 +134,7 @@ class RequestLimits extends OncePerRequestFilter {
     private Optional<Duration> waitFor(Rule rule, Asker asker) {
         RequestCounter counter = countersByRule.get(rule.name());
         Optional<Duration> siteWait = asker.site().flatMap(site ->
-                counter.count(site, rule.max() * SITE_FACTOR, rule.period()));
+                counter.count(site, rule.max() * rule.siteFactor(), rule.period()));
         return siteWait.isPresent()
                 ? siteWait : counter.count(asker.key(), rule.max(), rule.period());
     }

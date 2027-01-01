@@ -13,17 +13,17 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The stored codes of each teacher. Every method is one transaction that first locks the
- * teacher's row, so that many requests sent at the same moment are counted one by one.
+ * The stored codes of each teacher. Every method is one transaction that locks the teacher's
+ * row before it reads or counts codes, so that many requests sent at the same moment are
+ * counted one by one.
  */
 @Component
 @Transactional
 class LoginCodes {
 
-    private static final Duration BETWEEN_CODES = Duration.ofMinutes(1);
     private static final Duration LIMIT_PERIOD = Duration.ofHours(24);
-    // Three times what one address may ask for (RequestLimits), so that a stranger at one
-    // address cannot use up the codes of a teacher.
+    // Three times what one address or IPv6 site may ask for (RequestLimits), so that a stranger
+    // at one connection cannot use up the codes of a teacher. At two or more they still can.
     private static final int MAX_IN_PERIOD = 30;
 
     private final TeacherRepository teachers;
@@ -39,31 +39,34 @@ class LoginCodes {
 
     /**
      * Stores a code and has it sent. Does nothing for an address without an account, or if the
-     * teacher was sent a code just now or too many in a day.
+     * teacher was sent too many codes in a day. The codes of other requests stay as they are.
      */
-    void issue(LoginCodeIssued message, String hash, Instant now) {
+    void issue(LoginCodeIssued message, String requestHash, String codeHash, Instant now) {
         lockByEmail(message.email())
                 .filter(teacherId -> mayHaveAnother(teacherId, now))
                 .ifPresent(teacherId -> {
-                    codes.save(new LoginCode(teacherId, hash, now));
+                    codes.save(new LoginCode(teacherId, requestHash, codeHash, now));
                     events.publishEvent(message);
                 });
     }
 
     /**
-     * Uses one try of the teacher's newest code; an older one no longer counts.
+     * Uses one try of the code that a request asked for. Nobody else's tries count: they do
+     * not have the secret of the request.
      *
      * @return the code to compare with; empty if there is none that can still be tried
      */
-    Optional<LoginCode> takeTry(String address, Instant now) {
-        return lockByEmail(address)
-                .flatMap(codes::findFirstByTeacherIdOrderByIdDesc)
-                .filter(newest -> newest.tryAt(now));
+    Optional<LoginCode> takeTry(String requestHash, Instant now) {
+        return codes.findTeacherIdByRequestHash(requestHash)
+                .flatMap(teachers::lockById)
+                .flatMap(teacher -> codes.findByRequestHash(requestHash))
+                .filter(code -> code.tryAt(now));
     }
 
     /**
      * Turns a code that was typed correctly into the right to open one session. Deletes the
-     * teacher's other codes too, so that an older one does not become the newest again.
+     * teacher's other codes too, so none is left to be guessed; a second device that was waiting
+     * to sign in asks again.
      *
      * @return {@code false} if another device was faster with the same code
      */
@@ -74,10 +77,7 @@ class LoginCodes {
 
     private boolean mayHaveAnother(Long teacherId, Instant now) {
         codes.deleteOld(teacherId, now.minus(LIMIT_PERIOD));
-        boolean tooSoon = codes.findFirstByTeacherIdOrderByIdDesc(teacherId)
-                .filter(last -> last.getCreatedAt().plus(BETWEEN_CODES).isAfter(now))
-                .isPresent();
-        return !tooSoon && codes.countByTeacherId(teacherId) < MAX_IN_PERIOD;
+        return codes.countByTeacherId(teacherId) < MAX_IN_PERIOD;
     }
 
     private Optional<Long> lockByEmail(String address) {
